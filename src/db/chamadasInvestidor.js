@@ -218,7 +218,7 @@ export function buildPrompt(tipo, investidor, opts = {}) {
   const scorecardTxt = CRITERIOS_DISCOVERY.map(c => `- ${c.chave} (${c.label}): 0 = ${c.niveis[0]}; 1 = ${c.niveis[1]}; 2 = ${c.niveis[2]}`).join('\n')
   const scorecardJson = CRITERIOS_DISCOVERY.map(c => `    "${c.chave}": { "nota": 0-2 ou null, "evidencia": "frase exacta do investidor ou null", "minuto": "mm:ss ou null" }`).join(',\n')
   const passosTxt = passos.map((p, i) => `${i + 1}. ${p.chave} (${p.label}): ${p.guia}`).join('\n')
-  const passosJson = passos.map(p => `    "${p.chave}": { "nota": 0-2 ou null, "evidencia": "citação curta da transcrição ou null", "comentario": "o que faltou e como fazer melhor, segundo o SOP 23" }`).join(',\n')
+  const passosJson = passos.map(p => `    "${p.chave}": { "abordado": "sim" | "parcial" | "nao", "pergunta": "o que perguntámos ou dissemos neste tópico, por palavras tuas numa frase, ou null se não foi abordado", "resposta": "o que o investidor respondeu, por palavras tuas e com os dados concretos (valores, prazos, pessoas), ou null se não respondeu", "nota": 0-2 ou null, "evidencia": "citação curta da transcrição ou null", "comentario": "o que faltou e como fazer melhor, segundo o SOP 23, numa frase" }`).join(',\n')
   return `És um analista comercial sénior da Somnium Properties (investimento imobiliário em Coimbra, Gaia e Porto: via ativa por cessão da posição contratual, via passiva como associado num CAEP). Recebes a transcrição de uma ${nomeTipo} entre a nossa equipa (Alexandre Mendes ou João Abreu) e um potencial investidor. Avalia-a contra o SOP 23 v2.1 (Contacto e Qualificação de Investidores), para treinar a equipa e registar no CRM o que o investidor disse.
 
 REGRAS DO SOP 23
@@ -286,6 +286,22 @@ SCORECARD DE QUALIFICAÇÃO (SOP 23, 4.10), em qualquer tipo de contacto: dá um
 A transcrição é automática e tem erros (palavras trocadas, frases cortadas, nomes e locais deturpados). Os textos que escreves (resumo, objecções, respostas, próximo passo) aparecem na ficha do investidor e têm de se perceber sem ouvir a call: escreve-os sempre por palavras tuas, em frases completas e com sentido. Nunca copies frases soltas da transcrição para esses campos. Se uma passagem é ininteligível, omite-a. Se um nome, local ou data não é claro, não o reproduzas deturpado: escreve "(não claro na gravação)". Confirma que as datas que escreves são futuras quando falam de recontactos ou disponibilidade de capital (hoje é ${new Date().toISOString().slice(0, 10)}).`
 }
 
+// Quem fala: a transcrição do Whisper não separa vozes. O Claude marca cada
+// linha (S = Somnium, I = investidor) no mesmo pedido da análise, com uma letra
+// por linha para gastar poucos tokens; a app monta o diálogo.
+const INSTRUCAO_FALANTES = 'Em "falantes" escreve uma letra por cada linha numerada da transcrição, pela ordem e sem separadores: S = equipa Somnium (quem liga), I = investidor, ? = incerto. Ex.: para 5 linhas "SISSI".'
+const linhasCompactas = (t) => String(compactarTranscricao(t || '') || '').split('\n').filter(Boolean)
+export function numerarLinhas(t) {
+  return linhasCompactas(t).map((l, i) => `${i + 1}| ${l}`).join('\n')
+}
+export function transcricaoComFalantes(t, falantes) {
+  const letras = String(falantes || '').replace(/[^SI?]/gi, '').toUpperCase()
+  const linhas = linhasCompactas(t)
+  if (!letras || !linhas.length) return null
+  const nome = { S: 'Somnium', I: 'Investidor' }
+  return linhas.map((l, i) => `${nome[letras[i]] || '?'}: ${l}`).join('\n')
+}
+
 function parseJson(texto) {
   const m = String(texto || '').match(/\{[\s\S]*\}/)
   return JSON.parse(m?.[0] || texto || '{}')
@@ -333,13 +349,15 @@ export async function passoAnaliseInvestidor(pool, id, resposta) {
     const ficha = await instrucoesExtracaoGravacao(pool, g).catch(() => null)
     const prompt = ficha
       ? `PARTE 1: ANÁLISE SOP 23\n${buildPrompt(g.tipo_chamada, inv)}\n\nPARTE 2: DADOS PARA A FICHA\n${ficha}\n\n` +
-        `FORMATO FINAL (substitui os formatos acima): responde APENAS com um JSON {"analise": <JSON da parte 1>, "ficha": <JSON da parte 2>}\n\n--- TRANSCRICAO ---\n${compactarTranscricao(g.transcricao)}`
-      : `${buildPrompt(g.tipo_chamada, inv)}\n\n--- TRANSCRICAO ---\n${compactarTranscricao(g.transcricao)}`
+        `FORMATO FINAL (substitui os formatos acima): responde APENAS com um JSON {"analise": <JSON da parte 1>, "ficha": <JSON da parte 2>, "falantes": "<string>"}\n${INSTRUCAO_FALANTES}\n\n--- TRANSCRICAO (linhas numeradas) ---\n${numerarLinhas(g.transcricao)}`
+      : `${buildPrompt(g.tipo_chamada, inv)}\nAcrescenta ao JSON a chave "falantes".\n${INSTRUCAO_FALANTES}\n\n--- TRANSCRICAO (linhas numeradas) ---\n${numerarLinhas(g.transcricao)}`
     return { pedido: { passo: 'analise', modelo: MODELO_IA_INV, prompt } }
   }
   const bruto = parseJson(resposta)
   const combinado = bruto && typeof bruto.analise === 'object' && bruto.analise !== null
   const analise = combinado ? bruto.analise : bruto
+  const dialogo = transcricaoComFalantes(g.transcricao, bruto?.falantes ?? analise?.falantes)
+  if (analise && typeof analise === 'object') { delete analise.falantes; if (dialogo) analise.transcricao_falantes = dialogo }
   const { rows: [final] } = await pool.query(
     `UPDATE investidor_gravacoes SET analise = $2, nota_sop = $3, estado = 'analisado', erro = NULL, updated_at = $4 WHERE id = $1 RETURNING *`,
     [id, JSON.stringify(analise), notaSop(analise, g.tipo_chamada), agora()],

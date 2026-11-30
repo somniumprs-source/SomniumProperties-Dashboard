@@ -330,6 +330,34 @@ export function generateChamadaInvestidorPDF(g, inv = {}) {
     }
     y += 12
   }
+  function tabelaTopicos(passos) {
+    const LAB = { sim: 'Sim', parcial: 'Parcial', nao: 'Não' }
+    const COR = { sim: DOC_COLORS.green, parcial: DOC_COLORS.amber, nao: DOC_COLORS.red }
+    const w = [96, 46, 120, CW - 96 - 46 - 120 - 34, 34]
+    const xs = w.map((_, i) => ML + w.slice(0, i).reduce((s, n) => s + n, 0))
+    const cab = () => {
+      doc.fillColor(TEXT).rect(ML, y, CW, 18).fill()
+      ;['Tópico', 'Abordado', 'O que perguntámos', 'O que o investidor respondeu', 'Nota'].forEach((h, i) =>
+        doc.font('Helvetica-Bold').fontSize(8).fillColor('#FFFFFF').text(h, xs[i] + 4, y + 5, { width: w[i] - 8, lineBreak: false }))
+      y += 18
+    }
+    need(40); cab()
+    for (const [k, p] of passos) {
+      const nota = Number(p?.nota)
+      const ab = p?.abordado || (Number.isFinite(nota) ? (nota >= 2 ? 'sim' : nota === 1 ? 'parcial' : 'nao') : null)
+      const resp = [p?.resposta || '—', p?.comentario ? `A melhorar: ${p.comentario}` : null].filter(Boolean).join('\n')
+      const cel = [PASSO_LABEL[k] || k, LAB[ab] || '—', p?.pergunta || '—', resp, Number.isFinite(nota) ? `${nota}/2` : '—']
+      doc.font('Helvetica').fontSize(8)
+      const h = Math.max(...cel.map((c, i) => doc.heightOfString(String(c), { width: w[i] - 8, lineGap: 1 }))) + 8
+      if (y + h > PH - PB - 50) { novaPagina(); cab() }
+      cel.forEach((c, i) => {
+        const cor = i === 1 ? (COR[ab] || MUTED) : i === 0 ? TEXT : i === 2 ? MUTED : BODY
+        doc.font(i === 0 || i === 1 || i === 4 ? 'Helvetica-Bold' : 'Helvetica').fontSize(8).fillColor(cor).text(String(c), xs[i] + 4, y + 4, { width: w[i] - 8, lineGap: 1 })
+      })
+      y += h; doc.lineWidth(0.5).strokeColor(BORDER).moveTo(ML, y).lineTo(ML + CW, y).stroke()
+    }
+    y += 10
+  }
   function barra(label, nota, comentario) {
     need(comentario ? 40 : 20)
     const lw = 190, bw = CW - lw - 50
@@ -375,9 +403,10 @@ export function generateChamadaInvestidorPDF(g, inv = {}) {
   if (alertas.length) lista(alertas); else par('Sem alertas de conformidade.', { color: MUTED })
   if (conf.comentario) par(conf.comentario, { size: 9, color: MUTED })
 
-  secao('3. Avaliação por passo do guião')
-  for (const [k, p] of Object.entries(a.passos || {})) barra(PASSO_LABEL[k] || k, p?.nota ?? null, p?.comentario || null)
-  y += 6
+  secao('3. Tópicos do SOP 23: abordado e resposta do investidor')
+  tabelaTopicos(Object.entries(a.passos || {}))
+  const naoAbordados = Object.entries(a.passos || {}).filter(([, p]) => (p?.abordado || (Number(p?.nota) === 0 ? 'nao' : null)) === 'nao').map(([k]) => PASSO_LABEL[k] || k)
+  if (naoAbordados.length) par(`Não abordado: ${naoAbordados.join(', ')}.`, { size: 9, color: DOC_COLORS.red, font: 'Helvetica-Bold' })
 
   const sc = a.scorecard_discovery || {}
   if (Object.keys(sc).length) {

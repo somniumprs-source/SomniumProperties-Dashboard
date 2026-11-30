@@ -139,6 +139,9 @@ function RegistoManual({ g, onGuardar }) {
   )
 }
 
+const LABEL_ABORDADO = { sim: 'Sim', parcial: 'Parcial', nao: 'Não' }
+const ESTILO_ABORDADO = { sim: 'bg-success/15 text-success', parcial: 'bg-warning/15 text-warning', nao: 'bg-danger/15 text-danger' }
+
 export function Analise({ g }) {
   const a = g.analise
   if (!a) return null
@@ -183,26 +186,40 @@ export function Analise({ g }) {
 
       {passos.length > 0 && (
         <div>
-          <p className="text-xs font-semibold text-ink-muted mb-2">Avaliação por passo do SOP 23</p>
-          <div className="space-y-2.5">
-            {passos.map(([k, p]) => {
-              const nota = Number(p?.nota)
-              const pct = Number.isFinite(nota) ? nota / 2 * 100 : null
-              return (
-                <div key={k}>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-ink w-44 shrink-0">{PASSOS_INV_LABEL[k] || k}</span>
-                    <div className="flex-1 h-1.5 rounded-full bg-surface-muted overflow-hidden">
-                      <div className={`h-full rounded-full ${corBarra(pct)}`} style={{ width: `${pct ?? 0}%` }} />
-                    </div>
-                    <span className="text-xs text-ink-muted w-8 text-right num shrink-0">{Number.isFinite(nota) ? `${nota}/2` : '—'}</span>
-                  </div>
-                  {p?.comentario && <p className="text-[11px] text-ink-muted mt-0.5 sm:pl-[11.5rem]">{p.comentario}</p>}
-                  {p?.evidencia && <p className="text-[11px] text-ink-muted italic sm:pl-[11.5rem]">«{p.evidencia}»</p>}
-                </div>
-              )
-            })}
+          <p className="text-xs font-semibold text-ink-muted mb-2">Tópicos do SOP 23: foi abordado e o que respondeu</p>
+          <div className="overflow-x-auto rounded-lg border border-line">
+            <table className="w-full text-[11px]">
+              <thead>
+                <tr className="bg-surface-muted text-left text-ink-muted">
+                  <th className="px-2 py-1.5 font-semibold">Tópico</th>
+                  <th className="px-2 py-1.5 font-semibold">Abordado</th>
+                  <th className="px-2 py-1.5 font-semibold">O que perguntámos</th>
+                  <th className="px-2 py-1.5 font-semibold">O que o investidor respondeu</th>
+                  <th className="px-2 py-1.5 font-semibold text-right">Nota</th>
+                </tr>
+              </thead>
+              <tbody>
+                {passos.map(([k, p]) => {
+                  const nota = Number(p?.nota)
+                  const ab = p?.abordado || (Number.isFinite(nota) ? (nota >= 2 ? 'sim' : nota === 1 ? 'parcial' : 'nao') : null)
+                  return (
+                    <tr key={k} className="border-t border-line align-top">
+                      <td className="px-2 py-1.5 text-ink font-medium whitespace-nowrap">{PASSOS_INV_LABEL[k] || k}</td>
+                      <td className="px-2 py-1.5">{ab ? <span className={`px-1.5 py-0.5 rounded font-semibold ${ESTILO_ABORDADO[ab] || ''}`}>{LABEL_ABORDADO[ab] || ab}</span> : '—'}</td>
+                      <td className="px-2 py-1.5 text-ink-muted">{p?.pergunta || '—'}</td>
+                      <td className="px-2 py-1.5 text-ink">{p?.resposta || '—'}{p?.comentario && <p className="text-ink-muted mt-0.5 italic">A melhorar: {p.comentario}</p>}</td>
+                      <td className="px-2 py-1.5 text-right num">
+                        <span className={`px-1.5 py-0.5 rounded font-semibold ${corBarra(Number.isFinite(nota) ? nota / 2 * 100 : null)} text-white`}>{Number.isFinite(nota) ? `${nota}/2` : '—'}</span>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
+          {passos.some(([, p]) => (p?.abordado || (Number(p?.nota) === 0 ? 'nao' : null)) === 'nao') && (
+            <p className="text-[11px] text-danger mt-1.5">Não abordado: {passos.filter(([, p]) => (p?.abordado || (Number(p?.nota) === 0 ? 'nao' : null)) === 'nao').map(([k]) => PASSOS_INV_LABEL[k] || k).join(', ')}</p>
+          )}
         </div>
       )}
 
@@ -383,7 +400,16 @@ function ChamadaCard({ g, busy, onAnalisar, onRetomar, onApagar, onGuardarRegist
               <button type="button" onClick={() => setVerTranscricao(v => !v)} className="text-xs text-ink-muted hover:text-ink flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5" /> {verTranscricao ? 'Esconder transcrição' : 'Ver transcrição'}
               </button>
-              {verTranscricao && <p className="mt-2 text-xs text-ink-muted whitespace-pre-wrap max-h-80 overflow-y-auto rounded-lg bg-surface p-2.5 border border-line">{g.transcricao}</p>}
+              {verTranscricao && (
+                <div className="mt-2 text-xs whitespace-pre-wrap max-h-80 overflow-y-auto rounded-lg bg-surface p-2.5 border border-line space-y-0.5">
+                  {g.analise?.transcricao_falantes
+                    ? g.analise.transcricao_falantes.split('\n').map((l, i) => {
+                        const inv = l.startsWith('Investidor:')
+                        return <p key={i} className={inv ? 'text-ink' : 'text-ink-muted'}><span className={`font-semibold ${inv ? 'text-brand' : ''}`}>{l.split(':')[0]}:</span>{l.slice(l.indexOf(':') + 1)}</p>
+                      })
+                    : <p className="text-ink-muted">{g.transcricao}</p>}
+                </div>
+              )}
             </div>
           )}
         </div>
