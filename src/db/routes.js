@@ -54,6 +54,7 @@ import {
   ensureInvestidorGravacoesTable, tabelaDaGravacao, sanitizeRegistoInvestidor, relatorioChamadasInvestidores, TIPOS_CHAMADA_INV,
   pedirAnaliseInvestidor, investidorGravacoesPorAnalisar, passoAnaliseInvestidor, falhaAnaliseInvestidor,
   callsParaGravacao, dadosDaTarefaParaGravacao, concluirTarefaDaGravacao,
+  investidorPorNomeFicheiro, callAgendadaParaGravacao, gravacaoJaImportada,
   lerSinteseInvestidores, pedirSinteseInvestidores, sintesesInvestidoresPorGerar, passoSinteseInvestidores, falhaSinteseInvestidores,
 } from './chamadasInvestidor.js'
 import { ensureLabels, organizeMessage, organizeBatch, autoOrganize, isConfigured as gmailConfigured } from './gmailSync.js'
@@ -2791,6 +2792,42 @@ router.post('/investidores/:id/chamadas', uploadRateLimit, uploadAudio.single('a
     )
     if (daTarefa?.tarefa_id) await concluirTarefaDaGravacao(pool, daTarefa.tarefa_id)
     res.json(row)
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// Importação semanal do Dictafone (scripts/importar-dictafone.mjs). Gémeo da Edge Function.
+router.get('/gravacoes/investidores/match', async (req, res) => {
+  try { res.json(await investidorPorNomeFicheiro(pool, req.query.nome || '')) } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+router.post('/gravacoes/investidores/importar', uploadRateLimit, uploadAudio.single('audio'), async (req, res) => {
+  try {
+    await ensureInvestidorGravacoesTable(pool)
+    const dia = String(req.body?.data_gravacao || '')
+    if (!req.file) return res.status(400).json({ error: 'Falta o audio' })
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return res.status(400).json({ error: 'data_gravacao invalida' })
+    if (!supabaseStorage) return res.status(503).json({ error: 'Supabase Storage nao configurado' })
+    const m = await investidorPorNomeFicheiro(pool, req.body?.nome || '')
+    if (!m.investidor) return res.json({ ok: false, motivo: m.erro, candidatos: m.candidatos || [] })
+    const inv = m.investidor
+    const ja = await gravacaoJaImportada(pool, inv.id, req.file.originalname, dia)
+    if (ja) return res.json({ ok: true, duplicado: true, investidor: inv, gravacao_id: ja.id, tarefa_id: ja.tarefa_id })
+    const call = await callAgendadaParaGravacao(pool, inv.id, dia)
+    if (!call) return res.json({ ok: false, investidor: inv, motivo: 'Sem call agendada com este investidor perto da data da gravacao' })
+    const daTarefa = await dadosDaTarefaParaGravacao(pool, inv.id, call.id)
+    const id = randomUUID()
+    const storagePath = `investidores/${inv.id}/${id}${(path.extname(req.file.originalname) || '.m4a').toLowerCase()}`
+    const { error: upErr } = await supabaseStorage.storage.from(GRAVACOES_BUCKET)
+      .upload(storagePath, req.file.buffer, { contentType: req.file.mimetype || 'audio/mp4', upsert: true })
+    if (upErr) return res.status(500).json({ error: `Storage: ${upErr.message}` })
+    const now = new Date().toISOString()
+    const { rows: [row] } = await pool.query(
+      `INSERT INTO investidor_gravacoes (id, investidor_id, tipo_chamada, titulo, data_chamada, realizada_por, ficheiro_path, ficheiro_nome, estado, created_at, updated_at, tarefa_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pendente',$9,$9,$10) RETURNING id, tipo_chamada, titulo, data_chamada`,
+      [id, inv.id, daTarefa.tipo, daTarefa.titulo, daTarefa.data, 'Dictafone (importacao semanal)', storagePath, req.file.originalname, now, daTarefa.tarefa_id]
+    )
+    await concluirTarefaDaGravacao(pool, daTarefa.tarefa_id)
+    res.json({ ok: true, investidor: inv, tarefa: call, gravacao: row })
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 

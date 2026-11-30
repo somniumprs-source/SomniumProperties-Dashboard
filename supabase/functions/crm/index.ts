@@ -35,6 +35,7 @@ import {
   ensureInvestidorGravacoesTable, tabelaDaGravacao, sanitizeRegistoInvestidor, relatorioChamadasInvestidores, TIPOS_CHAMADA_INV,
   pedirAnaliseInvestidor, investidorGravacoesPorAnalisar, passoAnaliseInvestidor, falhaAnaliseInvestidor,
   callsParaGravacao, dadosDaTarefaParaGravacao, concluirTarefaDaGravacao,
+  investidorPorNomeFicheiro, callAgendadaParaGravacao, gravacaoJaImportada,
   lerSinteseInvestidores, pedirSinteseInvestidores, sintesesInvestidoresPorGerar, passoSinteseInvestidores, falhaSinteseInvestidores,
 } from "../_shared/chamadasInvestidor.ts";
 import { analyzeReuniao, pedirAnaliseReuniao, aplicarAnaliseReuniao } from "../_shared/meetingAnalysis.ts";
@@ -3712,6 +3713,53 @@ app.post("/investidores/:id/chamadas", async (c: any) => {
     return c.json(row);
   } catch (e) {
     console.error("[chamadas investidor upload]", (e as Error).message);
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Importação semanal do Dictafone (scripts/importar-dictafone.mjs, chave interna).
+// O nome do ficheiro identifica o investidor; a gravação liga-se à call agendada.
+app.get("/gravacoes/investidores/match", async (c: any) => {
+  try { return c.json(await investidorPorNomeFicheiro(pool, c.req.query("nome") || "")); }
+  catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+
+app.post("/gravacoes/investidores/importar", async (c: any) => {
+  try {
+    await ensureInvestidorGravacoesTable(pool);
+    const form = await c.req.formData();
+    const fileRaw = form.get("audio");
+    const file = fileRaw instanceof File ? fileRaw : null;
+    const nome = String(form.get("nome") || "");
+    const dia = String(form.get("data_gravacao") || "");
+    if (!file) return c.json({ error: "Falta o audio" }, 400);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return c.json({ error: "data_gravacao invalida" }, 400);
+    assertSafeUpload(file, 200 * 1024 * 1024, AUDIO_ALLOWED_EXT);
+    if (!supabase) return c.json({ error: "Storage indisponivel" }, 503);
+
+    const m = await investidorPorNomeFicheiro(pool, nome);
+    if (!m.investidor) return c.json({ ok: false, motivo: m.erro, candidatos: m.candidatos || [] });
+    const inv = m.investidor;
+    const ja = await gravacaoJaImportada(pool, inv.id, file.name, dia);
+    if (ja) return c.json({ ok: true, duplicado: true, investidor: inv, gravacao_id: ja.id, tarefa_id: ja.tarefa_id });
+    const call = await callAgendadaParaGravacao(pool, inv.id, dia);
+    if (!call) return c.json({ ok: false, investidor: inv, motivo: "Sem call agendada com este investidor perto da data da gravacao" });
+
+    const daTarefa = await dadosDaTarefaParaGravacao(pool, inv.id, call.id);
+    const id = crypto.randomUUID();
+    const ext = (file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".m4a").toLowerCase();
+    const storagePath = `investidores/${inv.id}/${id}${ext}`;
+    await uploadPrivate(GRAVACOES_BUCKET, storagePath, new Uint8Array(await file.arrayBuffer()), file.type || "audio/mp4");
+    const now = new Date().toISOString();
+    const { rows: [row] } = await pool.query(
+      `INSERT INTO investidor_gravacoes (id, investidor_id, tipo_chamada, titulo, data_chamada, realizada_por, ficheiro_path, ficheiro_nome, estado, created_at, updated_at, tarefa_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pendente',$9,$9,$10) RETURNING id, tipo_chamada, titulo, data_chamada`,
+      [id, inv.id, daTarefa.tipo, daTarefa.titulo, daTarefa.data, "Dictafone (importacao semanal)", storagePath, file.name, now, daTarefa.tarefa_id],
+    );
+    await concluirTarefaDaGravacao(pool, daTarefa.tarefa_id);
+    return c.json({ ok: true, investidor: inv, tarefa: call, gravacao: row });
+  } catch (e) {
+    console.error("[importar dictafone]", (e as Error).message);
     return c.json({ error: (e as Error).message }, 500);
   }
 });

@@ -99,6 +99,53 @@ export async function callsParaGravacao(pool, investidorId) {
   return rows.map(r => ({ ...r, tipo_chamada: TIPO_POR_CATEGORIA_INV[r.categoria] || 'cold_call' }))
 }
 
+// ── Importação semanal do Dictafone (script local importar-dictafone.mjs) ──
+// O ficheiro tem o nome do investidor; a gravação fica ligada à call agendada
+// com ele (tarefa da Agenda) mais próxima do dia da gravação.
+const normNome = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, ' ').trim()
+
+export async function investidorPorNomeFicheiro(pool, nome) {
+  const alvo = normNome(nome)
+  if (!alvo) return { erro: 'Nome do ficheiro vazio' }
+  const { rows } = await pool.query(`SELECT id, nome FROM investidores WHERE nome IS NOT NULL`)
+  const exactos = rows.filter(r => normNome(r.nome) === alvo)
+  if (exactos.length === 1) return { investidor: exactos[0] }
+  if (exactos.length > 1) return { erro: 'Vários investidores com este nome', candidatos: exactos.map(r => r.nome) }
+  // Título com sufixo ("Diogo Claro Investidor"): o nome completo do investidor está contido no título.
+  const contidos = rows.filter(r => { const n = normNome(r.nome); return n.length >= 4 && ` ${alvo} `.includes(` ${n} `) })
+  if (!contidos.length) return { erro: 'Nenhum investidor com este nome no CRM' }
+  const max = Math.max(...contidos.map(r => normNome(r.nome).length))
+  const melhores = contidos.filter(r => normNome(r.nome).length === max)
+  if (melhores.length === 1) return { investidor: melhores[0] }
+  return { erro: 'Vários investidores possíveis', candidatos: melhores.map(r => r.nome) }
+}
+
+// Call agendada com o investidor, sem gravação, entre 3 dias antes e 1 dia depois da gravação.
+export async function callAgendadaParaGravacao(pool, investidorId, dia) {
+  const d = new Date(`${dia}T12:00:00Z`)
+  const desde = new Date(d.getTime() - 3 * 86400000).toISOString().slice(0, 10)
+  const ate = new Date(d.getTime() + 86400000).toISOString().slice(0, 10)
+  const { rows } = await pool.query(
+    `SELECT t.id, t.tarefa, t.categoria, COALESCE(t.inicio, t.data_limite) AS quando
+       FROM tarefas t
+      WHERE t.origem_tipo = 'investidor' AND t.origem_id = $1 AND t.categoria = ANY($2)
+        AND COALESCE(t.arquivada, false) = false AND t.tarefa NOT LIKE 'Cancelada:%'
+        AND left(COALESCE(t.inicio, t.data_limite), 10) BETWEEN $3 AND $4
+        AND NOT EXISTS (SELECT 1 FROM investidor_gravacoes g WHERE g.tarefa_id = t.id)
+      ORDER BY abs(left(COALESCE(t.inicio, t.data_limite), 10)::date - $5::date), COALESCE(t.inicio, t.data_limite) DESC
+      LIMIT 1`,
+    [investidorId, Object.keys(TIPO_POR_CATEGORIA_INV), desde, ate, dia])
+  return rows[0] || null
+}
+
+export async function gravacaoJaImportada(pool, investidorId, ficheiroNome, dia) {
+  const { rows: [g] } = await pool.query(
+    `SELECT id, tarefa_id FROM investidor_gravacoes WHERE investidor_id = $1 AND ficheiro_nome = $2 AND data_chamada = $3 LIMIT 1`,
+    [investidorId, ficheiroNome, dia])
+  return g || null
+}
+
 // Valida a tarefa escolhida e devolve tipo, data e título para a gravação.
 export async function dadosDaTarefaParaGravacao(pool, investidorId, tarefaId) {
   if (!tarefaId) return null

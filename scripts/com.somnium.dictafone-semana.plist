@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.somnium.dictafone-semana</string>
+    <!-- Ver importar-dictafone.mjs. O node precisa de Acesso Total ao Disco. -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/bin/node</string>
+        <string>/Users/alexandremendes/Projects/CRM SOMNIUM PROPERTIES/SomniumProperties-Dashboard/scripts/importar-dictafone.mjs</string>
+        <string>semana</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Weekday</key><integer>5</integer>
+        <key>Hour</key><integer>18</integer>
+        <key>Minute</key><integer>0</integer>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/Users/alexandremendes/Desktop/gravações Somnium Properties/dictafone-semana.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/alexandremendes/Desktop/gravações Somnium Properties/dictafone-semana.log</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+        <key>SOMNIUM_API_BASE</key>
+        <string>https://mjgusjuougzoeiyavsor.supabase.co/functions/v1</string>
+        <!-- Preencher com os mesmos valores do com.somnium.transcrever-gravacoes (NAO commitar). -->
+        <key>INTERNAL_API_KEY</key>
+        <string></string>
+        <key>SUPABASE_ANON_KEY</key>
+        <string></string>
+    </dict>
+</dict>
+</plist>
