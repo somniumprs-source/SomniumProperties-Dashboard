@@ -104,10 +104,12 @@ async function semana() {
   const estado = lerEstado()
   const [ini, fim] = process.env.SEMANA ? process.env.SEMANA.split(',') : semanaAtual()
   const ficheiros = fs.readdirSync(DESTINO).filter(f => /\.(m4a|mp3|wav|aac|caf)$/i.test(f))
+  // Data da gravação no Dictafone quando conhecida; senão a data do ficheiro.
+  const diaDictafone = Object.fromEntries(Object.values(estado.copiados).map(c => [c.destino, c.dia]))
   const ok = [], falhas = []
   for (const f of ficheiros) {
     const abs = path.join(DESTINO, f)
-    const dia = diaLocal(fs.statSync(abs).mtime)
+    const dia = diaDictafone[abs] || diaLocal(fs.statSync(abs).mtime)
     if (dia < ini || dia > fim || estado.enviados[abs]?.ok) continue
     const form = new FormData()
     form.append('audio', new Blob([fs.readFileSync(abs)], { type: 'audio/mp4' }), f)
