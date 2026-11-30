@@ -345,7 +345,7 @@ export function generateChamadaInvestidorPDF(g, inv = {}) {
     for (const [k, p] of passos) {
       const nota = Number(p?.nota)
       const ab = p?.abordado || (Number.isFinite(nota) ? (nota >= 2 ? 'sim' : nota === 1 ? 'parcial' : 'nao') : null)
-      const resp = [p?.resposta || '—', p?.comentario ? `A melhorar: ${p.comentario}` : null].filter(Boolean).join('\n')
+      const resp = [p?.resposta || '—', p?.evidencia ? `«${p.evidencia}»` : null, p?.comentario ? `A melhorar: ${p.comentario}` : null].filter(Boolean).join('\n')
       const cel = [PASSO_LABEL[k] || k, LAB[ab] || '—', p?.pergunta || '—', resp, Number.isFinite(nota) ? `${nota}/2` : '—']
       doc.font('Helvetica').fontSize(8)
       const h = Math.max(...cel.map((c, i) => doc.heightOfString(String(c), { width: w[i] - 8, lineGap: 1 }))) + 8

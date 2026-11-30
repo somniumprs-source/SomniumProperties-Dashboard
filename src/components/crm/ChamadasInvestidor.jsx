@@ -207,7 +207,7 @@ export function Analise({ g }) {
                       <td className="px-2 py-1.5 text-ink font-medium whitespace-nowrap">{PASSOS_INV_LABEL[k] || k}</td>
                       <td className="px-2 py-1.5">{ab ? <span className={`px-1.5 py-0.5 rounded font-semibold ${ESTILO_ABORDADO[ab] || ''}`}>{LABEL_ABORDADO[ab] || ab}</span> : '—'}</td>
                       <td className="px-2 py-1.5 text-ink-muted">{p?.pergunta || '—'}</td>
-                      <td className="px-2 py-1.5 text-ink">{p?.resposta || '—'}{p?.comentario && <p className="text-ink-muted mt-0.5 italic">A melhorar: {p.comentario}</p>}</td>
+                      <td className="px-2 py-1.5 text-ink">{p?.resposta || '—'}{p?.evidencia && <p className="text-ink-muted mt-0.5 italic">«{p.evidencia}»</p>}{p?.comentario && <p className="text-ink-muted mt-0.5 italic">A melhorar: {p.comentario}</p>}</td>
                       <td className="px-2 py-1.5 text-right num">
                         <span className={`px-1.5 py-0.5 rounded font-semibold ${corBarra(Number.isFinite(nota) ? nota / 2 * 100 : null)} text-white`}>{Number.isFinite(nota) ? `${nota}/2` : '—'}</span>
                       </td>
