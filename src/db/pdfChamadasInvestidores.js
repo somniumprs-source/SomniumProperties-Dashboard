@@ -330,6 +330,31 @@ export function generateChamadaInvestidorPDF(g, inv = {}) {
     }
     y += 12
   }
+  // Etiquetas por tópico (cor = abordado, nota) e, por baixo, só o que corrigir.
+  function grelhaTopicos(passos) {
+    const COR = { sim: DOC_COLORS.green, parcial: DOC_COLORS.amber, nao: DOC_COLORS.red }
+    const ICO = { sim: 'OK', parcial: '~', nao: 'X' }
+    const ab = (p) => p?.abordado || (Number(p?.nota) >= 2 ? 'sim' : Number(p?.nota) === 1 ? 'parcial' : p?.nota == null ? null : 'nao')
+    const notas = passos.map(([, p]) => Number(p?.nota)).filter(Number.isFinite)
+    const pct = notas.length ? Math.round(notas.reduce((s, n) => s + n, 0) / (notas.length * 2) * 100) : null
+    par(`${passos.filter(([, p]) => ab(p) === 'sim').length}/${passos.length} tópicos abordados${pct != null ? ` · cumprimento ${pct}%` : ''}`, { size: 9, color: MUTED })
+    const cols = 3, gap = 6, cw = (CW - gap * (cols - 1)) / cols, ch = 22
+    need(Math.ceil(passos.length / cols) * (ch + gap) + 10)
+    passos.forEach(([k, p], i) => {
+      const x = ML + (i % cols) * (cw + gap), yy = y + Math.floor(i / cols) * (ch + gap)
+      const cor = COR[ab(p)] || LIGHT
+      doc.lineWidth(1).strokeColor(cor).rect(x, yy, cw, ch).stroke()
+      doc.fillColor(cor).rect(x, yy, 4, ch).fill()
+      doc.font('Helvetica-Bold').fontSize(8).fillColor(TEXT).text(`${ICO[ab(p)] || '-'}  ${PASSO_LABEL[k] || k}`, x + 10, yy + 7, { width: cw - 46, height: 10, lineBreak: false, ellipsis: true })
+      doc.font('Helvetica-Bold').fontSize(8).fillColor(p?.nota == null ? LIGHT : Number(p.nota) >= 2 ? DOC_COLORS.green : Number(p.nota) === 1 ? DOC_COLORS.amber : DOC_COLORS.red).text(p?.nota == null ? '—' : `${p.nota}/2`, x + cw - 34, yy + 7, { width: 28, align: 'right', lineBreak: false })
+    })
+    y += Math.ceil(passos.length / cols) * (ch + gap) + 6
+    const corrigir = passos.filter(([, p]) => ab(p) !== 'sim' || Number(p?.nota) < 2).filter(([, p]) => p?.comentario || ab(p) === 'nao')
+    if (corrigir.length) {
+      par('A corrigir', { font: 'Helvetica-Bold', size: 9.5, color: TEXT })
+      lista(corrigir.map(([k, p]) => `${PASSO_LABEL[k] || k}${ab(p) === 'nao' ? ' (não abordado)' : ''}: ${p?.comentario || 'abordar na próxima chamada.'}`))
+    }
+  }
   function tabelaTopicos(passos) {
     const LAB = { sim: 'Sim', parcial: 'Parcial', nao: 'Não' }
     const COR = { sim: DOC_COLORS.green, parcial: DOC_COLORS.amber, nao: DOC_COLORS.red }
@@ -382,14 +407,30 @@ export function generateChamadaInvestidorPDF(g, inv = {}) {
   doc.font('Helvetica').fontSize(9).fillColor(MUTED).text(`${TIPO_CALL_LABEL[g.tipo_chamada] || 'Chamada'} · ${g.realizada_por || 'Somnium'} · Nota SOP 23: ${g.nota_sop ?? '—'}/100`, ML + 18, y + 64, { width: CW - 36, lineBreak: false })
   y += headerH + 18
 
-  secao('1. Resumo')
+  const d = a.dados_recolhidos || {}
+  secao('1. Dados recolhidos na chamada')
+  tabela([
+    ['Experiência', d.experiencia], ['Intervalo de montante', ({ menos_50k: 'Menos de 50 mil', '50k_200k': '50 a 200 mil', '200k_300k': '200 a 300 mil', mais_300k: 'Mais de 300 mil' })[d.intervalo_montante] || d.intervalo_montante], ['Capital disponível', d.capital_disponivel],
+    ['Decisor', d.decisor], ['Objetivo', d.objetivo], ['Motivo real', d.motivo_real], ['Urgência', d.urgencia],
+    ['Capital hoje e rendimento', d.capital_hoje_rendimento], ['Desafio', d.desafio],
+    ['Via', d.via ? `${d.via}${d.sinais_coerentes === false ? ' (sinais não batem)' : ''}` : null],
+    ['O que falta', d.o_que_falta],
+  ].filter(([, v]) => v != null && v !== ''))
+  if (Array.isArray(d.frases_investidor) && d.frases_investidor.length) { par('Frases do investidor', { font: 'Helvetica-Bold', size: 9.5, color: TEXT }); lista(d.frases_investidor.map(f => `"${f}"`)) }
+  if (Array.isArray(d.dados_em_falta) && d.dados_em_falta.length) { par('Ficou por recolher', { font: 'Helvetica-Bold', size: 9.5, color: TEXT }); lista(d.dados_em_falta) }
+
+
+  secao('2. Resumo')
   par(a.resumo)
   tabela([
     ['Interesse do investidor', a.interesse_investidor], ['Sentimento', a.sentimento],
     ['Resultado', RESULTADO_LABEL[g.resultado || a.sugestao_resultado]], ['Próximo passo registado', PROXIMO_LABEL[g.proximo_passo || a.sugestao_proximo_passo]],
     ['Temperatura', g.temperatura || a.sugestao_temperatura], ['Data de follow-up', g.data_follow_up || a.sugestao_data_follow_up],
     ['Próximo passo recomendado', a.proximo_passo],
-  ])
+  ].filter(([, v]) => v != null && v !== ''))
+
+  secao('3. Cumprimento do SOP 23')
+  grelhaTopicos(Object.entries(a.passos || {}))
 
   const conf = a.conformidade || {}
   const alertas = [
@@ -399,33 +440,16 @@ export function generateChamadaInvestidorPDF(g, inv = {}) {
     conf.fala_mais_de_metade && 'Quem ligou falou mais de metade do tempo (regra 70/30).',
     conf.urgencia_inventada && 'Urgência inventada.',
   ].filter(Boolean)
-  secao('2. Conformidade com o SOP 23')
+  secao('4. Alertas de conformidade')
   if (alertas.length) lista(alertas); else par('Sem alertas de conformidade.', { color: MUTED })
   if (conf.comentario) par(conf.comentario, { size: 9, color: MUTED })
 
-  secao('3. Tópicos do SOP 23: abordado e resposta do investidor')
-  tabelaTopicos(Object.entries(a.passos || {}))
-  const naoAbordados = Object.entries(a.passos || {}).filter(([, p]) => (p?.abordado || (Number(p?.nota) === 0 ? 'nao' : null)) === 'nao').map(([k]) => PASSO_LABEL[k] || k)
-  if (naoAbordados.length) par(`Não abordado: ${naoAbordados.join(', ')}.`, { size: 9, color: DOC_COLORS.red, font: 'Helvetica-Bold' })
-
   const sc = a.scorecard_discovery || {}
   if (Object.keys(sc).length) {
-    secao('4. Scorecard de qualificação (prova desta chamada)')
+    secao('5. Scorecard de qualificação (prova desta chamada)')
     tabela(Object.entries(CRITERIOS_LABEL).map(([k, l]) => [l, sc[k]?.nota == null ? 'sem prova nesta chamada' : `${sc[k].nota}/2${sc[k].evidencia ? ` · "${sc[k].evidencia}"${sc[k].minuto ? ` (${sc[k].minuto})` : ''}` : ''}`]))
     par(`Classe actual do investidor: ${inv.classificacao || 'sem classe'}${inv.pontuacao_discovery != null ? ` (${inv.pontuacao_discovery}/12)` : ''}. A classe é automática: junta esta chamada aos contactos anteriores.`, { size: 9, color: MUTED })
   }
-
-  const d = a.dados_recolhidos || {}
-  secao('5. Dados recolhidos (Anexo B)')
-  tabela([
-    ['Experiência', d.experiencia], ['Intervalo de montante', ({ menos_50k: 'Menos de 50 mil', '50k_200k': '50 a 200 mil', '200k_300k': '200 a 300 mil', mais_300k: 'Mais de 300 mil' })[d.intervalo_montante] || d.intervalo_montante], ['Capital disponível', d.capital_disponivel],
-    ['Decisor', d.decisor], ['Objetivo', d.objetivo], ['Motivo real', d.motivo_real], ['Urgência', d.urgencia],
-    ['Capital hoje e rendimento', d.capital_hoje_rendimento], ['Desafio', d.desafio],
-    ['Via', d.via ? `${d.via}${d.sinais_coerentes === false ? ' (sinais não batem)' : ''}` : null],
-    ['O que falta', d.o_que_falta],
-  ])
-  if (Array.isArray(d.frases_investidor) && d.frases_investidor.length) { par('Frases do investidor', { font: 'Helvetica-Bold', size: 9.5, color: TEXT }); lista(d.frases_investidor.map(f => `"${f}"`)) }
-  if (Array.isArray(d.dados_em_falta) && d.dados_em_falta.length) { par('Ficou por recolher', { font: 'Helvetica-Bold', size: 9.5, color: TEXT }); lista(d.dados_em_falta) }
 
   if (a.pontos_fortes?.length || a.pontos_fracos?.length) secao('6. Pontos fortes e a melhorar')
   if (a.pontos_fortes?.length) { par('Pontos fortes', { font: 'Helvetica-Bold', size: 9.5, color: TEXT }); lista(a.pontos_fortes) }

@@ -140,7 +140,49 @@ function RegistoManual({ g, onGuardar }) {
 }
 
 const LABEL_ABORDADO = { sim: 'Sim', parcial: 'Parcial', nao: 'Não' }
-const ESTILO_ABORDADO = { sim: 'bg-success/15 text-success', parcial: 'bg-warning/15 text-warning', nao: 'bg-danger/15 text-danger' }
+const ICONE_ABORDADO = { sim: '✓', parcial: '~', nao: '✗' }
+const ESTILO_ABORDADO = { sim: 'bg-success/15 text-success border-success/30', parcial: 'bg-warning/15 text-warning border-warning/30', nao: 'bg-danger/15 text-danger border-danger/30' }
+const abordadoDe = (p) => p?.abordado || (Number(p?.nota) >= 2 ? 'sim' : Number(p?.nota) === 1 ? 'parcial' : Number.isFinite(Number(p?.nota)) && p?.nota !== null ? 'nao' : null)
+
+// Cumprimento do SOP 23 em etiquetas: cor = abordado, número = nota. Clicar abre o detalhe.
+function TopicosSOP({ passos }) {
+  const [sel, setSel] = useState(null)
+  const notas = passos.map(([, p]) => Number(p?.nota)).filter(Number.isFinite)
+  const pct = notas.length ? Math.round(notas.reduce((s, n) => s + n, 0) / (notas.length * 2) * 100) : null
+  const abordados = passos.filter(([, p]) => abordadoDe(p) === 'sim').length
+  const naoAb = passos.filter(([, p]) => abordadoDe(p) === 'nao').map(([k]) => PASSOS_INV_LABEL[k] || k)
+  const p = sel && passos.find(([k]) => k === sel)?.[1]
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-xs font-semibold text-ink-muted">Cumprimento do SOP 23</p>
+        <p className="text-[11px] text-ink-muted num">{abordados}/{passos.length} abordados{pct != null && ` · nota ${pct}%`}</p>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {passos.map(([k, q]) => {
+          const ab = abordadoDe(q)
+          const nota = Number(q?.nota)
+          return (
+            <button key={k} type="button" onClick={() => setSel(s => (s === k ? null : k))}
+              className={`text-[11px] px-2 py-1 rounded-md border font-medium ${ESTILO_ABORDADO[ab] || 'border-line text-ink-muted'} ${sel === k ? 'ring-2 ring-brand' : ''}`}>
+              {ICONE_ABORDADO[ab] || '·'} {PASSOS_INV_LABEL[k] || k} <span className={`num font-bold ${nota >= 2 ? 'text-success' : nota === 1 ? 'text-warning' : Number.isFinite(nota) ? 'text-danger' : ''}`}>{Number.isFinite(nota) ? `${nota}/2` : '—'}</span>
+            </button>
+          )
+        })}
+      </div>
+      {naoAb.length > 0 && <p className="text-[11px] text-danger mt-1.5">Não abordado: {naoAb.join(', ')}</p>}
+      {p && (
+        <div className="mt-2 rounded-lg border border-line bg-surface p-2.5 text-xs space-y-1">
+          <p className="font-semibold text-ink">{PASSOS_INV_LABEL[sel] || sel} · {LABEL_ABORDADO[abordadoDe(p)] || '—'}</p>
+          {p.pergunta && <p><span className="text-ink-muted">Perguntámos:</span> {p.pergunta}</p>}
+          <p><span className="text-ink-muted">Respondeu:</span> {p.resposta || '—'}</p>
+          {p.evidencia && <p className="text-ink-muted italic">«{p.evidencia}»</p>}
+          {p.comentario && <p className="text-ink-muted">A melhorar: {p.comentario}</p>}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export function Analise({ g }) {
   const a = g.analise
@@ -167,6 +209,22 @@ export function Analise({ g }) {
 
   return (
     <div className="space-y-4">
+      {(dadosLinhas.length > 0 || dados.dados_em_falta?.length > 0) && (
+        <div className="rounded-lg border border-brand/40 bg-brand/5 p-3">
+          <p className="text-xs font-semibold text-ink mb-2">Dados recolhidos na chamada</p>
+          {dadosLinhas.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+              {dadosLinhas.map(([k, v]) => (
+                <div key={k} className="text-xs"><p className="text-[10px] uppercase tracking-wide text-ink-muted">{k}</p><p className="text-ink font-medium">{v}</p></div>
+              ))}
+            </div>
+          )}
+          {dados.dados_em_falta?.length > 0 && (
+            <p className="text-xs text-warning mt-2">Ficou por recolher: {dados.dados_em_falta.join(', ')}</p>
+          )}
+        </div>
+      )}
+
       {a.resumo && <p className="text-sm text-ink">{a.resumo}</p>}
 
       {(conf.promessa_rentabilidade_garantida || conf.informacao_financeira_detalhada_cedo || conf.abriu_com_tem_2_minutos || conf.fala_mais_de_metade || conf.urgencia_inventada) && (
@@ -184,44 +242,7 @@ export function Analise({ g }) {
         </div>
       )}
 
-      {passos.length > 0 && (
-        <div>
-          <p className="text-xs font-semibold text-ink-muted mb-2">Tópicos do SOP 23: foi abordado e o que respondeu</p>
-          <div className="overflow-x-auto rounded-lg border border-line">
-            <table className="w-full text-[11px]">
-              <thead>
-                <tr className="bg-surface-muted text-left text-ink-muted">
-                  <th className="px-2 py-1.5 font-semibold">Tópico</th>
-                  <th className="px-2 py-1.5 font-semibold">Abordado</th>
-                  <th className="px-2 py-1.5 font-semibold">O que perguntámos</th>
-                  <th className="px-2 py-1.5 font-semibold">O que o investidor respondeu</th>
-                  <th className="px-2 py-1.5 font-semibold text-right">Nota</th>
-                </tr>
-              </thead>
-              <tbody>
-                {passos.map(([k, p]) => {
-                  const nota = Number(p?.nota)
-                  const ab = p?.abordado || (Number.isFinite(nota) ? (nota >= 2 ? 'sim' : nota === 1 ? 'parcial' : 'nao') : null)
-                  return (
-                    <tr key={k} className="border-t border-line align-top">
-                      <td className="px-2 py-1.5 text-ink font-medium whitespace-nowrap">{PASSOS_INV_LABEL[k] || k}</td>
-                      <td className="px-2 py-1.5">{ab ? <span className={`px-1.5 py-0.5 rounded font-semibold ${ESTILO_ABORDADO[ab] || ''}`}>{LABEL_ABORDADO[ab] || ab}</span> : '—'}</td>
-                      <td className="px-2 py-1.5 text-ink-muted">{p?.pergunta || '—'}</td>
-                      <td className="px-2 py-1.5 text-ink">{p?.resposta || '—'}{p?.evidencia && <p className="text-ink-muted mt-0.5 italic">«{p.evidencia}»</p>}{p?.comentario && <p className="text-ink-muted mt-0.5 italic">A melhorar: {p.comentario}</p>}</td>
-                      <td className="px-2 py-1.5 text-right num">
-                        <span className={`px-1.5 py-0.5 rounded font-semibold ${corBarra(Number.isFinite(nota) ? nota / 2 * 100 : null)} text-white`}>{Number.isFinite(nota) ? `${nota}/2` : '—'}</span>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          {passos.some(([, p]) => (p?.abordado || (Number(p?.nota) === 0 ? 'nao' : null)) === 'nao') && (
-            <p className="text-[11px] text-danger mt-1.5">Não abordado: {passos.filter(([, p]) => (p?.abordado || (Number(p?.nota) === 0 ? 'nao' : null)) === 'nao').map(([k]) => PASSOS_INV_LABEL[k] || k).join(', ')}</p>
-          )}
-        </div>
-      )}
+      {passos.length > 0 && <TopicosSOP passos={passos} />}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Lista titulo="Pontos fortes" itens={a.pontos_fortes} icon={<ThumbsUp className="w-3 h-3 text-success" />} />
@@ -261,19 +282,6 @@ export function Analise({ g }) {
         </div>
       )}
 
-      {(dadosLinhas.length > 0 || dados.dados_em_falta?.length > 0) && (
-        <div>
-          <p className="text-xs font-semibold text-ink-muted mb-1.5">Dados recolhidos na chamada</p>
-          {dadosLinhas.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-              {dadosLinhas.map(([k, v]) => <p key={k} className="text-xs text-ink"><span className="text-ink-muted">{k}:</span> {v}</p>)}
-            </div>
-          )}
-          {dados.dados_em_falta?.length > 0 && (
-            <p className="text-xs text-warning mt-1.5">Ficou por recolher: {dados.dados_em_falta.join(', ')}</p>
-          )}
-        </div>
-      )}
 
       {pcNotas.length > 0 && (
         <div>
