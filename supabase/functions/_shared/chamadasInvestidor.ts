@@ -114,7 +114,17 @@ export async function investidorPorNomeFicheiro(pool, nome) {
   if (exactos.length > 1) return { erro: 'Vários investidores com este nome', candidatos: exactos.map(r => r.nome) }
   // Título com sufixo ("Diogo Claro Investidor"): o nome completo do investidor está contido no título.
   const contidos = rows.filter(r => { const n = normNome(r.nome); return n.length >= 4 && ` ${alvo} `.includes(` ${n} `) })
-  if (!contidos.length) return { erro: 'Nenhum investidor com este nome no CRM' }
+  if (!contidos.length) {
+    // CRM com mais palavras ("Diogo Claro (Passivo)", "Stephane Ferreira"): primeiros nomes iguais e resultado único.
+    const semParenteses = (s) => normNome(String(s).replace(/\([^)]*\)/g, ' ')).split(' ').filter(Boolean)
+    const t = alvo.split(' ')
+    for (const k of t.length >= 2 ? [2] : [1]) {
+      const cand = rows.filter(r => { const p = semParenteses(r.nome); return k === 1 ? p.includes(t[0]) : p.slice(0, k).join(' ') === t.slice(0, k).join(' ') })
+      if (cand.length === 1) return { investidor: cand[0] }
+      if (cand.length > 1) return { erro: 'Vários investidores possíveis', candidatos: cand.map(r => r.nome) }
+    }
+    return { erro: 'Nenhum investidor com este nome no CRM' }
+  }
   const max = Math.max(...contidos.map(r => normNome(r.nome).length))
   const melhores = contidos.filter(r => normNome(r.nome).length === max)
   if (melhores.length === 1) return { investidor: melhores[0] }
