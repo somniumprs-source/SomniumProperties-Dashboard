@@ -259,7 +259,6 @@ export function CalculadoraForm({ analise, imovel, onUpdate }) {
           <Select label="Regime Fiscal" field="regime_fiscal" value={form.regime_fiscal} options={REGIMES} onChange={handleChange} />
           {form.regime_fiscal === 'Empresa' ? <>
             <Select label="Derrama Municipal (Gaia)" field="derrama_perc" value={form.derrama_perc != null ? String(form.derrama_perc) : '1.25'} options={DERRAMAS_GAIA} onChange={(f, v) => handleChange(f, parseFloat(v))} />
-            <Input label="% Distribuição Dividendos" field="perc_dividendos" value={form.perc_dividendos} onChange={handleChange} step="10" placeholder="100" />
           </> : form.regime_fiscal === 'Sem' ? null : <>
             <Select label="Categoria IRS" field="categoria_irs" value={form.categoria_irs || 'G'} options={CATEGORIAS_IRS} onChange={handleChange} />
             <Input label="Ano de Aquisição" field="ano_aquisicao" value={form.ano_aquisicao} onChange={handleChange} step="1" placeholder="2026" />
@@ -290,7 +289,6 @@ export function CalculadoraForm({ analise, imovel, onUpdate }) {
         )}
         <CalcRow items={[
           { label: 'Impostos', value: analise.impostos, bold: true },
-          ...(form.regime_fiscal === 'Empresa' ? [{ label: 'Retenção Dividendos', value: analise.retencao_dividendos }] : []),
         ]} />
       </Section>
 

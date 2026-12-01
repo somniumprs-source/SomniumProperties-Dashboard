@@ -6,7 +6,6 @@
 
 import { calcIRC } from './calcEngine.ts'
 
-const DIVIDENDOS_RETENCAO = 0.28
 const IRS_TAXA_AUTONOMA = 0.28
 
 function safeNum(v: any): number {
@@ -24,9 +23,8 @@ function calcImpostosIter(regime: any, lb: number, vvr: number, obraComIva: numb
   if (regime === 'Empresa') {
     const lbPositive = Math.max(lb, 0)
     if (lbPositive === 0) return 0
-    const { total: irc } = calcIRC(lbPositive, opts.derramaPerc)
-    const aposIRC = Math.max(lbPositive - irc, 0)
-    return irc + aposIRC * (opts.percDiv / 100) * DIVIDENDOS_RETENCAO
+    // Só IRC + derrama (20,25%) — sem retenção de dividendos.
+    return calcIRC(lbPositive, opts.derramaPerc).total
   }
   // Particular
   const cat = opts.categoria || 'G'

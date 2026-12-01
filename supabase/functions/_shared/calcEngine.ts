@@ -33,7 +33,6 @@ const IMT_HS = [
 // IRC: 19% a direito sobre todo o lucro (decisão Somnium, nov 2026 — não se usa a taxa reduzida PME)
 const IRC_TAXA = 0.19
 const DERRAMA_MUNICIPAL_PERC = 1.25
-const DIVIDENDOS_RETENCAO = 0.28
 
 const IRS_ESCALOES = [
   { limite: 8342, taxa: 0.125 },
@@ -115,10 +114,6 @@ export function calcIRC(lucroTributavel: number, derramaPerc: number): { irc: nu
   return { irc, derrama, total: round2(irc + derrama) }
 }
 
-function calcRetencaoDividendos(lucroLiquido: number, percDividendos: number): number {
-  const dividendos = lucroLiquido * (percDividendos / 100)
-  return round2(dividendos * DIVIDENDOS_RETENCAO)
-}
 
 // IRS — três categorias possíveis para regime Particular:
 //
@@ -232,7 +227,6 @@ export function calcAnalise(inputs: any): any {
   const regimeFiscal = i.regime_fiscal || 'Empresa'
   const categoriaIrs = i.categoria_irs || 'G'  // só relevante quando regime=Particular
   const derramaPerc = isNaN(parseFloat(i.derrama_perc)) ? DERRAMA_MUNICIPAL_PERC : parseFloat(i.derrama_perc)
-  const percDividendos = isNaN(parseFloat(i.perc_dividendos)) ? 100 : parseFloat(i.perc_dividendos)
   const anoAquisicao = parseInt(i.ano_aquisicao) || new Date().getFullYear()
   const englobamento = !!i.englobamento
   const taxaIrsMarginal = parseFloat(i.taxa_irs_marginal) || 0
@@ -294,10 +288,11 @@ export function calcAnalise(inputs: any): any {
     // conforme a estrutura jurídica que adoptar para o negócio.
     impostos = 0
   } else if (regimeFiscal === 'Empresa') {
+    // Empresa — imposto único: IRC 19% + derrama municipal (Gaia 1,25%) = 20,25%.
+    // Sem retenção de dividendos: a tributação pessoal do investidor é opção dele,
+    // fica fora do cálculo (decisão do João, 01/12/2026).
     const { total: totalIRC } = calcIRC(Math.max(lucroBruto, 0), derramaPerc)
-    const lucroAposIRC = Math.max(lucroBruto - totalIRC, 0)
-    retencaoDividendos = calcRetencaoDividendos(lucroAposIRC, percDividendos)
-    impostos = round2(totalIRC + retencaoDividendos)
+    impostos = totalIRC
   } else {
     // Particular — IRS (Cat. G ou Cat. B). Dispatch via categoriaIrs.
     // Base dedutível Cat. G (Art. 51.º CIRS): compra + IS + IMT + escritura + CPCV

@@ -2144,8 +2144,6 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
     fiscRows.push({ label: 'IRC (19%)', value: EUR(m.fiscal.irc_base) })
     fiscRows.push({ label: `Derrama Municipal (${PCT(a.derrama_perc)})`, value: EUR(m.fiscal.derrama_eur) })
     fiscRows.push({ label: 'Total IRC', value: EUR(m.fiscal.total_irc) })
-    fiscRows.push({ label: '% Distribuição Dividendos', value: PCT(a.perc_dividendos) })
-    fiscRows.push({ label: 'Retenção Dividendos (28%)', value: EUR(m.fiscal.dividendos_eur) })
     fiscRows.push({ label: 'Carga Fiscal Total', value: EUR(a.impostos), total: true })
     fiscRows.push({ label: 'Taxa Efetiva sobre Lucro Bruto', value: PCT_DEC(m.fiscal.taxa_efectiva) })
   } else {
@@ -3240,7 +3238,6 @@ function renderRelatorioInvestimento(b, im, an) {
       { label: 'Total de custos do projeto', value: EUR(custoTotalProjecto) },
       { label: 'Lucro Bruto', value: EUR(an.lucro_bruto), total: true },
       { label: 'Impostos (IRC + Derrama)', value: EUR(an.impostos) },
-      { label: 'Retenção dividendos', value: EUR(an.retencao_dividendos) },
       { label: 'Lucro Líquido', value: EUR(an.lucro_liquido), total: true },
     ])
   }
