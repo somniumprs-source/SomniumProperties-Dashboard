@@ -130,7 +130,7 @@ Em "campos_plataforma" usa exatamente estas chaves (null quando não constam do 
   "morada": "morada do prédio, como aparece",
   "area_bruta_privativa": "number (m²)", "area_bruta_dependente": "number (m²)",
   "vpt": "number (valor patrimonial tributário, €)",
-  "partes": "na caderneta, uma entrada por parte/andar com afetação própria: [{ \"descricao\": \"string (ex.: rés-do-chão)\", \"afetacao\": \"habitação | comércio | serviços | indústria | armazém | outros\", \"vpt\": number }]; null se o prédio tiver uma só afetação",
+  "partes": "na caderneta, uma entrada por parte/andar com afetação própria: [{ 'descricao': 'string (ex.: rés-do-chão)', 'afetacao': 'habitação | comércio | serviços | indústria | armazém | outros', 'vpt': number }]; null se o prédio tiver uma só afetação",
   "titulares": [{ "nome": "string", "nif": "string | null" }],
   "licenca_utilizacao_numero": "string", "licenca_utilizacao_data": "YYYY-MM-DD",
   "certificado_energetico_classe": "A+ | A | B | B- | C | D | E | F",
