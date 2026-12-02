@@ -3746,6 +3746,7 @@ app.post("/gravacoes/investidores/importar", async (c: any) => {
     if (!call) return c.json({ ok: false, investidor: inv, motivo: "Sem call agendada com este investidor perto da data da gravacao" });
 
     const daTarefa = await dadosDaTarefaParaGravacao(pool, inv.id, call.id);
+    if (!daTarefa) return c.json({ ok: false, investidor: inv, motivo: "Call agendada encontrada, mas sem dados da tarefa para ligar a gravacao" });
     const id = crypto.randomUUID();
     const ext = (file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".m4a").toLowerCase();
     const storagePath = `investidores/${inv.id}/${id}${ext}`;

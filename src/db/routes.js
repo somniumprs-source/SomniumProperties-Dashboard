@@ -2815,6 +2815,7 @@ router.post('/gravacoes/investidores/importar', uploadRateLimit, uploadAudio.sin
     const call = await callAgendadaParaGravacao(pool, inv.id, dia)
     if (!call) return res.json({ ok: false, investidor: inv, motivo: 'Sem call agendada com este investidor perto da data da gravacao' })
     const daTarefa = await dadosDaTarefaParaGravacao(pool, inv.id, call.id)
+    if (!daTarefa) return res.json({ ok: false, investidor: inv, motivo: 'Call agendada encontrada, mas sem dados da tarefa para ligar a gravacao' })
     const id = randomUUID()
     const storagePath = `investidores/${inv.id}/${id}${(path.extname(req.file.originalname) || '.m4a').toLowerCase()}`
     const { error: upErr } = await supabaseStorage.storage.from(GRAVACOES_BUCKET)
