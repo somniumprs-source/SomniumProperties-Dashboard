@@ -65,7 +65,7 @@ import { removeFromStorage, supabase, uploadPublic, uploadPrivate } from "../_sh
 import { scrapePhotosFromLink } from "../_shared/linkScraper.ts";
 import { isWholesaling } from "../_shared/modelos.ts";
 import { avaliarEntrada, painelRequisitos, carregarDadosEntrada } from "../_shared/dealBreakers.ts";
-import { PROMPT_EXTRATOR, MODELO_EXTRATOR, lerExtracao, contextoImovel, paraAnalise, camposParaFicha, nomesPreenchidos, contextoDespesa, leituraDaFatura, camposDaDespesa, nomesDaDespesa, avisoDeValor } from "../_shared/extratorDocumentos.ts";
+import { PROMPT_EXTRATOR, MODELO_EXTRATOR, lerExtracao, contextoImovel, paraAnalise, camposParaFicha, afetacaoMista, nomesPreenchidos, contextoDespesa, leituraDaFatura, camposDaDespesa, nomesDaDespesa, avisoDeValor } from "../_shared/extratorDocumentos.ts";
 import { documentosDe, temDocumento, anteriorARegra } from "../_shared/regrasDespesas.ts";
 import { CATEGORIAS_DOCUMENTOS_EMPRESA } from "../_shared/documentosEmpresa.ts";
 import { validarModeloImovel, validarCategoriaNegocio } from "../_shared/modeloNegocio.ts";
@@ -94,7 +94,7 @@ import {
 import { registerRegiaoRoutes } from "./regiaoRoutes.ts";
 import { registerAnaliseRoutes, propagarParaImovel, resyncCaepInvestidores } from "./analiseRoutes.ts";
 import { registerOrcamentoRoutes } from "./orcamentoRoutes.ts";
-import { calcAnalise, calcStressTests } from "../_shared/calcEngine.ts";
+import { calcAnalise, calcStressTests, calcCAEP } from "../_shared/calcEngine.ts";
 // ── Subsistema PROJETOS (Fix and Flip) ─────────────────────────
 import {
   FASES_POR_CATEGORIA, getTemplateFases, getFaseConfigGlobal,
@@ -4349,7 +4349,45 @@ async function aplicarDocumentoImovel(pedido: any, texto: string) {
   const atual = Array.isArray(fresco.documentacao_analise) ? fresco.documentacao_analise : [];
   const next = [...atual.filter((a: any) => !(entry.fotoId && a.fotoId === entry.fotoId)), entry];
   await Imoveis.update(imovel_id, { documentacao_analise: JSON.stringify(next), ...preenchidos });
+  // Caderneta com afetação mista: VPT e % de comércio/serviços seguem para a
+  // análise ativa, que é recalculada (IMT a 6,5% na parte não habitacional).
+  if (/caderneta/i.test(String(extracao.tipo_documento || ""))) {
+    const mista = afetacaoMista(extracao);
+    if (mista) {
+      await recalcAnaliseAfetacao(imovel_id, mista).catch((e: any) => console.error("[analise/afetacao]", (e as Error).message));
+      entry.preenchidos.push(`afetação mista (${mista.perc_servicos}% comércio/serviços)`);
+    }
+  }
   return { fotoId: entry.fotoId, preenchidos: entry.preenchidos };
+}
+
+// Caderneta com afetação mista: grava VPT + perc_servicos na análise ativa e
+// recalcula (IMT, stress tests e CAEP, se houver).
+async function recalcAnaliseAfetacao(imovelId: string, mista: { vpt: number; perc_servicos: number }) {
+  const { rows: [analise] } = await pool.query(
+    "SELECT * FROM analises WHERE imovel_id = $1 AND activa = true LIMIT 1",
+    [imovelId],
+  );
+  if (!analise) return;
+  const inputs: any = { ...analise, vpt: mista.vpt, perc_servicos: mista.perc_servicos };
+  const calculados = calcAnalise(inputs);
+  const stress = calcStressTests(inputs);
+  const caepCfg = analise.caep ? (typeof analise.caep === "string" ? JSON.parse(analise.caep) : analise.caep) : null;
+  const caep: any = caepCfg ? calcCAEP(inputs, caepCfg) : null;
+  if (caep && caepCfg.investidores_fonte) caep.investidores_fonte = caepCfg.investidores_fonte;
+  const now = new Date().toISOString();
+  const updates: any = { vpt: mista.vpt, perc_servicos: mista.perc_servicos, ...calculados, stress_tests: stress, versao: (analise.versao || 1) + 1, updated_at: now };
+  if (caep) updates.caep = caep;
+  const entries = Object.entries(updates);
+  const sets = entries.map(([k], i) => `${k} = $${i + 1}`);
+  const params: any[] = entries.map(([, v]) => typeof v === "object" && v !== null ? JSON.stringify(v) : v);
+  params.push(analise.id);
+  await pool.query(`UPDATE analises SET ${sets.join(", ")} WHERE id = $${params.length}`, params);
+  await pool.query(
+    "UPDATE imoveis SET roi = $1, roi_anualizado = $2, updated_at = $3 WHERE id = $4",
+    [calculados.retorno_total ?? null, calculados.retorno_anualizado ?? null, now, imovelId],
+  );
+  await propagarParaImovel(imovelId, calculados, inputs, caep).catch((e: any) => console.error("[analise/afetacao propagar]", (e as Error).message));
 }
 
 // ── Remover analise documental (Imoveis CRUD + JSON) — port de routes.js 1373-1382 ──

@@ -66,7 +66,7 @@ import { TIPO_FILA_LOCALIZACAO, registarEstudo, lerAnaliseLocalizacao, guardarPe
 import { FASES_FIX_FLIP, FASES_POR_CATEGORIA, getTemplateFases, getFaseConfigGlobal } from './fasesFixFlip.js'
 import { avaliarEntrada, painelRequisitos, carregarDadosEntrada } from './dealBreakers.js'
 import { carregarChecklist, gravarManual } from './checklistImovel.js'
-import { PROMPT_EXTRATOR, MODELO_EXTRATOR, lerExtracao, contextoImovel, paraAnalise, camposParaFicha, nomesPreenchidos, contextoDespesa, leituraDaFatura, camposDaDespesa, nomesDaDespesa, avisoDeValor } from './extratorDocumentos.js'
+import { PROMPT_EXTRATOR, MODELO_EXTRATOR, lerExtracao, contextoImovel, paraAnalise, camposParaFicha, afetacaoMista, nomesPreenchidos, contextoDespesa, leituraDaFatura, camposDaDespesa, nomesDaDespesa, avisoDeValor } from './extratorDocumentos.js'
 import { documentosDe, temDocumento, anteriorARegra } from '../constants/regrasDespesas.js'
 import { CATEGORIAS_DOCUMENTOS_EMPRESA } from '../constants/documentosEmpresa.js'
 import { validarModeloImovel, validarCategoriaNegocio } from './modeloNegocio.js'
@@ -92,7 +92,7 @@ import {
 import { generateRelatorioExpansaoGaia } from './pdfRelatorioExpansaoGaia.js'
 import { gerarResumoProjeto, invalidarCacheAi, aplicarResumoProjeto } from './projetoAiAssistant.js'
 import { audit, descreverMudanca } from './projetoAuditLog.js'
-import { calcAnalise, calcStressTests } from './calcEngine.js'
+import { calcAnalise, calcStressTests, calcCAEP } from './calcEngine.js'
 import rateLimit from 'express-rate-limit'
 
 // Rate limit para endpoints de IA (controla custos)
@@ -3381,7 +3381,46 @@ async function aplicarDocumentoImovel(pedido, texto) {
   const atual = Array.isArray(fresco.documentacao_analise) ? fresco.documentacao_analise : []
   const next = [...atual.filter(a => !(entry.fotoId && a.fotoId === entry.fotoId)), entry]
   await Imoveis.update(imovel_id, { documentacao_analise: JSON.stringify(next), ...preenchidos })
+  // Caderneta com afetação mista: VPT e % de comércio/serviços seguem para a
+  // análise ativa, que é recalculada (IMT a 6,5% na parte não habitacional).
+  if (/caderneta/i.test(String(extracao.tipo_documento || ''))) {
+    const mista = afetacaoMista(extracao)
+    if (mista) {
+      await recalcAnaliseAfetacao(imovel_id, mista).catch(e => console.error('[analise/afetacao]', e.message))
+      entry.preenchidos.push(`afetação mista (${mista.perc_servicos}% comércio/serviços)`)
+    }
+  }
   return { fotoId: entry.fotoId, preenchidos: entry.preenchidos }
+}
+
+// Caderneta com afetação mista: grava VPT + perc_servicos na análise ativa e
+// recalcula (IMT, stress tests e CAEP, se houver).
+async function recalcAnaliseAfetacao(imovelId, mista) {
+  const { rows: [analise] } = await pool.query(
+    'SELECT * FROM analises WHERE imovel_id = $1 AND activa = true LIMIT 1',
+    [imovelId],
+  )
+  if (!analise) return
+  const inputs = { ...analise, vpt: mista.vpt, perc_servicos: mista.perc_servicos }
+  const calculados = calcAnalise(inputs)
+  const stress = calcStressTests(inputs)
+  const caepCfg = analise.caep ? (typeof analise.caep === 'string' ? JSON.parse(analise.caep) : analise.caep) : null
+  const caep = caepCfg ? calcCAEP(inputs, caepCfg) : null
+  if (caep && caepCfg.investidores_fonte) caep.investidores_fonte = caepCfg.investidores_fonte
+  const now = new Date().toISOString()
+  const updates = { vpt: mista.vpt, perc_servicos: mista.perc_servicos, ...calculados, stress_tests: stress, versao: (analise.versao || 1) + 1, updated_at: now }
+  if (caep) updates.caep = caep
+  const entries = Object.entries(updates)
+  const sets = entries.map(([k], i) => `${k} = $${i + 1}`)
+  const params = entries.map(([, v]) => typeof v === 'object' && v !== null ? JSON.stringify(v) : v)
+  params.push(analise.id)
+  await pool.query(`UPDATE analises SET ${sets.join(', ')} WHERE id = $${params.length}`, params)
+  await pool.query(
+    'UPDATE imoveis SET roi = $1, roi_anualizado = $2, updated_at = $3 WHERE id = $4',
+    [calculados.retorno_total ?? null, calculados.retorno_anualizado ?? null, now, imovelId],
+  )
+  const { propagarParaImovel } = await import('./analiseRoutes.js')
+  await propagarParaImovel(imovelId, calculados, inputs, caep).catch(e => console.error('[analise/afetacao propagar]', e.message))
 }
 
 // Remover a análise de um documento (por fotoId) — permite reanalisar do zero.

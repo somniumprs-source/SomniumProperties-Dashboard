@@ -130,6 +130,7 @@ Em "campos_plataforma" usa exatamente estas chaves (null quando não constam do 
   "morada": "morada do prédio, como aparece",
   "area_bruta_privativa": "number (m²)", "area_bruta_dependente": "number (m²)",
   "vpt": "number (valor patrimonial tributário, €)",
+  "partes": "na caderneta, uma entrada por parte/andar com afetação própria: [{ \"descricao\": \"string (ex.: rés-do-chão)\", \"afetacao\": \"habitação | comércio | serviços | indústria | armazém | outros\", \"vpt\": number }]; null se o prédio tiver uma só afetação",
   "titulares": [{ "nome": "string", "nif": "string | null" }],
   "licenca_utilizacao_numero": "string", "licenca_utilizacao_data": "YYYY-MM-DD",
   "certificado_energetico_classe": "A+ | A | B | B- | C | D | E | F",
@@ -176,6 +177,19 @@ const ROTULOS = {
   certificado_energetico_validade: 'Validade do CE',
 }
 
+// Afetação mista (caderneta com partes de usos diferentes): peso no VPT das
+// partes que não são habitação. Alimenta perc_servicos da análise (IMT a 6,5%
+// nessa parte). null quando não há partes, ou são todas habitação.
+export function afetacaoMista(ex) {
+  const partes = Array.isArray(ex?.campos_plataforma?.partes) ? ex.campos_plataforma.partes : []
+  const validas = partes.map((p) => ({ afetacao: String(p?.afetacao || '').toLowerCase(), vpt: num(p?.vpt) })).filter((p) => p.vpt && p.vpt > 0)
+  if (validas.length < 2) return null
+  const total = validas.reduce((t, p) => t + p.vpt, 0)
+  const naoHab = validas.filter((p) => !/habita/.test(p.afetacao)).reduce((t, p) => t + p.vpt, 0)
+  if (!naoHab || !total) return null
+  return { vpt: Math.round(total * 100) / 100, perc_servicos: Math.round(naoHab / total * 10000) / 100 }
+}
+
 const titularesDe = cp => (Array.isArray(cp?.titulares) ? cp.titulares : []).filter(t => tem(t?.nome))
 
 // Registo da análise no formato do separador Documentos (documentacao_analise).
@@ -188,6 +202,8 @@ export function paraAnalise(ex) {
     const texto = a.replace(/^\s*CR[IÍ]TICO\s*:\s*/i, '').trim()
     return { severity: critico ? 'critical' : 'warning', titulo: texto.length > 80 ? `${texto.slice(0, 77)}…` : texto, descricao: texto }
   })
+  const mista = afetacaoMista(ex)
+  if (mista) flags.push({ severity: 'warning', titulo: `Afetação mista: ${mista.perc_servicos}% do VPT em comércio/serviços`, descricao: `IMT a 6,5% sobre ${mista.perc_servicos}% do preço; o resto pela tabela de habitação. Valor passado à análise ativa.` })
   if (ex?.confianca === 'baixa') flags.push({ severity: 'warning', titulo: 'Leitura com confiança baixa', descricao: ex?.observacoes || 'Confirmar os dados no documento.' })
   const valido = flags.some(f => f.severity === 'critical') ? false : flags.length ? 'warning' : true
 
