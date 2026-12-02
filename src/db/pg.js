@@ -384,6 +384,13 @@ export async function initSchema() {
       EXCEPTION WHEN OTHERS THEN NULL;
       END $$;
 
+      -- Migration: % do VPT afeto a serviços/comércio (IMT de afetação mista,
+      -- ver 0107_analises_perc_servicos.sql).
+      DO $$ BEGIN
+        ALTER TABLE analises ADD COLUMN IF NOT EXISTS perc_servicos REAL DEFAULT 0;
+      EXCEPTION WHEN OTHERS THEN NULL;
+      END $$;
+
       -- Migration: categoria_irs (Cat. G | B-simplificado | B-organizada).
       -- Aplica-se quando regime_fiscal='Particular'. Default 'G' (mais-valia).
       DO $$ BEGIN

@@ -63,6 +63,20 @@ function calcIMT(base, finalidade) {
   return 0
 }
 
+// Prédio com partes de afetação diferente (ex.: RC de serviços numa moradia):
+// o valor reparte-se na proporção do VPT de cada parte (doutrina da AT). A parte
+// de habitação segue a sua tabela sobre o valor dela; a de serviços/comércio paga
+// a taxa de «outros prédios urbanos» (art. 17.º, n.º 1, al. d) do CIMT, 6,5%).
+const IMT_OUTROS_URBANOS = 0.065
+
+function calcIMTMisto(base, finalidade, percServicos) {
+  if (finalidade === 'Empresa_isencao' || finalidade === 'Empresa') return 0
+  const p = Math.min(Math.max(percServicos || 0, 0), 100) / 100
+  if (p === 0) return calcIMT(base, finalidade)
+  const baseServicos = base * p
+  return round2(calcIMT(base - baseServicos, finalidade) + baseServicos * IMT_OUTROS_URBANOS)
+}
+
 function calcIS(base) {
   return round2(base * 0.008)
 }
@@ -179,6 +193,7 @@ export function calcAnalise(inputs) {
   const compra = round2((parseFloat(i.compra) || 0) + feeCedencia)
   const vpt = parseFloat(i.vpt) || 0
   const finalidade = i.finalidade || 'Empresa_isencao'
+  const percServicos = parseFloat(i.perc_servicos) || 0
   const escritura = parseFloat(i.escritura) || 700
   const cpcvCompra = parseFloat(i.cpcv_compra) || 0
   const dueDiligence = parseFloat(i.due_diligence) || 0
@@ -234,7 +249,7 @@ export function calcAnalise(inputs) {
   // Zona ARU — Art. 45.º n.º 2 al. b) EBF: isenção de IMT na aquisição de imóvel
   // destinado a reabilitação (obras iniciadas até 3 anos após a compra). Quando já
   // foi pago, há lugar a restituição (n.º 3), pelo que o custo líquido é zero.
-  const imt = aru ? 0 : calcIMT(baseIMT, finalidade)
+  const imt = aru ? 0 : calcIMTMisto(baseIMT, finalidade, percServicos)
   const impostoSelo = calcIS(baseIMT)
   const totalAquisicao = round2(compra + imt + impostoSelo + escritura + cpcvCompra + dueDiligence)
 

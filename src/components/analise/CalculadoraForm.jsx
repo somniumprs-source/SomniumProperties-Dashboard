@@ -112,13 +112,15 @@ export function CalculadoraForm({ analise, imovel, onUpdate }) {
           )}
           <Input label="Valor Patrimonial (VPT)" field="vpt" value={form.vpt} onChange={handleChange} placeholder="Caderneta predial" />
           <Select label="Finalidade" field="finalidade" value={form.finalidade} options={FINALIDADES} onChange={handleChange} />
+          <Input label="% VPT serviços/comércio" field="perc_servicos" value={form.perc_servicos} onChange={handleChange} step="1" placeholder="0 = tudo habitação"
+            hint="Parte do prédio afeta a serviços ou comércio na caderneta. Paga IMT a 6,5%; o resto segue a tabela de habitação." />
           <Input label="Escritura" field="escritura" value={form.escritura} onChange={handleChange} placeholder="~700€" />
           <Input label="CPCV Compra" field="cpcv_compra" value={form.cpcv_compra} onChange={handleChange} placeholder="0" />
           <Input label="Due Diligence" field="due_diligence" value={form.due_diligence} onChange={handleChange} placeholder="0" />
         </div>
         <CalcRow items={[
           ...(wholesaling ? [{ label: 'Compra apresentada ao investidor', value: compraApresentada, bold: true }] : []),
-          { label: form.aru ? 'IMT (isento, zona ARU)' : 'IMT', value: analise.imt },
+          { label: form.aru ? 'IMT (isento, zona ARU)' : (analise.perc_servicos > 0 ? `IMT (${analise.perc_servicos}% serviços a 6,5%)` : 'IMT'), value: analise.imt },
           { label: 'Imposto Selo', value: analise.imposto_selo },
           { label: 'Total Aquisição', value: analise.total_aquisicao, bold: true },
         ]} />
