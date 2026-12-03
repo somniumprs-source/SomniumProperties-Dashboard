@@ -59,6 +59,8 @@ const CW = PW - ML - MR // content width
 
 const EUR = v => v == null || v === 0 ? '—' : new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v)
 const PCT = v => v == null ? '—' : `${v}%`
+// Retornos com 1 casa decimal, igual a calculadora
+const PCT1 = v => v == null || isNaN(Number(v)) ? '—' : `${Number(v).toFixed(1)}%`
 const FDATE = d => { if (!d) return '—'; try { return new Date(d).toLocaleDateString('pt-PT') } catch { return d } }
 // Tempo no mercado: contado da data de entrada (Casafari) até hoje, nunca guardado.
 // Como no Casafari, o dia de entrada conta como dia 1.
@@ -1963,7 +1965,7 @@ function renderResumoExecutivo(b, im, a, m) {
 
   // Tese de investimento
   const teseTexto = im.tese_investimento ||
-    `Aquisição e reabilitação de ${im.tipologia || 'imóvel'} em ${im.zona || im.concelho || 'localização a definir'}, com venda após obra. Capital necessário: ${EUR(a.capital_necessario)}. Retorno líquido estimado: ${EUR(a.lucro_liquido)} em ${a.meses || 0} meses (RA: ${PCT(a.retorno_anualizado)}).`
+    `Aquisição e reabilitação de ${im.tipologia || 'imóvel'} em ${im.zona || im.concelho || 'localização a definir'}, com venda após obra. Capital necessário: ${EUR(a.capital_necessario)}. Retorno líquido estimado: ${EUR(a.lucro_liquido)} em ${a.meses || 0} meses (RA: ${PCT1(a.retorno_anualizado)}).`
 
   // Caixa preta com tese
   const teseH = b.doc.heightOfString(teseTexto, { width: CW - 24, lineGap: 3 })
@@ -1998,11 +2000,11 @@ function renderResumoExecutivo(b, im, a, m) {
   b.space(2)
   b.bigNumbers([
     { label: 'MOIC', value: MULT(m.moic), sub: '(Múltiplo do capital investido — quanto recebe por cada €)' },
-    { label: 'Retorno Anualizado', value: PCT(a.retorno_anualizado), sub: '(RA simples — retorno total convertido para base anual)' },
+    { label: 'Retorno Anualizado', value: PCT1(a.retorno_anualizado), sub: '(RA simples — retorno total convertido para base anual)' },
   ])
   b.space(2)
   b.bigNumbers([
-    { label: 'Cash-on-Cash', value: PCT(a.cash_on_cash), sub: '(Lucro líquido / capital empregue no projeto)' },
+    { label: 'Cash-on-Cash', value: PCT1(a.cash_on_cash), sub: '(Lucro líquido / capital empregue no projeto)' },
     { label: 'ROI', value: PCT_DEC(m.roe_sem_alav), sub: '(Return on Investment — retorno sobre o capital total empregue)' },
   ])
   b.space(2)
@@ -2159,9 +2161,9 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
     { label: 'Lucro Líquido', value: EUR(a.lucro_liquido) },
   ])
   b.simpleTable([
-    { label: 'Retorno Total', value: PCT(a.retorno_total) },
-    { label: 'Retorno Anualizado', value: PCT(a.retorno_anualizado) },
-    { label: 'Cash-on-Cash', value: PCT(a.cash_on_cash) },
+    { label: 'Retorno Total', value: PCT1(a.retorno_total) },
+    { label: 'Retorno Anualizado', value: PCT1(a.retorno_anualizado) },
+    { label: 'Cash-on-Cash', value: PCT1(a.cash_on_cash) },
     { label: 'Break-Even', value: EUR(a.break_even) },
     { label: 'Lucro Líquido por Mês', value: m.lucro_mensal != null ? `${EUR_S(m.lucro_mensal)}/mês` : '—' },
     { label: 'Margem sobre Custo Total', value: PCT_DEC(m.margem_custo_total), color: colorMargem(m.margem_custo_total) },
@@ -2265,7 +2267,7 @@ function renderExitAlternativo(b, im, a, m) {
   b.colTable(
     [['Critério', 200], ['Venda (base)', 175], ['Arrendamento', 175]],
     [
-      { _values: ['Retorno anualizado', PCT(a.retorno_anualizado), PCT_DEC(e.yield_liquido)] },
+      { _values: ['Retorno anualizado', PCT1(a.retorno_anualizado), PCT_DEC(e.yield_liquido)] },
       { _values: ['Liquidez', 'Imediata', 'Diferida'] },
       { _values: ['Capital recuperado', 'Imediato', 'Faseado'] },
       { _values: ['Risco de mercado', 'Alto', 'Médio'] },
@@ -3036,8 +3038,8 @@ function renderDossierInvestidor(b, im, a) {
   ])
   b.space(2)
   b.bigNumbers([
-    { label: 'Retorno Anualizado', value: PCT(deal.retorno_anualizado), sub: 'Simples' },
-    { label: 'Cash-on-Cash', value: PCT(deal.cash_on_cash) },
+    { label: 'Retorno Anualizado', value: PCT1(deal.retorno_anualizado), sub: 'Simples' },
+    { label: 'Cash-on-Cash', value: PCT1(deal.cash_on_cash) },
   ])
   b.space(2)
   b.bigNumbers([
@@ -3239,9 +3241,9 @@ function renderRelatorioInvestimento(b, im, an) {
 
   b.header('MÉTRICAS DE RETORNO')
   b.bigNumbers([
-    { label: 'ROI Total', value: PCT(an.retorno_total) },
-    { label: 'Retorno Anualizado', value: PCT(an.retorno_anualizado) },
-    { label: 'Cash-on-Cash', value: PCT(an.cash_on_cash) },
+    { label: 'ROI Total', value: PCT1(an.retorno_total) },
+    { label: 'Retorno Anualizado', value: PCT1(an.retorno_anualizado) },
+    { label: 'Cash-on-Cash', value: PCT1(an.cash_on_cash) },
     { label: 'Break-even', value: EUR(an.break_even) },
   ])
 }
@@ -3370,8 +3372,8 @@ function renderPropostaInvestimentoAnonima(b, im, a) {
   b.bigNumbers([
     { label: 'Valor de Aquisição', value: EUR(compra), sub: deal.perc_financiamento > 0 ? `${deal.perc_financiamento}% financiado` : '100% capitais próprios' },
     { label: 'Valor de Venda Alvo', value: EUR(vvr) },
-    { label: 'Retorno Total', value: PCT(deal.retorno_total), sub: 'lucro bruto / capital necessário' },
-    { label: 'Retorno Anualizado', value: PCT(deal.retorno_anualizado), sub: `base ${meses} meses` },
+    { label: 'Retorno Total', value: PCT1(deal.retorno_total), sub: 'lucro bruto / capital necessário' },
+    { label: 'Retorno Anualizado', value: PCT1(deal.retorno_anualizado), sub: `base ${meses} meses` },
   ])
   b.space(2)
   b.bigNumbers([
@@ -3477,9 +3479,9 @@ function renderPropostaInvestimentoAnonima(b, im, a) {
   b.space(4)
 
   b.bigNumbers([
-    { label: 'Retorno Total', value: PCT(deal.retorno_total) },
-    { label: 'Cash-on-Cash', value: PCT(deal.cash_on_cash) },
-    { label: 'Retorno Anualizado', value: PCT(deal.retorno_anualizado) },
+    { label: 'Retorno Total', value: PCT1(deal.retorno_total) },
+    { label: 'Cash-on-Cash', value: PCT1(deal.cash_on_cash) },
+    { label: 'Retorno Anualizado', value: PCT1(deal.retorno_anualizado) },
   ])
   b.space(2)
   b.bigNumbers([
@@ -3967,7 +3969,7 @@ const GENERATORS = {
       heroItems: [
         { label: 'Capital Necessário', value: EUR(a.capital_necessario), sub: a.meses ? `Hold ${a.meses} meses` : '' },
         { label: 'Lucro Líquido',      value: EUR(a.lucro_liquido) },
-        { label: 'Retorno Anualizado', value: PCT(a.retorno_anualizado) },
+        { label: 'Retorno Anualizado', value: PCT1(a.retorno_anualizado) },
       ],
     })
     try {
@@ -4011,7 +4013,7 @@ const GENERATORS = {
       style: 'investor',
       heroItems: [
         { label: 'Lucro Líquido',      value: EUR(a.lucro_liquido) },
-        { label: 'Retorno Anualizado', value: PCT(a.retorno_anualizado) },
+        { label: 'Retorno Anualizado', value: PCT1(a.retorno_anualizado) },
         { label: 'Capital Necessário', value: EUR(a.capital_necessario) },
       ],
     })
@@ -4055,7 +4057,7 @@ const GENERATORS = {
     }, {
       style: 'investor',
       heroItems: [
-        { label: 'Retorno Anualizado', value: PCT(a.retorno_anualizado), sub: `Base ${meses} meses` },
+        { label: 'Retorno Anualizado', value: PCT1(a.retorno_anualizado), sub: `Base ${meses} meses` },
         { label: 'Lucro Líquido',      value: EUR(a.lucro_liquido) },
         { label: 'Capital Necessário', value: EUR(a.capital_necessario) },
       ],
