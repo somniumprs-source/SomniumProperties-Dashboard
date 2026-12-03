@@ -2059,7 +2059,8 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
   }
 
 
-  b.header('A. CUSTOS DE AQUISIÇÃO')
+  const secLetra = (() => { let n = 0; return (t) => `${'ABCDEFGHIJKLMN'[n++]}. ${t}` })()
+  b.header(secLetra('CUSTOS DE AQUISIÇÃO'))
   b.simpleTable([
     { label: 'Valor de Compra', value: EUR(compra) },
     { label: 'VPT — Valor Patrimonial Tributário', value: EUR(a.vpt) },
@@ -2076,7 +2077,7 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
   b.space(4)
 
   if (a.perc_financiamento > 0) {
-    b.header('B. FINANCIAMENTO')
+    b.header(secLetra('FINANCIAMENTO'))
     b.simpleTable([
       { label: '% Financiamento', value: PCT(a.perc_financiamento) },
       { label: 'Valor Financiado', value: EUR(a.valor_financiado) },
@@ -2090,7 +2091,7 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
     b.space(4)
   }
 
-  b.header('C. CUSTOS DE OBRA')
+  b.header(secLetra('CUSTOS DE OBRA'))
   const obraRows = [
     { label: 'Obra', value: EUR(a.obra) },
   ]
@@ -2104,23 +2105,26 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
   obraRows.push(
     { label: 'ARU', value: a.aru ? 'Sim' : 'Não' },
     { label: 'Ampliação', value: a.ampliacao ? 'Sim' : 'Não' },
-    { label: 'IVA Obra', value: EUR(a.iva_obra) },
+    { label: 'IVA Obra', value: a.iva_obra > 0 ? EUR(a.iva_obra) : 'Incluído no valor da obra' },
     { label: 'Obra com IVA', value: EUR(a.obra_com_iva) },
     { label: 'Licenciamento', value: EUR(a.licenciamento) },
   )
   b.simpleTable(obraRows)
   b.space(4)
 
-  b.header('D. CUSTOS DE DETENÇÃO')
+  b.header(secLetra('CUSTOS DE DETENÇÃO'))
   b.simpleTable([
     { label: 'Meses de Retenção', value: a.meses || '—' },
     { label: 'Seguro Mensal', value: EUR(a.seguro_mensal) },
     { label: 'Condomínio Mensal', value: EUR(a.condominio_mensal) },
     { label: 'Taxa IMI', value: PCT(a.taxa_imi) },
+    { label: 'IMI Proporcional', value: EUR(a.imi_proporcional) },
+    ...(a.utilidades_mensal > 0 ? [{ label: 'Utilidades (água, luz, gás)', value: `${EUR(a.utilidades_mensal)}/mês` }] : []),
+    { label: 'Total Detenção', value: EUR(a.total_detencao), total: true },
   ])
   b.space(4)
 
-  b.header('E. VENDA')
+  b.header(secLetra('VENDA'))
   b.simpleTable([
     { label: 'VVR — Valor de Venda de Referência', value: EUR(vvr) },
     { label: 'Comissão %', value: PCT(a.comissao_perc) },
@@ -2133,7 +2137,7 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
   }
   b.space(4)
 
-  b.header('F. FISCALIDADE')
+  b.header(secLetra('FISCALIDADE'))
   const regimeFiscalLabel = a.regime_fiscal === 'Sem'
     ? 'Sem regime fiscal (valor bruto)'
     : (a.regime_fiscal || '—')
@@ -2158,7 +2162,7 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
   }
   b.space(4)
 
-  b.header('G. RESULTADO')
+  b.header(secLetra('RESULTADO'))
   b.bigNumbers([
     { label: 'Lucro Bruto', value: EUR(a.lucro_bruto) },
     { label: 'Impostos', value: EUR(a.impostos) },
@@ -2191,7 +2195,7 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
   }
 
   // ── H. ANÁLISE DE RISCO E SENSIBILIDADE ─────────────────────
-  b.header('H. ANÁLISE DE RISCO E SENSIBILIDADE')
+  b.header(secLetra('ANÁLISE DE RISCO E SENSIBILIDADE'))
 
   const margemSegVVRStr = m.margem_seg_vvr != null ? PCT_DEC(m.margem_seg_vvr) : '—'
   const margemSegObraStr = m.margem_seg_obra != null ? PCT_DEC(m.margem_seg_obra) : '—'
@@ -2204,14 +2208,14 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
   ])
   b.space(4)
 
-  renderStressTests(b, a, { title: 'I. TESTES DE STRESS', metrics: m })
+  renderStressTests(b, a, { title: secLetra('TESTES DE STRESS'), metrics: m })
 
   renderExitAlternativo(b, im, a, m)
 }
 
 function renderExitAlternativo(b, im, a, m) {
   b.space(4)
-  b.header('J. EXIT ALTERNATIVO — ANÁLISE DE ARRENDAMENTO')
+  b.header(secLetra('EXIT ALTERNATIVO — ANÁLISE DE ARRENDAMENTO'))
 
   if (!m.exit_arrendamento) {
     b.note('Introduza renda mensal estimada na ficha financeira (secção "Exit Alternativo") para ativar esta análise.')
