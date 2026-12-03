@@ -171,9 +171,8 @@ function avg(arr: any[]) {
 // Anualiza um retorno simples (lucro/capital) para um período de `meses` (espelha calcEngine).
 function anualizarRetorno(lucro: number, capital: number, meses: number): number | null {
   if (!(capital > 0) || !(meses > 0)) return null;
-  const ratio = 1 + lucro / capital;
-  if (ratio <= 0) return -100;
-  return round2((Math.pow(ratio, 12 / meses) - 1) * 100);
+  // RA simples: retorno total convertido para base anual (sem capitalizacao)
+  return round2((lucro / capital) * (12 / meses) * 100);
 }
 
 // Legacy getters (retornam vazio — DBs inacessiveis no Express tambem)
