@@ -12,6 +12,7 @@ import { rasterizarSvgParaPng } from "./resvgWasm.ts"
 import { LOGO_BLACK_PNG } from "./logoBlack.ts"
 import { DOC_COLORS } from "./docTheme.ts"
 import { calcMetricsExtra, MULT, EUR_M2, RACIO, PCT_DEC, EUR_S, colorMargem, colorPositivo } from "./calcMetricsExtra.ts"
+import { calcStressTests } from "./calcEngine.ts"
 import pool from "./pg.ts"
 import { calcOrcamentoObra, SECCOES_ORDEM, SECCOES_OBRA, SECCOES_LABELS } from "./orcamentoObraEngine.ts"
 import { resolveDealData } from "./dossier/dataResolver.ts"
@@ -1458,7 +1459,10 @@ class DocBuilder {
 // ══════════════════════════════════════════════════════════════
 
 function renderStressTests(b, a, opts = {}) {
-  let st = a.stress_tests
+  // Recalcular sempre a partir dos inputs actuais (o valor gravado pode estar desactualizado)
+  let st: any = null
+  try { st = calcStressTests(a) } catch { st = null }
+  if (!st) st = a.stress_tests
   if (!st) return
   if (typeof st === 'string') try { st = JSON.parse(st) } catch { return }
   if (!st) return
@@ -2160,7 +2164,7 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
   const margemSegObraStr = m.margem_seg_obra != null ? PCT_DEC(m.margem_seg_obra) : '—'
 
   b.simpleTable([
-    { label: 'Break-Even VVR (preço mínimo de venda)', value: EUR(m.break_even_vvr) },
+    { label: 'Break-Even VVR (preço mínimo de venda)', value: EUR(a.break_even ?? m.break_even_vvr) },
     { label: '   Margem de Segurança VVR', value: margemSegVVRStr, color: colorPositivo(m.margem_seg_vvr) },
     { label: 'Break-Even Custo de Obra (custo máximo)', value: EUR(m.break_even_obra) },
     { label: '   Margem de Segurança Obra', value: margemSegObraStr, color: colorPositivo(m.margem_seg_obra) },
