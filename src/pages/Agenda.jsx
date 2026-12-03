@@ -18,8 +18,10 @@
  */
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
-  CalendarClock, ListChecks, ChevronLeft, ChevronRight, RefreshCw, Plus, Trash2, Check, Inbox, ExternalLink, ShieldCheck, X, NotebookPen,
+  CalendarClock, ListChecks, ChevronLeft, ChevronRight, RefreshCw, Plus, Trash2, Check, Inbox, ExternalLink, ShieldCheck, X, NotebookPen, UserRound, PhoneCall,
 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { hojeLocal } from '../components/crm/ContactosDoDia.jsx'
 import { Header } from '../components/layout/Header.jsx'
 import { PageSkeleton } from '../components/ui/Skeleton.jsx'
 import { apiFetch } from '../lib/api.js'
@@ -91,6 +93,7 @@ function corResponsavel(func) {
 // ════════════════════════════════════════════════════════════════
 export function Agenda({ embutido = false }) {
   const toast = useToast()
+  const navigate = useNavigate()
   const [tab, setTab] = useUrlState('tab', 'calendario')
   const [tarefas, setTarefas] = useState([])
   const [loading, setLoading] = useState(true)
@@ -216,6 +219,10 @@ export function Agenda({ embutido = false }) {
             <Button variant="secondary" icon={RefreshCw} loading={syncing} onClick={() => sincronizar()}>
               Sincronizar Google Calendar
             </Button>
+            <Button variant="secondary" icon={PhoneCall} onClick={() => navigate(linkFicha(null, hojeLocal()))}
+              title="Abrir a fila de contactos com investidores (escolhe o dia lá)">
+              Contactos do dia
+            </Button>
             <Button icon={Plus} onClick={() => setModal({ inicial: {} })}>Nova tarefa</Button>
           </div>
         </div>
@@ -242,7 +249,22 @@ export function Agenda({ embutido = false }) {
 // ════════════════════════════════════════════════════════════════
 // Modal de tarefa (criar, editar, atribuir quem fez, concluir)
 // ════════════════════════════════════════════════════════════════
+// Ficha do investidor no CRM, com a fila «Contactos do dia» desse dia (botão «Seguinte →»).
+function linkFicha(investidorId, dia) {
+  const p = new URLSearchParams({ tab: 'Investidores' })
+  if (dia) p.set('contactosDia', dia)
+  if (investidorId) p.set('detail', investidorId)
+  return `/crm?${p}`
+}
+// Dia local da tarefa (o início vem em UTC).
+function diaDaTarefa(t) {
+  const s = String(t?.inicio || '')
+  if (s.length > 10) { const d = new Date(s); if (!isNaN(d)) return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  return String(t?.data_limite || s || '').slice(0, 10) || null
+}
+
 function TarefaModal({ modal, saving, onClose, onSave, onDelete }) {
+  const navigate = useNavigate()
   const t = modal.tarefa
   const [f, setF] = useState(() => ({
     tarefa: '', status: 'A fazer', categoria: '', regiao: '', funcionario: '', tempo_horas: '',
@@ -273,6 +295,12 @@ function TarefaModal({ modal, saving, onClose, onSave, onDelete }) {
       subtitle={modal.aprovar ? 'Indica o responsável e a data: ao guardar, entra na Agenda' : doGoogle ? 'Passa a tarefa do CRM, ligada ao mesmo evento' : 'Com hora marcada, aparece no Google Calendar'}
       footer={
         <Modal.Footer>
+          {t?.origem_tipo === 'investidor' && t?.origem_id && (
+            <Button variant="secondary" icon={UserRound} onClick={() => { onClose(); navigate(linkFicha(t.origem_id, diaDaTarefa(t))) }}
+              title="Abrir a ficha do investidor para registar o contacto">
+              Abrir ficha
+            </Button>
+          )}
           {onDelete && <Button variant="secondary" icon={Trash2} onClick={async () => { if (await confirmar('Eliminar esta tarefa (e o evento no Google Calendar)?')) onDelete() }}>Eliminar</Button>}
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
           {t?.id && !concluida(t) && <Button variant="secondary" icon={Check} onClick={() => submeter({ status: 'Concluída' })} loading={saving} disabled={!f.categoria}>Concluir</Button>}

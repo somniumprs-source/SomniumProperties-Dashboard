@@ -2689,11 +2689,15 @@ router.get('/investidores/:id/calls-para-gravacao', semPortalInvestidor, async (
 // alimenta o botão «Seguinte» da ficha (port de crm/index.ts).
 router.get('/investidores-fila-contactos', semPortalInvestidor, async (req, res) => {
   try {
-    const { rows } = await pool.query(`SELECT * FROM (
-      SELECT DISTINCT ON (origem_id) origem_id AS id, COALESCE(inicio, data_limite) AS quando
+    // ?dia=AAAA-MM-DD: só os contactos desse dia; sem dia, de hoje em diante.
+    const dia = /^\d{4}-\d{2}-\d{2}$/.test(req.query.dia || '') ? req.query.dia : null
+    const filtroDia = dia ? 'COALESCE(data_limite, LEFT(inicio, 10)) = $1'
+      : "COALESCE(data_limite, LEFT(inicio, 10)) >= (NOW() AT TIME ZONE 'Europe/Lisbon')::date::text"
+    const { rows } = await pool.query(`SELECT f.*, i.nome FROM (
+      SELECT DISTINCT ON (origem_id) origem_id AS id, COALESCE(inicio, data_limite) AS quando, id AS tarefa_id, categoria
       FROM tarefas WHERE origem_tipo = 'investidor' AND origem_campo = 'proximo_contacto' AND COALESCE(arquivada, false) = false
-        AND COALESCE(data_limite, LEFT(inicio, 10)) >= (NOW() AT TIME ZONE 'Europe/Lisbon')::date::text
-      ORDER BY origem_id, created_at DESC) f ORDER BY quando, id`)
+        AND ${filtroDia}
+      ORDER BY origem_id, created_at DESC) f JOIN investidores i ON i.id = f.id ORDER BY f.quando, f.id`, dia ? [dia] : [])
     res.json(rows)
   } catch (e) { res.status(500).json({ error: e.message }) }
 })

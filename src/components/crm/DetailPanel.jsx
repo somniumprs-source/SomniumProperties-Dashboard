@@ -13,6 +13,7 @@ import { Button } from '../ui/Button.jsx'
 import { apiFetch, apiFetchJson, openDocument } from '../../lib/api.js'
 import { friendlyError } from '../../lib/friendlyError.js'
 import { useToast } from '../ui/Toast.jsx'
+import { useUrlState } from '../../hooks/useUrlState.js'
 import { PartilharAcesso } from '../PartilharAcesso.jsx'
 import { GravacoesConsultor } from './GravacoesConsultor.jsx'
 import { DocumentosConsultor } from './DocumentosConsultor.jsx'
@@ -483,15 +484,18 @@ export function DetailPanel({ type, id, onClose, onSave, onNavigate, defaultEdit
   const ia = useCamposIA(type === 'Investidores' ? id : null)
   // «Seguinte»: próximo investidor com contacto marcado (de hoje em diante, por hora),
   // para passar de chamada em chamada sem abrir a Agenda.
+  // Com ?contactosDia=AAAA-MM-DD (vindo da Agenda ou de «Contactos do dia»), só os desse dia.
   const [filaContactos, setFilaContactos] = useState([])
+  const [contactosDia] = useUrlState('contactosDia', '')
   useEffect(() => {
     if (type !== 'Investidores') return
     let vivo = true
-    apiFetchJson('/api/crm/investidores-fila-contactos')
+    apiFetchJson(`/api/crm/investidores-fila-contactos${contactosDia ? `?dia=${contactosDia}` : ''}`)
       .then(r => { if (vivo) setFilaContactos(Array.isArray(r) ? r : []) })
       .catch(() => {})
     return () => { vivo = false }
-  }, [type, id])
+  }, [type, id, contactosDia])
+  const posFila = filaContactos.findIndex(f => String(f.id) === String(id))
   const seguinteId = useMemo(() => {
     if (type !== 'Investidores' || !filaContactos.length) return null
     const i = filaContactos.findIndex(f => String(f.id) === String(id))
@@ -744,6 +748,11 @@ export function DetailPanel({ type, id, onClose, onSave, onNavigate, defaultEdit
           <h2 className="font-display text-xl font-medium text-ink truncate">{data.nome ?? data.movimento}</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          {type === 'Investidores' && contactosDia && filaContactos.length > 0 && (
+            <span className="text-xs text-ink-muted" title="Fila de contactos do dia">
+              Contactos {contactosDia.slice(8, 10)}/{contactosDia.slice(5, 7)}: {posFila >= 0 ? `${posFila + 1} de ${filaContactos.length}` : `${filaContactos.length} por fazer`}
+            </span>
+          )}
           {seguinteId && !editing && onNavigate && (
             <Button size="sm" onClick={() => onNavigate('Investidores', seguinteId)} title="Abrir o próximo contacto marcado">
               Seguinte →

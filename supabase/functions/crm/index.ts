@@ -3582,13 +3582,18 @@ app.get("/investidores/:id/calls-para-gravacao", semPortalInvestidor, async (c: 
 
 // Fila de contactos marcados com investidores, de hoje em diante, por hora:
 // alimenta o botão «Seguinte» da ficha (passar de chamada em chamada sem a Agenda).
-const SQL_FILA_CONTACTOS = `SELECT DISTINCT ON (origem_id) origem_id AS id, COALESCE(inicio, data_limite) AS quando
-  FROM tarefas WHERE origem_tipo = 'investidor' AND origem_campo = 'proximo_contacto' AND COALESCE(arquivada, false) = false
-    AND COALESCE(data_limite, LEFT(inicio, 10)) >= (NOW() AT TIME ZONE 'Europe/Lisbon')::date::text
-  ORDER BY origem_id, created_at DESC`;
+// ?dia=AAAA-MM-DD: só os contactos desse dia; sem dia, de hoje em diante.
 app.get("/investidores-fila-contactos", semPortalInvestidor, async (c: any) => {
   try {
-    const { rows } = await pool.query(`SELECT * FROM (${SQL_FILA_CONTACTOS}) f ORDER BY quando, id`);
+    const q = c.req.query("dia") || "";
+    const dia = /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : null;
+    const filtroDia = dia ? "COALESCE(data_limite, LEFT(inicio, 10)) = $1"
+      : "COALESCE(data_limite, LEFT(inicio, 10)) >= (NOW() AT TIME ZONE 'Europe/Lisbon')::date::text";
+    const { rows } = await pool.query(`SELECT f.*, i.nome FROM (
+      SELECT DISTINCT ON (origem_id) origem_id AS id, COALESCE(inicio, data_limite) AS quando, id AS tarefa_id, categoria
+      FROM tarefas WHERE origem_tipo = 'investidor' AND origem_campo = 'proximo_contacto' AND COALESCE(arquivada, false) = false
+        AND ${filtroDia}
+      ORDER BY origem_id, created_at DESC) f JOIN investidores i ON i.id = f.id ORDER BY f.quando, f.id`, dia ? [dia] : []);
     return c.json(rows);
   } catch (e) { return c.json({ error: (e as Error).message }, 500); }
 });
