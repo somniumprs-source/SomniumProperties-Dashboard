@@ -1988,7 +1988,7 @@ function renderResumoExecutivo(b, im, a, m) {
   b.space(2)
   b.bigNumbers([
     { label: 'Cash-on-Cash', value: PCT1(a.cash_on_cash), sub: '(Lucro líquido / capital empregue no projecto)' },
-    { label: 'ROI', value: PCT_DEC(m.roe_sem_alav), sub: '(Return on Investment — retorno sobre o capital total empregue)' },
+    { label: 'ROI', value: PCT1(a.retorno_total), sub: '(Retorno total — lucro bruto / capital necessário, antes de impostos)' },
   ])
   b.space(2)
   b.bigNumbers([
