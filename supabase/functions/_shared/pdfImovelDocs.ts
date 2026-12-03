@@ -2000,7 +2000,6 @@ function renderResumoExecutivo(b, im, a, m) {
   const exitLabel = m.has_renda
     ? `Arrendamento (~${EUR_S(m.exit_arrendamento.renda_mensal)}/mês · yield ${PCT_DEC(m.exit_arrendamento.yield_liquido)})`
     : 'Não definido'
-  const prazoMaxLabel = m.prazo_max_meses != null ? `${m.prazo_max_meses} meses` : '—'
   const tipoOperacaoLabel = im.tipo_operacao === 'Arrendamento'
     ? 'Arrendamento (Buy & Hold)'
     : 'Fix & Flip (Reabilitação + Venda)'
@@ -2008,7 +2007,6 @@ function renderResumoExecutivo(b, im, a, m) {
     { label: 'Tipo de Operação', value: tipoOperacaoLabel },
     { label: 'Prazo Estimado', value: `${a.meses || 0} meses` },
     { label: 'Exit Alternativo', value: exitLabel },
-    { label: 'Prazo Máximo (antes de prejuízo)', value: prazoMaxLabel },
   ])
   b.space(3)
 
@@ -2065,7 +2063,6 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
   b.header('C. CUSTOS DE OBRA')
   const obraRows = [
     { label: 'Obra', value: EUR(a.obra) },
-    { label: 'PMO Total (Project Management & Overhead)', value: PCT(a.pmo_perc) },
   ]
   if (m.pmo_breakdown) {
     const p = m.pmo_breakdown
@@ -2082,9 +2079,6 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
     { label: 'Licenciamento', value: EUR(a.licenciamento) },
   )
   b.simpleTable(obraRows)
-  if (!m.pmo_breakdown && a.pmo_perc > 0) {
-    b.note('PMO inclui projecto, fiscalização e coordenação de obra — desagregação disponível mediante pedido.')
-  }
   b.space(4)
 
   b.header('D. CUSTOS DE DETENÇÃO')

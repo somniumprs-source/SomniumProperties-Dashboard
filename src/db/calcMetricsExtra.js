@@ -159,16 +159,9 @@ export function calcMetricsExtra(a, im = {}) {
   const ltc = (percFin > 0 && custoTotal > 0) ? valorFin / custoTotal : null
 
   let beVVR = null
+  // Formula fechada, identica a break_even do calcEngine: custos fora venda / (1 - comissao com IVA)
   if (custoExcVenda > 0 && comissaoPerc >= 0 && comissaoPerc < 100) {
-    const passo = Math.max(Math.round(custoExcVenda / 1000), 50)
-    const start = Math.max(custoExcVenda * 0.5, 1000)
-    const max = custoExcVenda * 3
-    for (let v = start; v <= max; v += passo) {
-      const com = v * comissaoPerc / 100 * 1.23
-      const lbV = v - (custoExcVenda + com)
-      const llV = lucroLiqFor(lbV, regime, v, obraComIva, com, fiscalOpts)
-      if (llV >= 0) { beVVR = Math.round(v); break }
-    }
+    beVVR = Math.round(custoExcVenda / (1 - (comissaoPerc / 100) * 1.23))
   }
   const margemSegVVR = (beVVR != null && vvr > 0) ? (vvr - beVVR) / vvr : null
 

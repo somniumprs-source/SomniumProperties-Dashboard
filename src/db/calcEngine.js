@@ -612,7 +612,6 @@ function calcMediacao(inputs, medCfg) {
 // Se o ratio (1 + lucro/capital) ≤ 0, Math.pow daria NaN — saturamos em −100%.
 function anualizarRetorno(lucro, capital, meses) {
   if (!(capital > 0) || !(meses > 0)) return 0
-  const ratio = 1 + lucro / capital
-  if (ratio <= 0) return -100
-  return round2((Math.pow(ratio, 12 / meses) - 1) * 100)
+  // RA simples: retorno total convertido para base anual (sem capitalizacao)
+  return round2((lucro / capital) * (12 / meses) * 100)
 }
