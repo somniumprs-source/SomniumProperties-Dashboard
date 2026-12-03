@@ -64,6 +64,8 @@ const EUR = v => v == null || v === 0 ? '—' : new Intl.NumberFormat('pt-PT', {
 const PCT = v => v == null ? '—' : `${v}%`
 // Retornos com 1 casa decimal, igual a calculadora
 const PCT1 = (v: any) => v == null || isNaN(Number(v)) ? '—' : `${Number(v).toFixed(1)}%`
+// Letras sequenciais das seccoes da Analise de Rentabilidade (reiniciado em cada documento)
+let secLetra: (t: string) => string = (t: string) => t
 const FDATE = d => { if (!d) return '—'; try { return new Date(d).toLocaleDateString('pt-PT') } catch { return d } }
 // Tempo no mercado: contado da data de entrada (Casafari) até hoje, nunca guardado.
 // Como no Casafari, o dia de entrada conta como dia 1.
@@ -2035,7 +2037,7 @@ function renderAnaliseRentabilidade(b, im, a, opts = {}) {
   }
 
 
-  const secLetra = (() => { let n = 0; return (t: string) => `${'ABCDEFGHIJKLMN'[n++]}. ${t}` })()
+  secLetra = (() => { let n = 0; return (t: string) => `${'ABCDEFGHIJKLMN'[n++]}. ${t}` })()
   b.header(secLetra('CUSTOS DE AQUISIÇÃO'))
   b.simpleTable([
     { label: 'Valor de Compra', value: EUR(compra) },
