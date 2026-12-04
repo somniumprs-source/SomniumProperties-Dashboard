@@ -157,10 +157,10 @@ export function Operacoes({ embutido = false }) {
         {tab === 'resumo' && r && (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-              <M label="Total de horas registadas" value={HRS(r.totalHoras)} sub={`${r.totalTarefas} tarefas`} highlight />
-              <M label="Horas este mês" value={HRS(r.horasMesActual)} sub={`${r.tarefasMesActual} tarefas`} />
+              <M label="Horas efectuadas" value={HRS(r.horasConcluidas)} sub={`Planeadas: ${HRS(r.totalHoras)} (${r.totalTarefas} tarefas)`} highlight />
+              <M label="Horas efectuadas este mês" value={HRS(r.horasMesEfectuadas)} sub={`Planeadas: ${HRS(r.horasMesActual)} (${r.tarefasMesActual} tarefas)`} />
               <M label="Horas esta semana" value={HRS(r.horasSemana)} />
-              <M label="Taxa de conclusão" value={PCT(r.taxaProdutividade)} sub={`${HRS(r.horasConcluídas)} concluídas`} />
+              <M label="Taxa de conclusão" value={PCT(r.taxaProdutividade)} sub={`${HRS(r.horasConcluidas)} concluídas`} />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
               <M label="Receita / hora (pipeline)" value={k?.rph != null ? EUR(k.rph) : '—'} sub={`Pipeline: ${EUR(k?.receitaTotal)}`} highlight />
@@ -189,7 +189,7 @@ export function Operacoes({ embutido = false }) {
             <Card padding="md">
               <Card.Header title="Estrutura de custos real" subtitle="Operação consolidada" />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-                <M label="Custo de horas (15EUR/h)" value={EUR(r.custoHorasTotal)} sub={`${HRS(r.totalHoras)} x 15EUR`} />
+                <M label="Custo de horas (15EUR/h)" value={EUR(r.custoHorasTotal)} sub={`${HRS(r.horasConcluidas)} efectuadas x 15EUR`} />
                 <M label="Custos fixos (ferramentas)" value={EUR(r.custoFixoTotal)} />
                 <M label="Custo total operação" value={EUR(r.custoOperacaoTotal)} highlight />
               </div>

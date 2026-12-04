@@ -5080,6 +5080,7 @@ app.get('/api/time-tracking', async (req, res) => {
       .filter(t => t.inicio && isMonth(t.inicio, ano, month))
       .reduce((s, t) => s + t.tempoHoras, 0))
     const tarefasMesActual = tarefasValidas.filter(t => t.inicio && isMonth(t.inicio, ano, month)).length
+    const horasMesEfectuadas = round2(tarefasValidas.filter((t) => t.inicio && isMonth(t.inicio, ano, month) && t.status === 'Concluída').reduce((s, t) => s + t.tempoHoras, 0))
 
     // ── Semana actual ──
     const horasSemana = round2(tarefasValidas
@@ -5099,7 +5100,8 @@ app.get('/api/time-tracking', async (req, res) => {
 
     // Custo por hora (horas × 15€ + custos fixos rateados)
     const burnRateMensal = calcBurnRateMensal(despesas) || 360.40
-    const custoHorasTotal = round2(totalHoras * CUSTO_HORA)
+    const horasConcluidas = round2(tarefasValidas.filter(t => t.status === 'Concluída').reduce((s, t) => s + t.tempoHoras, 0))
+    const custoHorasTotal = round2(horasConcluidas * CUSTO_HORA)
     const mesesOp = meses.length || 1
     const custoFixoTotal = round2(burnRateMensal * mesesOp)
     const custoOperacaoTotal = round2(custoHorasTotal + custoFixoTotal)
@@ -5109,7 +5111,6 @@ app.get('/api/time-tracking', async (req, res) => {
     const custoPorDeal = negocios.length > 0 ? round2(custoOperacaoTotal / negocios.length) : null
 
     // Produtividade (horas concluídas / horas totais)
-    const horasConcluidas = round2(tarefasValidas.filter(t => t.status === 'Concluída').reduce((s, t) => s + t.tempoHoras, 0))
     const taxaProdutividade = totalHoras > 0 ? round2(horasConcluidas / totalHoras * 100) : null
 
     // Horas por tipo de actividade comercial (para CAC refinado)
@@ -5131,7 +5132,7 @@ app.get('/api/time-tracking', async (req, res) => {
     res.json({
       updatedAt: new Date().toISOString(),
       resumo: {
-        totalHoras, totalTarefas, horasMesActual, tarefasMesActual, horasSemana,
+        totalHoras, totalTarefas, horasMesActual, horasMesEfectuadas, tarefasMesActual, horasSemana,
         custoHora: CUSTO_HORA, custoHorasTotal, custoFixoTotal, custoOperacaoTotal,
         horasConcluidas, taxaProdutividade,
         statusTarefas,
