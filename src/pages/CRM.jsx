@@ -740,8 +740,9 @@ export function CRM() {
       },
     },
     'Investidores': {
-      // Pipeline único de 4 estados. Descartado fica fora do kanban diário (ver na vista tabela).
-      columns: (invSubTab === 'Ativo' ? INV_STATUS_ATIVO : INV_STATUS_PASSIVO).filter(s => s !== 'Descartado'),
+      // Pipeline único de 5 estados, com Descartado visível. Sem coluna própria, o
+      // KanbanBoard põe os cartões na última coluna (os descartados caíam em Parceria).
+      columns: invSubTab === 'Ativo' ? INV_STATUS_ATIVO : INV_STATUS_PASSIVO,
       colorMap: INV_STATUS_COLOR,
       groupField: 'status',
       renderCard: (item) => {
