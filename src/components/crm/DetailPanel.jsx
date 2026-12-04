@@ -1543,6 +1543,11 @@ function RelatoriosTab({ reunioes, investidorNome, entidadeTipo, entidadeId, onC
   )
 }
 
+function dataPt(v) {
+  const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/)
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : ''
+}
+
 function Field({ label, value }) {
   return (
     <div>
@@ -2642,7 +2647,7 @@ function InvestidorEditSections({ data, form, setField }) {
     capital:       ['capital_min','capital_max','estrategia','perfil_risco','roi_pretendido','roi_anualizado_pretendido','origem_capital','montante_investido','capital_confirmado','data_capital_confirmado'],
     preferencias:  ['tipo_imovel_preferido','localizacao_preferida','regioes_preferidas','experiencia_imobiliario','equipa_obras'],
     contacto:      ['telemovel','email','preferencia_contacto','nda_assinado'],
-    timeline:      ['data_primeiro_contacto','data_reuniao','data_ultimo_contacto'],
+    timeline:      ['data_primeiro_contacto','data_ultimo_contacto','data_proxima_acao'],
     bloqueios:     ['motivo_nao_aprovacao','motivo_inatividade'],
   }
   const roiOpts = roiOptsFor(form.tipo_principal)
@@ -2708,9 +2713,10 @@ function InvestidorEditSections({ data, form, setField }) {
 
     {/* 5. Timeline */}
     <Section icon={Calendar} title="Datas" fields={sec.timeline} form={form} defaultOpen>
-      <EF label="1º Contacto" field="data_primeiro_contacto" form={form} set={setField} type="date" />
-      <EF label="Data Reunião" field="data_reuniao" form={form} set={setField} type="date" />
-      <EF label="Último Contacto" field="data_ultimo_contacto" form={form} set={setField} type="date" />
+      {/* Automáticos (BD): 1ª/última chamada com sucesso e próximo contacto agendado */}
+      <Field label="1º Contacto" value={dataPt(form.data_primeiro_contacto)} />
+      <Field label="Último Contacto" value={dataPt(form.data_ultimo_contacto)} />
+      <Field label="Próximo Contacto" value={dataPt(form.data_proxima_acao)} />
     </Section>
 
     {/* 7. Reinvestimento / Churn — declaração explícita de saída */}
@@ -2842,7 +2848,7 @@ function InvestidorReadSections({ data, ia = {} }) {
     capital:       ['capital_min','capital_max','estrategia','perfil_risco','roi_pretendido','roi_anualizado_pretendido','origem_capital','montante_investido','capital_confirmado','data_capital_confirmado'],
     preferencias:  ['tipo_imovel_preferido','localizacao_preferida','regioes_preferidas','experiencia_imobiliario','equipa_obras'],
     contacto:      ['telemovel','email','preferencia_contacto','nda_assinado'],
-    timeline:      ['data_primeiro_contacto','data_reuniao','data_ultimo_contacto'],
+    timeline:      ['data_primeiro_contacto','data_ultimo_contacto','data_proxima_acao'],
     bloqueios:     ['motivo_nao_aprovacao','motivo_inatividade'],
   }
   return <>
