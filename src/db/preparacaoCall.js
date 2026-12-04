@@ -347,6 +347,33 @@ function incoerenciasFicha(inv) {
   return out
 }
 
+// Campos da ficha que as chamadas raramente cobrem (revisão de 04/12/2026: 26 a
+// 35 de 40 fichas com relatório tinham estes vazios). Só os vazios entram no guião,
+// para a pergunta ser feita uma vez e a extracção da gravação preencher a ficha.
+const PERGUNTAS_FICHA = [
+  ['origem_capital', 'De onde vem este capital: poupança, actividade empresarial, venda de um imóvel, herança?'],
+  ['capital_proprio_ou_financiado', 'É capital próprio, ou conta com financiamento bancário?'],
+  ['capital_disponivel_em', 'Para quando tem o capital disponível?'],
+  ['regioes_preferidas', 'Em que zonas prefere investir? Coimbra, Grande Porto, outra?'],
+  ['tipo_imovel_preferido', 'Que tipo de imóvel lhe interessa mais: apartamento, moradia, prédio?'],
+  ['horizonte_investimento', 'Durante quanto tempo está disposto a ter o capital empatado num negócio?'],
+  ['roi_pretendido', 'Que retorno considera bom para um negócio destes?'],
+  ['decisores', 'Decide sozinho, ou há mais alguém na decisão?'],
+  ['profissao', 'O que faz profissionalmente?'],
+  ['preferencia_contacto', 'Como prefere que o contactemos: chamada, WhatsApp ou email?'],
+]
+function vazioFicha(v) {
+  if (v == null) return true
+  const s = String(v).trim()
+  return s === '' || s === '[]' || s === '{}' || s === 'null'
+}
+function perguntasEmFalta(inv, nota, fala) {
+  const faltam = PERGUNTAS_FICHA.filter(([campo]) => vazioFicha(inv?.[campo]))
+  if (!faltam.length) return
+  nota(`Campos da ficha em falta (${faltam.length}). Perguntar ao longo da conversa, sem interrogatório:`)
+  for (const [, pergunta] of faltam) fala(pergunta)
+}
+
 function historialBase(ctx) {
   const ev = []
   if (ctx.investidor.data_primeiro_contacto) ev.push({ data: dia(ctx.investidor.data_primeiro_contacto), canal: 'Primeiro contacto', texto: ctx.investidor.origem ? `Origem: ${ctx.investidor.origem}` : '' })
@@ -402,6 +429,7 @@ export function guiaoSop23(tipo, ctx, cls = {}) {
     nota('Se não mudou:')
     fala(`Percebo. Volto a ligar-lhe em [mês]; nessa altura já devo ter [ângulo novo: um projeto concluído, um negócio na zona que procura]. Pode ser?`)
     nota('Registar a temperatura revista (quente 30 dias, intermédio 60, frio 90) e o ângulo da próxima conversa. Não atende: mensagem escrita do Anexo C e nova tentativa por telefone dentro de uma semana.')
+    perguntasEmFalta(inv, nota, fala)
     return G
   }
   if (tipo === 'discovery_call') {
@@ -432,6 +460,7 @@ export function guiaoSop23(tipo, ctx, cls = {}) {
     nota('Via passiva:')
     fala('Ainda hoje envio-lhe um acordo de confidencialidade, para lhe poder mostrar o projeto com todos os números.')
     nota('Aceita receber oportunidades e tem capital: Aguarda Oportunidade (Parceria só com capital transferido). Senão: Follow Up com prazo da classe (A 1M, B 3M, C/D 6M) e o que falta. Sem interesse: Descartado com motivo.')
+    perguntasEmFalta(inv, nota, fala)
     return G
   }
   titulo('Chamada 1 – Qualificação (SOP 23, 3.6 e 3.7, 5 a 10 min)')

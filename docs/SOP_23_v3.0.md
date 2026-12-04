@@ -103,6 +103,23 @@ Notas:
 - A dor aprofunda-se na Close Call. Na Discovery basta saber onde está o capital e o que rende.
 - Regra 70/30: quem liga fala 30% do tempo ou menos.
 
+### 4.0 Campos da Ficha a Recolher
+
+A preparação da chamada no CRM lista as perguntas dos campos que ainda estão vazios na ficha. Fazem-se ao longo da conversa, sem interrogatório; a análise da gravação preenche a ficha automaticamente.
+
+| Campo | Pergunta |
+|---|---|
+| Origem do capital | “De onde vem este capital: poupança, atividade empresarial, venda de um imóvel, herança?” |
+| Capital próprio ou financiado | “É capital próprio, ou conta com financiamento bancário?” |
+| Disponibilidade do capital | “Para quando tem o capital disponível?” |
+| Zonas preferidas | “Em que zonas prefere investir?” |
+| Tipo de imóvel | “Que tipo de imóvel lhe interessa mais: apartamento, moradia, prédio?” |
+| Horizonte | “Durante quanto tempo está disposto a ter o capital empatado num negócio?” |
+| Retorno pretendido | “Que retorno considera bom para um negócio destes?” (só na via ativa, ou se o investidor puxar o tema; na Discovery não se apresentam retornos) |
+| Decisores | “Decide sozinho, ou há mais alguém na decisão?” |
+| Profissão | “O que faz profissionalmente?” |
+| Preferência de contacto | “Como prefere que o contactemos: chamada, WhatsApp ou email?” |
+
 ### 4.1 Scorecard de Qualificação
 
 Mantém-se o scorecard de 6 critérios de 0 a 2 (total de 0 a 12), pontuado a partir da gravação.
@@ -144,6 +161,7 @@ O prazo pode ser alterado à mão no CRM quando houver razão concreta (por exem
 - Mudou: repetir a Pergunta de Oportunidade. Não mudou: novo prazo (pode subir ou descer) e ângulo novo registado. Não atende: mensagem escrita e nova tentativa em 7 dias.
 - Oportunidade nova que encaixe: contacto imediato, sem esperar pelo prazo.
 - Cada recontacto leva uma razão nova para falar (projeto concluído, mudança no que faltava).
+- Cada recontacto aproveita para recolher os campos da ficha ainda em falta (secção 4.0), que a preparação da chamada lista.
 - Follow Up com o próximo contacto em atraso há mais de 90 dias, sem contacto registado, passa automaticamente a Descartado.
 
 ## 6. Passagem à Close Call (SOP 11)
