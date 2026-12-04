@@ -460,12 +460,13 @@ export async function relatorioChamadasInvestidores(pool, { desde, ate }) {
      ORDER BY g.data_chamada DESC, g.created_at DESC`,
     [desde, ate],
   )
-  // Chamadas registadas na ficha como "Sem sucesso" não têm áudio: contam como
-  // tentativas não atendidas (salvo se já houver gravação do mesmo dia).
+  // Chamadas registadas na ficha sem áudio (ainda): "Sem sucesso" conta como não
+  // atendida, "Feito" como atendida (o áudio entra na importação semanal). Saem
+  // quando já houver gravação do mesmo dia.
   const { rows: semAudio } = await pool.query(
-    `SELECT x.id, x.data_hora, x.investidor_id, x.finalidade, x.notas, i.nome AS investidor_nome, i.status AS investidor_status
+    `SELECT x.id, x.data_hora, x.investidor_id, x.finalidade, x.notas, x.resultado AS resultado_ficha, i.nome AS investidor_nome, i.status AS investidor_status
      FROM investidor_interacoes x LEFT JOIN investidores i ON i.id = x.investidor_id
-     WHERE x.canal = 'Chamada' AND x.resultado = 'Sem sucesso'
+     WHERE x.canal = 'Chamada' AND x.resultado IN ('Sem sucesso', 'Feito')
        AND substr(x.data_hora, 1, 10) BETWEEN $1 AND $2
        AND NOT EXISTS (SELECT 1 FROM investidor_gravacoes g WHERE g.investidor_id = x.investidor_id
                        AND substr(g.data_chamada, 1, 10) = substr(x.data_hora, 1, 10))`,
@@ -476,7 +477,7 @@ export async function relatorioChamadasInvestidores(pool, { desde, ate }) {
       id: `int-${x.id}`, data_chamada: String(x.data_hora).slice(0, 10), investidor_id: x.investidor_id,
       investidor_nome: x.investidor_nome, investidor_status: x.investidor_status,
       tipo_chamada: TIPOS_CHAMADA_INV.includes(x.finalidade) ? x.finalidade : 'follow_up', estado: 'sem_audio',
-      resultado: 'nao_atendeu', proximo_passo: null, nota_sop: null, analise: null, transcricao: null, sem_audio: true,
+      resultado: x.resultado_ficha === 'Feito' ? 'atendeu' : 'nao_atendeu', proximo_passo: null, nota_sop: null, analise: null, transcricao: null, sem_audio: true,
     })
   }
   rows.sort((a, b) => String(b.data_chamada).localeCompare(String(a.data_chamada)))
