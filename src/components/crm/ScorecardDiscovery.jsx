@@ -124,6 +124,9 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
           <div className="text-right">
             <p className="text-2xl font-semibold num text-ink">{calc?.total ?? '—'}<span className="text-sm text-ink-muted">/{PONTUACAO_MAX_DISCOVERY}</span></p>
             <p className="text-[11px] text-ink-muted">{calc?.classe ? <>Classe: <ClassePill classe={calc.classe} /></> : `Faltam ${calc?.em_falta.length ?? 6} critério(s)`}</p>
+            {calc?.provisoria && (
+              <p className="text-[11px] text-warning mt-0.5">Provisória: classe {calc.provisoria.texto} ({calc.provisoria.parcial} pts com {6 - calc.em_falta.length}/6)</p>
+            )}
           </div>
         </div>
 
@@ -159,7 +162,7 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
                   <div className="mt-2 flex items-start justify-between gap-2 rounded-md bg-accent/5 border border-accent/20 px-2 py-1.5">
                     <p className="text-[11px] text-ink">
                       <Sparkles className="w-3 h-3 inline-block mr-1 text-accent-ink align-[-1px]" />
-                      IA sugere <strong>{s.nota}</strong>
+                      IA sugere <strong>{s.nota}</strong>{s.motivo === 'inferida' ? ' (deduzido, confirma)' : ''}
                       {s.evidencia && <span className="text-ink-muted"> · "{s.evidencia}"{s.minuto ? ` (min. ${s.minuto})` : ''}</span>}
                     </p>
                     {notas[c.chave] !== s.nota && (

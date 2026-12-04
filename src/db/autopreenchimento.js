@@ -474,11 +474,12 @@ export async function aplicarRegistoCall(pool, gravacaoId) {
   if (a.scorecard_discovery && typeof a.scorecard_discovery === 'object') {
     await pool.query(`DELETE FROM investidor_campos_ia WHERE origem_tipo = 'gravacao' AND origem_id = $1 AND campo LIKE 'scorecard_discovery.%' AND estado = 'pendente'`, [g.id])
     const notasIA = {}
+    const inferidas = {}
     for (const c of CRITERIOS_DISCOVERY) {
       const s = a.scorecard_discovery[c.chave]
       let nota = null
       try { nota = normalizarNota(s?.nota, c.chave) } catch { nota = null }
-      if (nota != null) notasIA[c.chave] = { nota, evidencia: s?.evidencia || null, minuto: s?.minuto || null }
+      if (nota != null) (s?.inferida === true ? inferidas : notasIA)[c.chave] = { nota, evidencia: s?.evidencia || null, minuto: s?.minuto || null }
     }
     let proposta = { aplicado: false }
     const rotulo = { cold_call: 'Chamada 1', follow_up: 'Recontacto', discovery: 'Discovery' }[g.tipo_chamada] || 'Call'
@@ -490,6 +491,12 @@ export async function aplicarRegistoCall(pool, gravacaoId) {
       await registar(pool, { investidor_id: g.investidor_id, campo: `scorecard_discovery.${chave}`, valor: { nota: s.nota }, confianca: 'media',
         evidencia: s.evidencia, minuto: s.minuto, origem_tipo: 'gravacao', origem_id: g.id, origem_data: dataCall,
         modo: 'auto', estado: 'aplicado', motivo: 'classificacao' })
+    }
+    // Notas deduzidas de sinais indiretos: sugestão no separador Avaliação, não entram na classe sem revisão.
+    for (const [chave, s] of Object.entries(inferidas)) {
+      await registar(pool, { investidor_id: g.investidor_id, campo: `scorecard_discovery.${chave}`, valor: { nota: s.nota }, confianca: 'baixa',
+        evidencia: s.evidencia, minuto: s.minuto, origem_tipo: 'gravacao', origem_id: g.id, origem_data: dataCall,
+        modo: 'auto', estado: 'pendente', motivo: 'inferida' })
     }
     res.classe_proposta = proposta.aplicado ? proposta.classe : null
   }

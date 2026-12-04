@@ -28,8 +28,8 @@ export const PONTUACAO_MAX_DISCOVERY = CRITERIOS_DISCOVERY.length * 2
 export const CLASSES = {
   A: { label: 'Prioritário', min: 11, max: 12, apresentavel: true, consequencia: 'Pode ser apresentado; primeiro na partilha de oportunidades' },
   B: { label: 'Elegível', min: 9, max: 10, apresentavel: true, consequencia: 'Pode ser apresentado' },
-  C: { label: 'Observação', min: 7, max: 8, apresentavel: false, consequencia: 'Não é apresentado; vai para Follow Up (30, 60 ou 90 dias)' },
-  D: { label: 'Não Elegível', min: 0, max: 6, apresentavel: false, consequencia: 'Não é apresentado; vai para Inactivo, com motivo' },
+  C: { label: 'Observação', min: 7, max: 8, apresentavel: false, consequencia: 'Não é apresentado; fica em Follow Up a 6 meses' },
+  D: { label: 'Não Elegível', min: 0, max: 6, apresentavel: false, consequencia: 'Não é apresentado; fica em Follow Up a 6 meses ou é descartado, com motivo' },
 }
 
 // Status para onde o investidor vai depois de a classe ficar definitiva.
@@ -102,7 +102,16 @@ export function calcularClasseDiscovery(notas = {}) {
     limpas[k] = n
     if (n === null) emFalta.push(k)
   }
-  if (emFalta.length) return { notas: limpas, total: null, classe: null, em_falta: emFalta }
+  if (emFalta.length) {
+    // Classe provisória (só indicativa, não grava): com 4 ou 5 critérios, o intervalo possível.
+    let provisoria = null
+    if (emFalta.length <= 2) {
+      const parcial = CHAVES_DISCOVERY.reduce((s, k) => s + (limpas[k] ?? 0), 0)
+      const min = classeDoTotal(parcial), max = classeDoTotal(parcial + emFalta.length * 2)
+      provisoria = { parcial, min, max, texto: min === max ? min : `${max} a ${min}` }
+    }
+    return { notas: limpas, total: null, classe: null, em_falta: emFalta, provisoria }
+  }
   const total = CHAVES_DISCOVERY.reduce((s, k) => s + limpas[k], 0)
   return { notas: limpas, total, classe: classeDoTotal(total), em_falta: [] }
 }
