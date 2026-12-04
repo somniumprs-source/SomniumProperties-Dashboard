@@ -28,7 +28,7 @@ export function AvisoLegado({ origem }) {
 }
 
 function ClassePill({ classe }) {
-  if (!classe) return <span className="text-xs text-ink-muted">Sem classe</span>
+  if (!classe || !CLASSES[classe]) return <span className="text-xs text-ink-muted">Sem classe</span>
   return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${CLASSE_COR[classe]}`}>{classe} · {CLASSES[classe].label}</span>
 }
 
