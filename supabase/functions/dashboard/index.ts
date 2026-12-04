@@ -2060,7 +2060,10 @@ app.get("/metricas", async (c: any) => {
     const receitaMes = round2(dealsMes.reduce((s, n) => s + n.lucroEstimado, 0));
 
     // ── PIPELINE 3 — Investidores ───────────────────────────────
-    const total = investidores.length;
+    // Contactados = quem já teve contacto com sucesso, ou seja, saiu de "Por contactar"
+    // (SOP 23 v3.0). Agendamentos e tentativas sem resposta não contam.
+    const ESTADOS_NAO_CONTACTADO = new Set(["Por contactar", "Pendente de Aprovação", "Potencial Investidor", "Marcar call", "Discovery call marcada", "Call marcada"]);
+    const total = investidores.filter((i) => !ESTADOS_NAO_CONTACTADO.has(i.status)).length;
     const comReuniao = investidores.filter((i) => !!i.dataReuniao).length;
     const comNDA = investidores.filter((i) => i.ndaAssinado).length;
     const comCapital = investidores.filter((i) => i.montanteInvestido > 0).length;
