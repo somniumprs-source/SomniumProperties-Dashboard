@@ -126,12 +126,14 @@ Mantém-se o scorecard de 6 critérios de 0 a 2 (total de 0 a 12), pontuado a pa
 
 | Critério | 0 | 1 | 2 |
 |---|---|---|---|
-| Capital | Depende de algo sem data | Disponível em breve, com data | Disponível hoje |
-| Via | Indefinida | Escolhida, mas os sinais não batem | Clara e coerente com os sinais |
-| Objetivo | Vago | Concreto, sem prazo | Concreto e com prazo |
-| Urgência | Nenhuma | Alguma, sem gatilho | Gatilho concreto |
-| Experiência e confiança | Nenhuma e desconfiado | Pouca, mas aberto | Já investiu ou confia no processo |
-| Decisor | Ausente e sem acesso | Partilhado, não esteve | Decide sozinho ou esteve presente |
+| Tem o dinheiro? (capital) | Não, depende de algo | Em breve, com data | Sim, já |
+| Sabe como quer investir? (via) | Não sabe | Tem ideia, mas pouco clara | Sim, sabe exactamente |
+| Sabe o que quer ganhar? (objetivo) | Não | Sim, sem prazo | Sim, com prazo |
+| Tem pressa? (urgência) | Não | Alguma | Sim, com motivo concreto |
+| Já investiu antes? (experiência) | Nunca, e desconfia | Pouco, mas está aberto | Sim, ou confia em nós |
+| Decide sozinho? (decisor) | Não, e quem decide não falou connosco | Decide com alguém que não esteve | Sim, ou o outro decisor esteve presente |
+
+Com 4 ou 5 critérios o CRM mostra uma classe provisória (intervalo possível), só indicativa. Notas que a IA deduz de sinais indiretos ficam como sugestão a confirmar e não entram na classe sem revisão.
 
 Classes e prazos de Follow Up por defeito:
 

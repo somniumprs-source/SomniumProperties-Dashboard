@@ -15,12 +15,12 @@
 // NÃO repetir limiares noutros ficheiros: importar daqui.
 
 export const CRITERIOS_DISCOVERY = [
-  { chave: 'capital', label: 'Capital', niveis: ['Depende de algo sem data', 'Disponível em breve, com data', 'Disponível hoje'] },
-  { chave: 'via', label: 'Via', niveis: ['Indefinida', 'Escolhida, mas os sinais não batem', 'Clara e coerente com os sinais'] },
-  { chave: 'objetivo', label: 'Objetivo', niveis: ['Vago', 'Concreto, sem prazo', 'Concreto e com prazo'] },
-  { chave: 'urgencia', label: 'Urgência', niveis: ['Nenhuma', 'Alguma, sem gatilho', 'Gatilho concreto identificado'] },
-  { chave: 'experiencia', label: 'Experiência e confiança', niveis: ['Nenhuma e desconfiado', 'Pouca, mas aberto', 'Já investiu ou confia no processo'] },
-  { chave: 'decisor', label: 'Decisor', niveis: ['Ausente', 'Partilhado, mas não esteve', 'Decide sozinho ou estava presente'] },
+  { chave: 'capital', label: 'Tem o dinheiro?', niveis: ['Não, depende de algo', 'Em breve, com data', 'Sim, já'] },
+  { chave: 'via', label: 'Sabe como quer investir?', niveis: ['Não sabe', 'Tem ideia, mas pouco clara', 'Sim, sabe exactamente'] },
+  { chave: 'objetivo', label: 'Sabe o que quer ganhar?', niveis: ['Não', 'Sim, sem prazo', 'Sim, com prazo'] },
+  { chave: 'urgencia', label: 'Tem pressa?', niveis: ['Não', 'Alguma', 'Sim, com motivo concreto'] },
+  { chave: 'experiencia', label: 'Já investiu antes?', niveis: ['Nunca, e desconfia', 'Pouco, mas está aberto', 'Sim, ou confia em nós'] },
+  { chave: 'decisor', label: 'Decide sozinho?', niveis: ['Não, e quem decide não falou connosco', 'Decide com alguém que não esteve', 'Sim, ou o outro decisor esteve presente'] },
 ]
 export const CHAVES_DISCOVERY = CRITERIOS_DISCOVERY.map((c) => c.chave)
 export const PONTUACAO_MAX_DISCOVERY = CRITERIOS_DISCOVERY.length * 2
