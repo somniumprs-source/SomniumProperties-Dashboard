@@ -4420,19 +4420,19 @@ app.get("/time-tracking", async (c: any) => {
     // Revenue per hour
     const receitaTotal = round2(negocios.reduce((s, n) => s + (n.lucroReal || n.lucroEstimado), 0));
     const receitaRealizada = round2(negocios.filter((n) => n.fase === "Vendido").reduce((s, n) => s + n.lucroReal, 0));
-    const rph = totalHoras > 0 ? round2(receitaTotal / totalHoras) : null;
-    const rphRealizado = totalHoras > 0 && receitaRealizada > 0 ? round2(receitaRealizada / totalHoras) : null;
+    const horasConcluidas = round2(tarefasValidas.filter((t) => t.status === "Concluída").reduce((s, t) => s + t.tempoHoras, 0));
+    const rph = horasConcluidas > 0 ? round2(receitaTotal / horasConcluidas) : null;
+    const rphRealizado = horasConcluidas > 0 && receitaRealizada > 0 ? round2(receitaRealizada / horasConcluidas) : null;
 
     // Custo por hora (horas × 15€ + custos fixos rateados)
     const burnRateMensal = calcBurnRateMensal(despesas) || 360.40;
-    const horasConcluidas = round2(tarefasValidas.filter((t) => t.status === "Concluída").reduce((s, t) => s + t.tempoHoras, 0));
     const custoHorasTotal = round2(horasConcluidas * CUSTO_HORA);
     const mesesOp = meses.length || 1;
     const custoFixoTotal = round2(burnRateMensal * mesesOp);
     const custoOperacaoTotal = round2(custoHorasTotal + custoFixoTotal);
 
     // Horas por deal
-    const horasPorDeal = negocios.length > 0 ? round2(totalHoras / negocios.length) : null;
+    const horasPorDeal = negocios.length > 0 ? round2(horasConcluidas / negocios.length) : null;
     const custoPorDeal = negocios.length > 0 ? round2(custoOperacaoTotal / negocios.length) : null;
 
     // Produtividade (horas concluídas / horas totais)

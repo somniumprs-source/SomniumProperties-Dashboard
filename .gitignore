@@ -38,3 +38,4 @@ investidores_classe_legado.csv
 
 # Lockfiles locais do Deno (gerados pelo deno check)
 supabase/functions/*/deno.lock
+.demo-pg/

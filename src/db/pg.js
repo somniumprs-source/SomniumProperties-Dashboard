@@ -12,9 +12,16 @@ if (!DATABASE_URL) {
   process.exit(1)
 }
 
+// Salvaguarda: o modo demo so pode usar o Postgres local.
+if (process.env.DEMO_MODE === 'true' && !/@(127\.0\.0\.1|localhost):/.test(DATABASE_URL)) {
+  console.error('[pg] ERRO: DEMO_MODE activo mas DATABASE_URL nao e local. Recusado.')
+  process.exit(1)
+}
+
 const pool = new pg.Pool({
   connectionString: DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  // DEMO_MODE: Postgres local embebido, sem SSL (ver scripts/demo/).
+  ssl: process.env.DEMO_MODE === 'true' ? false : { rejectUnauthorized: false },
   // 30 conexões para evitar congestão no boot (pre-warm + dashboard pode
   // disparar ~30-50 queries em paralelo via Promise.all).
   max: 30,
