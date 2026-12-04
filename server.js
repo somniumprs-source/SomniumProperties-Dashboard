@@ -5083,13 +5083,10 @@ app.get('/api/time-tracking', async (req, res) => {
     const horasMesEfectuadas = round2(tarefasValidas.filter((t) => t.inicio && isMonth(t.inicio, ano, month) && t.status === 'Concluída').reduce((s, t) => s + t.tempoHoras, 0))
 
     // ── Semana actual ──
-    const horasSemana = round2(tarefasValidas
-      .filter(t => {
-        if (!t.inicio) return false
-        const d = new Date(t.inicio)
-        return (now - d) / 86400000 < 7
-      })
-      .reduce((s, t) => s + t.tempoHoras, 0))
+    // Ultimos 7 dias ate agora (exclui tarefas futuras)
+    const naSemana = (t) => { if (!t.inicio) return false; const dias = (now.getTime() - new Date(t.inicio).getTime()) / 86400000; return dias >= 0 && dias < 7 }
+    const horasSemanaPlaneadas = round2(tarefasValidas.filter(naSemana).reduce((s, t) => s + t.tempoHoras, 0))
+    const horasSemana = round2(tarefasValidas.filter((t) => naSemana(t) && t.status === 'Concluída').reduce((s, t) => s + t.tempoHoras, 0))
 
     // ── KPIs derivados ──
     // Revenue per hour
@@ -5132,7 +5129,7 @@ app.get('/api/time-tracking', async (req, res) => {
     res.json({
       updatedAt: new Date().toISOString(),
       resumo: {
-        totalHoras, totalTarefas, horasMesActual, horasMesEfectuadas, tarefasMesActual, horasSemana,
+        totalHoras, totalTarefas, horasMesActual, horasMesEfectuadas, tarefasMesActual, horasSemana, horasSemanaPlaneadas,
         custoHora: CUSTO_HORA, custoHorasTotal, custoFixoTotal, custoOperacaoTotal,
         horasConcluidas, taxaProdutividade,
         statusTarefas,

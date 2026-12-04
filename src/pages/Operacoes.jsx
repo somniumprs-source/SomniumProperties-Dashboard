@@ -144,7 +144,7 @@ export function Operacoes({ embutido = false }) {
               </div>
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
                 <SummaryStat label="Tarefas atrasadas" value={tarefasAtrasadas} sub="a recuperar" />
-                <SummaryStat label="Horas esta semana" value={HRS(horasSemana)} sub={r?.totalTarefas != null ? `${r.totalTarefas} tarefas total` : ''} />
+                <SummaryStat label="Horas efectuadas (7 dias)" value={HRS(horasSemana)} sub={r?.horasSemanaPlaneadas != null ? `Planeadas: ${HRS(r.horasSemanaPlaneadas)}` : ''} />
                 <SummaryStat label="Tarefas hoje" value={tarefasHoje} sub={new Date().toLocaleDateString('pt-PT', { day:'2-digit', month:'2-digit' })} />
               </div>
             </div>
@@ -159,7 +159,7 @@ export function Operacoes({ embutido = false }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
               <M label="Horas efectuadas" value={HRS(r.horasConcluidas)} sub={`Planeadas: ${HRS(r.totalHoras)} (${r.totalTarefas} tarefas)`} highlight />
               <M label="Horas efectuadas este mês" value={HRS(r.horasMesEfectuadas)} sub={`Planeadas: ${HRS(r.horasMesActual)} (${r.tarefasMesActual} tarefas)`} />
-              <M label="Horas esta semana" value={HRS(r.horasSemana)} />
+              <M label="Horas efectuadas (7 dias)" value={HRS(r.horasSemana)} sub={`Planeadas: ${HRS(r.horasSemanaPlaneadas)}`} />
               <M label="Taxa de conclusão" value={PCT(r.taxaProdutividade)} sub={`${HRS(r.horasConcluidas)} concluídas`} />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
@@ -180,10 +180,10 @@ export function Operacoes({ embutido = false }) {
             <Card padding="md">
               <Card.Header title="Distribuição de tempo" subtitle="Horas por tipo de atividade" />
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-                <M label="Prospeção" value={HRS(k?.horasProspeção)} sub={k?.pctProspeção != null ? `${PCT(k.pctProspeção)} do total` : ''} />
-                <M label="Análise" value={HRS(k?.horasAnálise)} sub={k?.pctAnálise != null ? `${PCT(k.pctAnálise)} do total` : ''} />
+                <M label="Prospeção" value={HRS(k?.horasProspeccao)} sub={k?.pctProspeccao != null ? `${PCT(k.pctProspeccao)} do total` : ''} />
+                <M label="Análise" value={HRS(k?.horasAnalise)} sub={k?.pctAnalise != null ? `${PCT(k.pctAnalise)} do total` : ''} />
                 <M label="Relacional" value={HRS(k?.horasRelacional)} sub={k?.pctRelacional != null ? `${PCT(k.pctRelacional)} do total` : ''} />
-                <M label="Gestão e administração" value={HRS(k?.horasGestão)} sub={k?.pctGestão != null ? `${PCT(k.pctGestão)} do total` : ''} />
+                <M label="Gestão e administração" value={HRS(k?.horasGestao)} sub={k?.pctGestao != null ? `${PCT(k.pctGestao)} do total` : ''} />
               </div>
             </Card>
             <Card padding="md">
@@ -304,17 +304,17 @@ export function Operacoes({ embutido = false }) {
             </div>
             <SectionTitle>Alocação de tempo</SectionTitle>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-              <M label="% em prospeção" value={PCT(k.pctProspeção)} sub={HRS(k.horasProspeção)} highlight={k.pctProspeção >= 30} warn={k.pctProspeção < 20} />
-              <M label="% em análise" value={PCT(k.pctAnálise)} sub={HRS(k.horasAnálise)} />
+              <M label="% em prospeção" value={PCT(k.pctProspeccao)} sub={HRS(k.horasProspeccao)} highlight={k.pctProspeccao >= 30} warn={k.pctProspeccao < 20} />
+              <M label="% em análise" value={PCT(k.pctAnalise)} sub={HRS(k.horasAnalise)} />
               <M label="% relacional" value={PCT(k.pctRelacional)} sub={HRS(k.horasRelacional)} />
-              <M label="% em gestão e administração" value={PCT(k.pctGestão)} sub={HRS(k.horasGestão)} warn={k.pctGestão > 40} />
+              <M label="% em gestão e administração" value={PCT(k.pctGestao)} sub={HRS(k.horasGestao)} warn={k.pctGestao > 40} />
             </div>
             <Card padding="md">
               <Card.Header title="Diagnóstico" subtitle="Leitura rápida da operação" />
               <div className="flex flex-col gap-4">
                 <div className="p-4 bg-surface rounded-xl">
                   <p className="text-overline uppercase text-ink-muted font-semibold mb-1">Alocação</p>
-                  <p className="text-sm text-ink">{k.pctProspeção >= 40 ? 'Forte em prospeção — bom para fase de crescimento.' : k.pctProspeção >= 20 ? 'Equilibrada.' : 'Pouco tempo em prospeção — deveria ser >40%.'}</p>
+                  <p className="text-sm text-ink">{k.pctProspeccao >= 40 ? 'Forte em prospeção — bom para fase de crescimento.' : k.pctProspeccao >= 20 ? 'Equilibrada.' : 'Pouco tempo em prospeção — deveria ser >40%.'}</p>
                 </div>
                 <div className="p-4 bg-surface rounded-xl">
                   <p className="text-overline uppercase text-ink-muted font-semibold mb-1">RPH</p>
