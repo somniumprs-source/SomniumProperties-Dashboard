@@ -611,6 +611,10 @@ export function DetailPanel({ type, id, onClose, onSave, onNavigate, defaultEdit
         return false
       }
     }
+    if (type === 'Investidores' && form.status === 'Descartado' && !(form.motivo_inatividade || '').trim()) {
+      toast('Indica o motivo do descarte antes de guardar', 'error')
+      return false
+    }
     setSaving(true)
     try {
       // Limpar campos do form que são relações (não enviar ao PUT).
@@ -2661,6 +2665,9 @@ function InvestidorEditSections({ data, form, setField }) {
       <EF label="Status" field="status" form={form} set={setField} type="select" options={invStatusFor(form.tipo_principal)} />
       {form.status === 'Follow Up' && (
         <EF label="Prazo Follow Up (meses)" field="follow_up_meses" form={form} set={setField} type="select" options={['1','3','6']} />
+      )}
+      {form.status === 'Descartado' && (
+        <EF label="Motivo do descarte *" field="motivo_inatividade" form={form} set={setField} />
       )}
       <div>
         <p className="text-xs text-ink-muted">Classificação</p>

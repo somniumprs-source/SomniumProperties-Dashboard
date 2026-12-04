@@ -600,6 +600,7 @@ export function CRM() {
   }
   const [detailName, setDetailName] = useState(null) // nome para breadcrumb
   const [moveModal, setMoveModal] = useState(null) // { id, newColumn, type } | null
+  const [descarte, setDescarte] = useState(null) // { id, motivo } | null
   const [agendar, setAgendar] = useState(null) // { id, newColumn, tipo } | null — janela de data ao mover para fases com passo agendado
   const [transicao, setTransicao] = useState(null) // { id, newColumn, requisitos } | null — janela de registo ao mudar de fase
 
@@ -973,6 +974,11 @@ export function CRM() {
       setMoveModal({ id, newColumn, type: isFollowUpCol ? 'follow_up' : 'nao_interessa' })
       return
     }
+    // Investidores: Descartado exige o motivo do descarte.
+    if (tab === 'Investidores' && newColumn === 'Descartado') {
+      setDescarte({ id, motivo: data.find(i => i.id === id)?.motivo_inatividade || '' })
+      return
+    }
     // Imóveis: fases que pedem uma data agendada (próxima chamada, visita). O
     // passo grava-se primeiro e só depois muda a fase (requisito de entrada).
     const passo = { 'Chamada Não Atendida': 'chamada', 'Visita Marcada': 'visita' }[newColumn]
@@ -1343,6 +1349,23 @@ export function CRM() {
                   onDepois={() => persistMove(agendar.id, agendar.newColumn)}
                   onDone={msg => { setAgendar(null); toast(msg, 'success') }}
                 />
+              )}
+            </AnimatePresence>
+            <AnimatePresence>
+              {descarte && (
+                <Modal open onClose={() => setDescarte(null)} size="md" title="Mover para Descartado"
+                  subtitle={`Investidor: ${data.find(i => i.id === descarte.id)?.nome || ''}`}
+                  footer={<Modal.Footer>
+                    <Button variant="secondary" onClick={() => setDescarte(null)}>Cancelar</Button>
+                    <Button variant="primary" disabled={!descarte.motivo.trim()} onClick={async () => {
+                      await persistMove(descarte.id, 'Descartado', { motivo_inatividade: descarte.motivo.trim() })
+                      setDescarte(null)
+                    }}>Confirmar</Button>
+                  </Modal.Footer>}>
+                  <label className="text-xs font-medium text-ink-muted block mb-1">Motivo do descarte *</label>
+                  <input autoFocus type="text" value={descarte.motivo} onChange={e => setDescarte({ ...descarte, motivo: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-line bg-surface-raised text-ink text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30" />
+                </Modal>
               )}
             </AnimatePresence>
             <AnimatePresence>
@@ -1942,7 +1965,7 @@ const FIELD_DEFS = {
     { key: 'data_proxima_acao', label: 'Data Próxima Ação', type: 'date' },
     { key: 'proxima_acao', label: 'Próxima Ação', type: 'text' },
     { key: 'motivo_nao_aprovacao', label: 'Motivo Não Aprovação', type: 'text' },
-    { key: 'motivo_inatividade', label: 'Motivo Inatividade', type: 'text' },
+    { key: 'motivo_inatividade', label: 'Motivo Inatividade / Descarte', type: 'text' },
   ],
   'Consultores': [
     { key: 'nome', label: 'Nome', type: 'text', required: true },
