@@ -336,7 +336,7 @@ try {
             nome,
             email,
             telemovel: telemovel || null,
-            status: 'Pendente de Aprovação',
+            status: 'Por contactar',
             origem: 'Landing Page',
             capital_min: capitalNum,
             capital_max: capitalNum,
@@ -1350,30 +1350,9 @@ const FUNIL_IMOVEIS = [
 ]
 
 // Funil do investidor — suporta nomes antigos e novos do Notion
-const FUNIL_INVESTIDORES = [
-  'Pendente de Aprovação',
-  'Potencial Investidor', 'Potencial',
-  'Marcar call', 'Marcar Call',
-  'Discovery call marcada', 'Call marcada', 'Call Marcada',
-  'Follow Up',
-  'Investidor Qualificado em Carteira', 'Investidor em espera', 'Classificado',
-  'Negociação de Deal',
-  'Investidor em parceria', 'Em Parceria',
-  'Investidor Ativo',
-]
-// Labels bonitos para o funil (colapsa old→new)
-const FUNIL_INV_LABEL = {
-  'Potencial Investidor':                'Potencial',
-  'Marcar call':                         'Marcar Call',
-  'Discovery call marcada':              'Discovery Call Marcada',
-  'Call marcada':                        'Discovery Call Marcada',
-  'Call Marcada':                        'Discovery Call Marcada',
-  'Investidor Qualificado em Carteira':  'Em Carteira',
-  'Investidor em espera':                'Em Carteira',
-  'Investidor em parceria':              'Em Parceria',
-  'Negociação de Deal':                  'Em Deal',
-  'Investidor Ativo':                    'Ativo',
-}
+// Pipeline de 4 estados (04/12/2026). Descartado fica fora do funil.
+const FUNIL_INVESTIDORES = ['Por contactar', 'Follow Up', 'Parceria']
+const FUNIL_INV_LABEL = {}
 
 app.get('/api/kpis/comercial', endpointCache(300000), async (req, res) => {
   try {
@@ -1395,7 +1374,7 @@ app.get('/api/kpis/comercial', endpointCache(300000), async (req, res) => {
 
     // Investidores classificados A ou B
     const investClassificados = investidores.filter(i => i.classificacao.some(c => ['A','B'].includes(c)))
-    const investParceria = investidores.filter(i => i.status === 'Investidor em parceria')
+    const investParceria = investidores.filter(i => i.status === 'Parceria')
     const capitalDisponivel = round2(investClassificados.reduce((s,i) => s + i.capitalMax, 0))
 
     // Funil imóveis
@@ -1758,7 +1737,7 @@ app.get('/api/comercial/metricas-temporais', async (req, res) => {
       .sort((a,b) => b.total - a.total)
 
     // ── Investidores ──────────────────────────────────────────
-    const INV_PARCERIA = new Set(['Investidor em parceria','Em Parceria','Investidor Ativo'])
+    const INV_PARCERIA = new Set(['Parceria','Investidor em parceria','Em Parceria','Investidor Ativo'])
     const emParceria   = investidores.filter(i => INV_PARCERIA.has(i.status))
 
     const invSemContacto60 = investidores
@@ -2644,7 +2623,7 @@ app.get('/api/ops-scorecard', async (req, res) => {
     const invTotal = investidores.length
     const invReuniao = investidores.filter(i => i.dataReuniao).length
     const invClassificado = investidores.filter(i => i.classificacao?.length > 0).length
-    const invParceria = investidores.filter(i => ['Investidor em parceria','Em Parceria'].includes(i.status)).length
+    const invParceria = investidores.filter(i => ['Parceria','Investidor em parceria','Em Parceria'].includes(i.status)).length
     const invTaxaConversao = invTotal > 0 ? round2(invParceria / invTotal * 100) : 0
 
     res.json({
@@ -2732,16 +2711,16 @@ app.get('/api/metricas', async (req, res) => {
       'Wholesaling','Negócio em Curso','CAEP','Fix and Flip',
     ])
     const ESTADOS_PARCERIA = new Set([
-      'Investidor em parceria','Em Parceria','Investidor Ativo',
+      'Parceria','Investidor em parceria','Em Parceria','Investidor Ativo',
     ])
     const ESTADOS_PROPOSTA_INV = new Set([
-      'Investidor Qualificado em Carteira','Investidor em espera','Classificado','Qualificado',
+      'Parceria','Investidor Qualificado em Carteira','Investidor em espera','Classificado','Qualificado',
       'Em Qualificacao','Em Qualificação',
       'Proposta Enviada','Em Negociacao','Em Negociação','Negociação de Deal',
       'Investidor em parceria','Em Parceria','Investidor Ativo',
     ])
     const ESTADOS_PIPELINE_INV = new Set([
-      'Pendente de Aprovação',
+      'Por contactar','Pendente de Aprovação',
       'Potencial','Potencial Investidor',
       'Marcar Call','Marcar call',
       'Discovery call marcada','Call Marcada','Call marcada',
@@ -5188,11 +5167,14 @@ app.get('/api/alertas', endpointCache(300000), async (req, res) => {
     }
 
     // ── Investidores sem contacto >7 dias ──
-    const ESTADOS_TERMINAIS = new Set(['Inactivo', 'Não qualificado'])
-    const ESTADOS_PARCERIA = new Set(['Investidor em parceria', 'Em Parceria', 'Investidor Ativo'])
+    const ESTADOS_TERMINAIS = new Set(['Descartado', 'Inactivo', 'Não qualificado'])
+    const ESTADOS_PARCERIA = new Set(['Parceria', 'Investidor em parceria', 'Em Parceria', 'Investidor Ativo'])
+    const hojeIso = now.toISOString().slice(0, 10)
     for (const inv of investidores) {
       if (inv.status === 'Pendente de Aprovação') continue
       if (ESTADOS_TERMINAIS.has(inv.status)) continue
+      // Follow Up à espera do prazo (1/3/6 meses) não está inactivo.
+      if (inv.status === 'Follow Up' && String(inv.dataProximaAcao || '').slice(0, 10) >= hojeIso) continue
       const diasSemReal = inv.diasSemContacto ?? (() => {
         const ultima = inv.dataUltimoContacto ?? inv.dataReuniao ?? inv.dataPrimeiroContacto
         if (!ultima) return null
@@ -5213,7 +5195,7 @@ app.get('/api/alertas', endpointCache(300000), async (req, res) => {
 
     // ── Investidores marcados Inactivos recentemente (cron diário) ──
     for (const inv of investidores) {
-      if (inv.status !== 'Inactivo') continue
+      if (inv.status !== 'Descartado' && inv.status !== 'Inactivo') continue
       const upd = inv.updatedAt || inv.updated_at
       const diasDesdeMudanca = upd ? Math.floor((now - new Date(upd)) / 86400000) : null
       if (diasDesdeMudanca != null && diasDesdeMudanca <= 7) {
@@ -5355,8 +5337,8 @@ app.get('/api/alertas', endpointCache(300000), async (req, res) => {
       const missing = []
       if (!inv.dataPrimeiroContacto) missing.push('Data Primeiro Contacto')
       if (!inv.origem) missing.push('Origem')
-      const QUALIFICADOS = ['Investidor Qualificado em Carteira','Investidor em espera','Investidor em parceria','Em Parceria','Negociação de Deal','Investidor Ativo']
-      const PARCERIA = ['Investidor em parceria','Em Parceria','Investidor Ativo']
+      const QUALIFICADOS = ['Follow Up','Parceria','Investidor Qualificado em Carteira','Investidor em espera','Investidor em parceria','Em Parceria','Negociação de Deal','Investidor Ativo']
+      const PARCERIA = ['Parceria','Investidor em parceria','Em Parceria','Investidor Ativo']
       if (inv.classificacao.length === 0 && QUALIFICADOS.includes(inv.status)) missing.push('Classificação')
       if (PARCERIA.includes(inv.status) && inv.montanteInvestido === 0) missing.push('Montante Investido')
       if (missing.length > 0) camposEmFalta.push({ db: 'Investidores', nome: inv.nome, campos: missing, id: inv.id })

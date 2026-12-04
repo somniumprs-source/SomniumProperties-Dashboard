@@ -173,7 +173,7 @@ export function registerRegiaoRoutes(app: any) {
       if (!imRes.rows[0]) return c.json({ error: "Imóvel não encontrado" }, 404);
       const im = imRes.rows[0];
 
-      const invs = await pool.query(`SELECT * FROM investidores WHERE status NOT IN ('Não qualificado','Inactivo')`);
+      const invs = await pool.query(`SELECT * FROM investidores WHERE status NOT IN ('Descartado','Não qualificado','Inactivo')`);
       const valor = im.valor_proposta || im.ask_price || 0;
       const roi = im.roi_anualizado || 0;
       const tipologia = im.tipologia || "";

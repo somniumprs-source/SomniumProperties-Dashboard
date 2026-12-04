@@ -51,7 +51,7 @@ import {
   aceitarSugestao, rejeitarSugestao, reverterCampo, pedirBackfill, relatorioBackfill, pedirExtracao,
 } from "../_shared/autopreenchimento.ts";
 import { lerClassificacaoInvestidor, guardarScorecardDiscovery, validarClassificacaoInvestidor } from "../_shared/classificacaoInvestidor.ts";
-import { podeSerApresentado } from "../_shared/classeInvestidor.js";
+import { podeSerApresentado, aplicarPrazoFollowUp } from "../_shared/classeInvestidor.js";
 import { estadoIA, emFilaIA, enfileirarIA, jsonDaResposta, pedidosIAPendentes, iniciarIA, concluirIA, falharIA } from "../_shared/filaIA.ts";
 import { isConfigured as firefliesConfigured, syncFireflies } from "../_shared/firefliesSync.ts";
 import { TIPO_FILA_LOCALIZACAO, registarEstudo, lerAnaliseLocalizacao, guardarPesquisa, atualizarDecisoes, construirPedidoAnalise, marcarAnalisePedida, aplicarAnaliseLocalizacao, aplicarAFicha } from "../_shared/analiseLocalizacaoIA.js";
@@ -1345,9 +1345,7 @@ async function syncInvestidorAcessos(investidorId: string): Promise<number> {
 // Qualificado em Carteira" sem classificação, ou "em parceria"/"Ativo" sem
 // montante investido (achado da auditoria: eram possíveis sem validação).
 const INV_ESTADO_CAMPOS_OBRIGATORIOS: Record<string, { campo: string; label: string }[]> = {
-  "Investidor Qualificado em Carteira": [{ campo: "classificacao", label: "Classificação" }],
-  "Investidor em parceria": [{ campo: "montante_investido", label: "Montante Investido" }],
-  "Investidor Ativo": [{ campo: "montante_investido", label: "Montante Investido" }],
+  "Parceria": [{ campo: "montante_investido", label: "Montante Investido" }],
 };
 
 app.use("/investidores", requireModuleOrOwnInvestidor("crm.investidores"));
@@ -1374,6 +1372,12 @@ crudRoutes("/investidores", Investidores, {
     }
   },
   beforeUpdate: async (id: string, body: any) => {
+    // Follow Up com prazo (1, 3 ou 6 meses): completa prazo e próximo contacto.
+    if (body.status !== undefined || body.follow_up_meses !== undefined) {
+      await ensureColumn("investidores", "follow_up_meses INTEGER");
+      const { rows: [atual] } = await pool.query("SELECT status, classificacao, follow_up_meses, data_proxima_acao FROM investidores WHERE id = $1", [id]);
+      aplicarPrazoFollowUp(body, atual);
+    }
     // Data da próxima ação mudada no formulário: a tarefa do contacto (e o
     // Google Calendar, no push seguinte) passa para esse dia, com a mesma hora.
     if (body.data_proxima_acao) {
@@ -5198,18 +5202,10 @@ app.post("/auto-task", async (c: any) => {
     const TASK_MAP: Record<string, Record<string, string>> = {
       investidores: {
         // Comuns
-        "Pendente de Aprovação": "Aprovar lead {name}",
-        "Potencial Investidor": "Marcar 1ª call com {name}",
-        "Marcar call": "Marcar call com investidor {name}",
-        "Discovery call marcada": "Preparar apresentação para {name}",
-        "Call marcada": "Preparar apresentação para {name}", // nome antigo
-        "Follow Up": "Follow-up com investidor {name}",
-        // Passivo
-        "Investidor Qualificado em Carteira": "Procurar deal compatível para {name}",
-        "Investidor em parceria": "Preparar onboarding de {name}",
-        // Activo
-        "Negociação de Deal": "Acompanhar negociação de deal com {name}",
-        "Investidor Ativo": "Preparar próximo deal para {name}",
+        // Follow Up não cria tarefa aqui: o prazo (1/3/6 meses) gera
+        // data_proxima_acao e o motor da agenda cria o follow-up nessa data.
+        "Por contactar": "Marcar Discovery Call com {name}",
+        "Parceria": "Preparar onboarding de {name}",
       },
       consultores: {
         "Follow Up": "Follow-up com consultor {name}",
@@ -5521,7 +5517,7 @@ app.get("/relatorio/investidores", async (c: any) => {
     const { rows: projInv } = await pool.query("SELECT negocio_id, investidor_id FROM projeto_investidores");
     const now = new Date();
 
-    const statusOrder = ["Pendente de Aprovação", "Potencial Investidor", "Marcar call", "Discovery call marcada", "Call marcada", "Follow Up", "Investidor Qualificado em Carteira", "Negociação de Deal", "Investidor em parceria", "Investidor Ativo", "Não qualificado", "Inactivo"];
+    const statusOrder = ["Por contactar", "Follow Up", "Parceria", "Descartado"];
 
     const report: any = {
       gerado_em: now.toISOString(),
@@ -5569,14 +5565,14 @@ app.get("/relatorio/investidores", async (c: any) => {
       if (minhasReunioes.length === 0) report.alertas.sem_reuniao++;
       if (!capitalMax) report.alertas.sem_capital++;
       if (!inv.classificacao) report.alertas.sem_classificacao++;
-      if (!inv.nda_assinado && ["Investidor Qualificado em Carteira", "Investidor em parceria", "Negociação de Deal", "Investidor Ativo"].includes(status)) report.alertas.nda_pendente++;
+      if (!inv.nda_assinado && ["Follow Up", "Parceria"].includes(status)) report.alertas.nda_pendente++;
 
       if (capitalMax > 0) { somaCapital += capitalMax; comCapital++; }
       report.metricas_globais.capital_total += capitalMax;
       report.metricas_globais.capital_investido += montante;
       if (minhasReunioes.length > 0) report.metricas_globais.com_reuniao++;
       if (inv.nda_assinado) report.metricas_globais.com_nda++;
-      if (status === "Investidor em parceria" || status === "Investidor Ativo") report.metricas_globais.em_parceria++;
+      if (status === "Parceria") report.metricas_globais.em_parceria++;
 
       let estrategias: any[] = [];
       try { estrategias = JSON.parse(inv.estrategia || "[]"); } catch { /* ignore */ }

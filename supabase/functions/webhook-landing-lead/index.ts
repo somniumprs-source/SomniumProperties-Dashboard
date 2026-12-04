@@ -110,7 +110,7 @@ app.post("/", async (c) => {
         nome,
         email,
         telemovel: telemovel || null,
-        status: "Pendente de Aprovação",
+        status: "Por contactar",
         origem: "Landing Page",
         capital_min: capitalNum,
         capital_max: capitalNum,
@@ -166,7 +166,7 @@ app.post("/", async (c) => {
         </div>
         <p style="font-size:14px;color:#444;margin-bottom:18px;">${
       action === "created"
-        ? "<strong>Novo lead criado</strong> no CRM com status <em>Pendente de Aprovação</em>."
+        ? "<strong>Novo lead criado</strong> no CRM com status <em>Por contactar</em>."
         : "<strong>Lead existente actualizado</strong> (match por telemóvel)."
     }${
       action !== "created" ? ""
