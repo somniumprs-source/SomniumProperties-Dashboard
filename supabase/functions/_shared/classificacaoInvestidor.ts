@@ -43,7 +43,7 @@ async function nomesCEO(pool) {
 
 async function sugestoesPendentes(pool, investidorId) {
   const { rows } = await pool.query(
-    `SELECT id, campo, valor, confianca, evidencia, minuto, origem_tipo, origem_id, origem_data, created_at
+    `SELECT id, campo, valor, confianca, motivo, evidencia, minuto, origem_tipo, origem_id, origem_data, created_at
        FROM investidor_campos_ia WHERE investidor_id = $1 AND campo LIKE 'scorecard_discovery.%' AND estado = 'pendente'
       ORDER BY created_at DESC`, [investidorId]).catch(() => ({ rows: [] }))
   const porCriterio = {}
