@@ -108,16 +108,16 @@ function ClassBadge({ cls }) {
 // 4 quadros calculados a partir do `data` já filtrado pelo sub-tab:
 //   - Investidores A         → count(classificacao = 'A')
 //   - Investidores B         → count(classificacao = 'B')
-//   - Capital Angariado      → Σ capital_max  WHERE status IN ('Investidor Qualificado em Carteira', 'Investidor em parceria')
-//   - Capital Investido      → Σ montante_investido WHERE status = 'Investidor em parceria'
+//   - Capital Angariado      → Σ capital_max  WHERE status = 'Parceria'
+//   - Capital Investido      → Σ montante_investido WHERE status = 'Parceria'
 function InvestidoresKPICards({ data }) {
   const stats = data.reduce((a, inv) => {
     if (inv.classificacao === 'A') a.classA += 1
     if (inv.classificacao === 'B') a.classB += 1
-    if (inv.status === 'Investidor Qualificado em Carteira' || inv.status === 'Investidor em parceria') {
+    if (inv.status === 'Parceria') {
       a.capAngariado += Number(inv.capital_max || 0)
     }
-    if (inv.status === 'Investidor em parceria') a.capInvestido += Number(inv.montante_investido || 0)
+    if (inv.status === 'Parceria') a.capInvestido += Number(inv.montante_investido || 0)
     return a
   }, { classA: 0, classB: 0, capAngariado: 0, capInvestido: 0 })
 
@@ -740,9 +740,8 @@ export function CRM() {
       },
     },
     'Investidores': {
-      // Colunas dependem do sub-tab (Passivo vs Ativo). Estados terminais
-      // (Não qualificado, Inactivo) ficam fora do kanban diário — vê-los na vista tabela.
-      columns: (invSubTab === 'Ativo' ? INV_STATUS_ATIVO : INV_STATUS_PASSIVO).filter(s => s !== 'Não qualificado' && s !== 'Inactivo'),
+      // Pipeline único de 4 estados. Descartado fica fora do kanban diário (ver na vista tabela).
+      columns: (invSubTab === 'Ativo' ? INV_STATUS_ATIVO : INV_STATUS_PASSIVO).filter(s => s !== 'Descartado'),
       colorMap: INV_STATUS_COLOR,
       groupField: 'status',
       renderCard: (item) => {
@@ -1910,6 +1909,7 @@ const FIELD_DEFS = {
     { key: 'ref_investidor', label: 'REF Investidor', type: 'text' },
     { key: 'tipo_principal', label: 'Tipo de Investidor', type: 'multiselect', options: ['Ativo','Passivo'], required: true },
     { key: 'status', label: 'Status', type: 'select', options: (form) => invStatusFor(form.tipo_principal) },
+    { key: 'follow_up_meses', label: 'Prazo Follow Up (meses)', type: 'select', options: ['1','3','6'] },
     { key: 'classificacao', label: 'Classificação', type: 'select', options: ['A','B','C','D'] },
     { key: 'origem', label: 'Origem', type: 'select', options: ['Landing Page','Skool','Grupos Whatsapp','Referenciação','LinkedIn','Eventos Networking','Outro'] },
     { key: 'telemovel', label: 'Telemóvel', type: 'tel' },

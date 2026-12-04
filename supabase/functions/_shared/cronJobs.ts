@@ -235,10 +235,13 @@ async function runAutoInactivoInvestidores() {
   try {
     const { rowCount } = await pool.query(
       `UPDATE investidores SET
-         status = 'Inactivo',
-         motivo_inatividade = COALESCE(NULLIF(motivo_inatividade, ''), 'Sem actividade há mais de 90 dias'),
+         status = 'Descartado',
+         motivo_inatividade = COALESCE(NULLIF(motivo_inatividade, ''), 'Follow Up em atraso há mais de 90 dias sem contacto'),
          updated_at = NOW()::TEXT
        WHERE status = 'Follow Up'
+         -- Follow Up tem prazo (1/3/6 meses): só descarta quem tem o próximo
+         -- contacto em atraso há 90 dias, não quem está à espera do prazo.
+         AND COALESCE(NULLIF(substr(data_proxima_acao, 1, 10), ''), '2000-01-01') < TO_CHAR(NOW() - INTERVAL '90 days', 'YYYY-MM-DD')
          -- contagem reiniciada a 17/11/2026 (ver _shared/alertasContacto.js)
          AND GREATEST(COALESCE(data_ultimo_contacto, data_primeiro_contacto, created_at), '2026-11-17')
              < TO_CHAR(NOW() - INTERVAL '90 days', 'YYYY-MM-DD')`,

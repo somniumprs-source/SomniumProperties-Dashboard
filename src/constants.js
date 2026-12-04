@@ -81,51 +81,25 @@ export const IMOVEL_ESTADO_COLOR = Object.fromEntries(
 )
 
 // ── Investidores — Status ────────────────────────────────────
-// Pipeline Passivo (capital em CAEP/Wholesaling — não opera deals)
-export const INV_STATUS_PASSIVO = [
-  'Pendente de Aprovação', 'Potencial Investidor', 'Marcar call', 'Discovery call marcada',
-  'Follow Up', 'Investidor Qualificado em Carteira', 'Investidor em parceria',
-  'Não qualificado', 'Inactivo',
-]
+// Pipeline único (desde 04/12/2026): Discovery Call -> Follow Up com prazo ->
+// Close Call na oportunidade -> Parceria. Activo/Passivo é só o tipo.
+export const INV_STATUS = ['Por contactar', 'Follow Up', 'Parceria', 'Descartado']
+export const INV_STATUS_PASSIVO = INV_STATUS
+export const INV_STATUS_ATIVO = INV_STATUS
+export const INV_STATUS_TERMINAIS = ['Descartado']
 
-// Pipeline Activo (compra deals connosco)
-export const INV_STATUS_ATIVO = [
-  'Pendente de Aprovação', 'Potencial Investidor', 'Marcar call', 'Discovery call marcada',
-  'Follow Up', 'Investidor Qualificado em Carteira', 'Negociação de Deal', 'Investidor Ativo',
-  'Não qualificado', 'Inactivo',
-]
+// Prazo do Follow Up em meses. Por defeito pela classe SOP 23; editável à mão.
+export const FOLLOW_UP_MESES = [1, 3, 6]
+export const FOLLOW_UP_MESES_POR_CLASSE = { A: 1, B: 3, C: 6, D: 6 }
 
-// União usada para filtros gerais. Mantida como `INV_STATUS` por compatibilidade.
-export const INV_STATUS = [...new Set([...INV_STATUS_PASSIVO, ...INV_STATUS_ATIVO])]
-
-// Devolve a lista de estados aplicável conforme o tipo_principal — que é
-// multi-valor (ex: '["Ativo","Passivo"]'), um investidor pode ser os dois em
-// simultâneo. Aceita string simples (legado) ou array/JSON array.
-export function invStatusFor(tipo) {
-  let tipos = tipo
-  if (typeof tipo === 'string') {
-    try { tipos = JSON.parse(tipo) } catch { tipos = [tipo] }
-  }
-  if (!Array.isArray(tipos)) tipos = [tipos].filter(Boolean)
-  const temAtivo = tipos.includes('Ativo')
-  const temPassivo = tipos.includes('Passivo') || tipos.length === 0
-  if (temAtivo && temPassivo) return INV_STATUS
-  return temAtivo ? INV_STATUS_ATIVO : INV_STATUS_PASSIVO
-}
+// Mantida por compatibilidade com quem a importa: a lista já não depende do tipo.
+export function invStatusFor() { return INV_STATUS }
 
 export const INV_STATUS_COLOR = {
-  'Pendente de Aprovação':              'bg-amber-100 text-amber-700',
-  'Potencial Investidor':               'bg-gray-100 text-gray-600',
-  'Marcar call':                        'bg-yellow-100 text-yellow-700',
-  'Discovery call marcada':             'bg-blue-100 text-blue-700',
-  'Call marcada':                       'bg-blue-100 text-blue-700', // nome antigo, até à migração 0104
-  'Follow Up':                          'bg-orange-100 text-orange-700',
-  'Investidor Qualificado em Carteira': 'bg-indigo-100 text-indigo-700',
-  'Investidor em parceria':             'bg-green-100 text-green-700',
-  'Negociação de Deal':                 'bg-purple-100 text-purple-700',
-  'Investidor Ativo':                  'bg-green-100 text-green-700',
-  'Não qualificado':                    'bg-red-100 text-red-700',
-  'Inactivo':                           'bg-gray-100 text-gray-500',
+  'Por contactar': 'bg-yellow-100 text-yellow-700',
+  'Follow Up':     'bg-orange-100 text-orange-700',
+  'Parceria':      'bg-green-100 text-green-700',
+  'Descartado':    'bg-red-100 text-red-700',
 }
 
 // ── Consultores — Estatutos ──────────────────────────────────

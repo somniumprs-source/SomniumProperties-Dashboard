@@ -59,7 +59,7 @@ export const PASSOS_INV = {
     { chave: 'montante', label: 'Pré-qualificar o montante', guia: 'Usa a frase da via: passiva "a partir de 50 mil euros", ativa "a partir de 200 mil euros, entre compra e obra". "Está dentro do que pensou, ou fora?"' },
     { chave: 'confirmacao', label: 'Confirmar antes de terminar', guia: 'Recapitula 4.9: "quer [objetivo], porque [motivo real], e o que o trava é [desafio]. A via que faz mais sentido é [ativa/passiva]. Há algo que me esteja a escapar?"' },
     { chave: 'regra_70_30', label: 'Regra 70/30 e sem retornos', guia: 'Quem liga fala 30% do tempo ou menos. Não apresenta oportunidades concretas nem números de retorno na discovery.' },
-    { chave: 'fecho', label: 'Fecho 4.11', guia: 'Pontua o scorecard antes de desligar. A ou B: apresentação marcada ainda na call para daqui a 1 a 2 dias; na via passiva promete o NDA no próprio dia. Sem projeto ou negócio disponível: Investidor Qualificado em Carteira com data de reativação. C: Follow Up quente ou intermédio com o que falta. D: Inactivo com motivo.' },
+    { chave: 'fecho', label: 'Fecho', guia: 'Fecho: pontua o scorecard antes de desligar. Pergunta se aceita receber oportunidades dentro dos critérios: se sim, Parceria. Se não, Follow Up com o prazo da classe (A 1 mês, B 3 meses, C ou D 6 meses) e o que falta registado. Sem interesse ou abaixo do mínimo sem perspetiva: Descartado com motivo. Oportunidade nova que encaixe nos critérios: contacto imediato para a Close Call, sem esperar pelo prazo.' },
   ],
 }
 
@@ -287,7 +287,7 @@ REGRAS DO SOP 23
 - Sinais de descartar ou adiar (3.8): montante abaixo de 50 mil, capital dependente de uma venda sem data, "estou só a ver como funciona", recusa em trazer o outro decisor. Não se descarta de vez: Follow Up com temperatura (quente 30 dias, intermédio 60, frio 90) e data de reativação.
 - Regra 70/30 na discovery: quem liga fala 30% do tempo ou menos.
 - Objeções (secção 5): uma tentativa por objeção. "Agora não tenho tempo" => marcar dia e hora. "Mande informação por email" => email curto a confirmar a hora, negócios só em reunião. "Quanto rende?" => depende da via e do projeto, mostra-se na apresentação. "Tenho de falar com [outro]" => marcar com os dois. "Rende mais no banco" => "Comparado com quê? Quanto lhe rendeu no último ano?". "Vou pensar" => "É o montante, o prazo ou a confiança em nós?".
-- Próximos passos: "entrevista_marcada" significa Discovery call marcada (na Chamada 1 e no recontacto) ou apresentação marcada (na discovery). "follow_up_agendado" = etapa Follow Up com temperatura e data. "enviar_forms" = Chamada 1 marcada para outro dia (Marcar call). "sem_interesse" = Inactivo com motivo. "nao_elegivel" = classe D ou abaixo do mínimo sem perspetiva.
+- Próximos passos: "entrevista_marcada" significa Close Call marcada para uma oportunidade concreta (Parceria). "follow_up_agendado" = Follow Up com prazo de 1, 3 ou 6 meses. "enviar_forms" = Discovery Call marcada para outro dia (Por contactar). "sem_interesse" = Descartado com motivo. "nao_elegivel" = classe D ou abaixo do mínimo sem perspetiva.
 
 PASSOS A AVALIAR (0 = não feito, 1 = superficial, 2 = bem feito com detalhe concreto; null só se o passo não se aplica a esta conversa)
 ${passosTxt}

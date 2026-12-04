@@ -33,8 +33,32 @@ export const CLASSES = {
 }
 
 // Status para onde o investidor vai depois de a classe ficar definitiva.
-export const STATUS_APOS_VALIDACAO = { A: 'Investidor Qualificado em Carteira', B: 'Investidor Qualificado em Carteira', C: 'Follow Up', D: 'Inactivo' }
-export const STATUS_CLASSE_PROPOSTA = 'Pendente de Aprovação'
+export const STATUS_APOS_VALIDACAO = { A: 'Follow Up', B: 'Follow Up', C: 'Follow Up', D: 'Follow Up' }
+export const STATUS_CLASSE_PROPOSTA = 'Por contactar'
+
+// Follow Up com prazo (pipeline de 04/12/2026). Por defeito pela classe; editável.
+export const FOLLOW_UP_MESES = [1, 3, 6]
+export const FOLLOW_UP_MESES_POR_CLASSE = { A: 1, B: 3, C: 6, D: 6 }
+
+function somaMeses(meses, base = new Date()) {
+  const d = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + meses, base.getUTCDate()))
+  return d.toISOString().slice(0, 10)
+}
+
+// Completa o body de uma edição do investidor: ao entrar em Follow Up sem prazo
+// usa o da classe; ao mudar o prazo (ou entrar em Follow Up) recalcula o
+// próximo contacto, salvo se a própria edição já trouxer outra data.
+export function aplicarPrazoFollowUp(body, inv) {
+  if (!body || !inv) return body
+  const vazio = (v) => v == null || v === ''
+  const entraFollowUp = body.status === 'Follow Up' && inv.status !== 'Follow Up'
+  const mudaPrazo = !vazio(body.follow_up_meses) && Number(body.follow_up_meses) !== Number(inv.follow_up_meses)
+  if (entraFollowUp && vazio(body.follow_up_meses)) body.follow_up_meses = FOLLOW_UP_MESES_POR_CLASSE[inv.classificacao] || 3
+  if (!vazio(body.follow_up_meses)) body.follow_up_meses = Number(body.follow_up_meses)
+  const dataManual = !vazio(body.data_proxima_acao) && String(body.data_proxima_acao).slice(0, 10) !== String(inv.data_proxima_acao || '').slice(0, 10)
+  if ((entraFollowUp || mudaPrazo) && !dataManual) body.data_proxima_acao = somaMeses(body.follow_up_meses)
+  return body
+}
 export const DIAS_FOLLOW_UP_C = [30, 60, 90]
 
 export const ORIGEM_LEGADO = 'legado'

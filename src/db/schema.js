@@ -62,7 +62,7 @@ db.exec(`
     id TEXT PRIMARY KEY,
     notion_id TEXT UNIQUE,
     nome TEXT NOT NULL,
-    status TEXT DEFAULT 'Potencial Investidor',
+    status TEXT DEFAULT 'Por contactar',
     classificacao TEXT, -- A/B/C/D
     pontuacao INTEGER DEFAULT 0,
     capital_min REAL DEFAULT 0,

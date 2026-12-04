@@ -102,8 +102,8 @@ export function temConversa({ interacoes = [], gravacoes = [], reunioes = [] }) 
 // (o webhook cria-a em "Pendente de Aprovação").
 export function tipoChamada(dados) {
   const status = String(dados?.investidor?.status || '').trim()
-  if (status === 'Potencial Investidor' || status === 'Marcar call') return 'qualificacao'
-  if (status === 'Discovery call marcada') return 'discovery'
+  // Pipeline de 4 estados: o 1.º contacto já é a Discovery Call.
+  if (status === 'Por contactar') return 'discovery'
   if (status === 'Follow Up') return 'recontacto'
   if (dados?.investidor?.origem === 'Landing Page' && !temConversa(dados)) return 'qualificacao'
   return 'fora_sop23'
@@ -288,7 +288,7 @@ export function montarEntradas(dados, { quemConduz, tipoEscolhido = null, agora 
   const tipo = escolhido || calculado
   const manual = !!escolhido && escolhido !== calculado
   const etapa = valor(dados.investidor?.status)
-  const etapaTxt = !manual && tipo === 'qualificacao' && !['Potencial Investidor', 'Marcar call'].includes(dados.investidor?.status)
+  const etapaTxt = !manual && tipo === 'qualificacao' && !['Por contactar'].includes(dados.investidor?.status)
     ? `${etapa} (lead do formulário sem conversa: tratar como "Marcar call", Chamada 1 – Qualificação)`
     : etapa
   const tipoTxt = manual

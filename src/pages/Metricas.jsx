@@ -822,7 +822,7 @@ export function Metricas() {
                         <tr key={idx} className="border-b border-line">
                           <td className="py-2 px-3 font-medium text-ink">{i.nome}</td>
                           <td className="py-2 px-3 text-xs"><span className={`px-2 py-0.5 rounded-full font-medium ${
-                            i.status === 'Investidor em parceria' || i.status === 'Em Parceria' ? 'bg-success/15 text-success' : 'bg-surface-muted text-ink-muted'
+                            i.status === 'Parceria' || i.status === 'Investidor em parceria' ? 'bg-success/15 text-success' : 'bg-surface-muted text-ink-muted'
                           }`}>{i.status}</span></td>
                           <td className="py-2 px-3 text-right num font-bold text-ink">{EUR(i.ltv)}</td>
                           <td className="py-2 px-3 text-right num text-xs">{i.negocios || '—'}</td>

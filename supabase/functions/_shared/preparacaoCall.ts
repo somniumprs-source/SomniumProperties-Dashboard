@@ -31,7 +31,7 @@ export const CATEGORIAS_CALL_INV: Record<string, string> = {
   'Follow-up de Investidores': 'follow_up',
   'Discovery Call a Investidores': 'discovery_call',
 }
-export const TIPO_CALL_LABEL = { cold_call: 'Cold Call', follow_up: 'Follow-up', discovery_call: 'Discovery Call', a_confirmar: 'A confirmar' }
+export const TIPO_CALL_LABEL = { cold_call: 'Cold Call', follow_up: 'Follow-up', discovery_call: 'Discovery Call (SOP 23 v3.0, 15 a 20 min, é o primeiro contacto). Abertura e permissão para gravar; capital (montante por intervalos e disponibilidade); experiência e decisor; objetivo e urgência; via ativa ou passiva com os sinais (horas por mês, obra, controlo, montante: passiva a partir de 50 mil, ativa a partir de 200 mil); critérios de compra na via ativa. Sem oportunidades concretas nem retornos: isso é a Close Call (SOP 11). Fecho: scorecard; aceita receber oportunidades => Parceria; senão Follow Up com prazo da classe (A 1M, B 3M, C/D 6M); sem interesse => Descartado. A classe é definida automaticamente pela análise da gravação.', a_confirmar: 'A confirmar' }
 export const TIPOS_CALL = ['cold_call', 'follow_up', 'discovery_call']
 export const TIPO_FILA_PREPARACAO = 'preparacao_call'
 export const TIPO_FILA_RESUMO = 'resumo_reuniao'
@@ -42,12 +42,12 @@ const VERSAO_PROMPT = 'v4'
 const OBJETIVO_SOP23 = {
   cold_call: 'Chamada 1 – Qualificação (3.6 e 3.7, 5 a 10 min). Decidir se o investidor tem capital, disponibilidade e poder de decisão para uma discovery. Perguntas fechadas: experiência (nunca, 1-2, 3+), montante por intervalos (menos de 50 mil, 50 a 200 mil, 200 a 300 mil, mais de 300 mil), capital disponível hoje ou dependente de quê, decisor. Critério de sucesso: discovery marcada no máximo a 48 horas, com o decisor presente, presencial ou por videochamada, vendida com uma razão concreta e dois horários. Sinais de adiar (3.8: abaixo de 50 mil, capital dependente de venda sem data, "só a ver como funciona", recusa em trazer o outro decisor) => Follow Up com temperatura (quente 30, intermédio 60, frio 90) e data. Não interessado => Inactivo com motivo.',
   follow_up: 'Recontacto de quem está em Follow Up (3.5). Antes de ligar, pontuar à mão o scorecard 4.10 com o que já se sabe; os critérios em branco são exatamente o que se pergunta. Abrir com o que faltava da última vez e perguntar se mudou. Se mudou: qualificar só o que faltava e marcar a discovery no máximo a 48 horas (se a discovery já foi feita e era o único ponto, atualizar o scorecard e propor a classe: só A ou B, 9 pontos ou mais, têm apresentação marcada para 1 a 2 dias; C fica em Follow Up quente ou intermédio com o que falta; D passa a Inactivo). Se não mudou: nova data de recontacto com a temperatura revista e um ângulo novo registado. Se nunca houve Chamada 1 de facto (só mensagens), fazer a Chamada 1 completa.',
-  discovery_call: 'Chamada 2 – Discovery com bifurcação (4.1 a 4.11, 40 min). Agenda: abertura e gravação 2 min; objetivo 5; porquê real e urgência 5; desafios (a dor) 15; as duas formas de trabalhar connosco 5; montante e confirmação 5; próximo passo 3. Regra 70/30. Bifurcação só depois dos três blocos e escolhida pelo investidor, confirmada pelos sinais (horas por mês, obra, empreiteiro, controlo, montante). Via ativa: critérios de compra (tipologia, zona, teto compra mais obra, margem mínima, prazo de decisão). Montante: passiva "a partir de 50 mil euros", ativa "a partir de 200 mil euros, entre compra e obra". Confirmação 4.9. Fecho 4.11: pontuar o scorecard antes de desligar; A ou B => apresentação marcada ainda na call para 1 a 2 dias (via passiva: NDA enviado no próprio dia); sem projeto ou negócio disponível => Investidor Qualificado em Carteira com data de reativação; C => Follow Up com o que falta; D => Inactivo. A classe é definida automaticamente pela análise da gravação (sem validação).',
+  discovery_call: 'Discovery Call (SOP 23 v3.0, 15 a 20 min, é o primeiro contacto). Abertura e permissão para gravar; capital (montante por intervalos e disponibilidade); experiência e decisor; objetivo e urgência; via ativa ou passiva com os sinais (horas por mês, obra, controlo, montante: passiva a partir de 50 mil, ativa a partir de 200 mil); critérios de compra na via ativa. Sem oportunidades concretas nem retornos: isso é a Close Call (SOP 11). Fecho: scorecard; aceita receber oportunidades => Parceria; senão Follow Up com prazo da classe (A 1M, B 3M, C/D 6M); sem interesse => Descartado. A classe é definida automaticamente pela análise da gravação.',
 }
 const OBJETIVO_DEFAULT = {
   cold_call: 'Chamada 1: marcar a discovery no máximo a 48 horas, com o decisor presente.',
   follow_up: 'Recontacto: perceber se o que faltava mudou e marcar a discovery (ou nova data com temperatura).',
-  discovery_call: 'Discovery: via definida, classe A–D proposta e apresentação marcada (A ou B).',
+  discovery_call: 'Discovery Call (SOP 23 v3.0, 15 a 20 min, é o primeiro contacto). Abertura e permissão para gravar; capital (montante por intervalos e disponibilidade); experiência e decisor; objetivo e urgência; via ativa ou passiva com os sinais (horas por mês, obra, controlo, montante: passiva a partir de 50 mil, ativa a partir de 200 mil); critérios de compra na via ativa. Sem oportunidades concretas nem retornos: isso é a Close Call (SOP 11). Fecho: scorecard; aceita receber oportunidades => Parceria; senão Follow Up com prazo da classe (A 1M, B 3M, C/D 6M); sem interesse => Descartado. A classe é definida automaticamente pela análise da gravação.',
 }
 const MIN_TRANSCRICAO_RESUMO = 1500
 const DIAS_JANELA = 14
@@ -431,7 +431,7 @@ export function guiaoSop23(tipo, ctx, cls = {}) {
     fala('Na próxima conversa mostro-lhe [o negócio / o projeto] com os números. Pode ser [dia] às [hora]?')
     nota('Via passiva:')
     fala('Ainda hoje envio-lhe um acordo de confidencialidade, para lhe poder mostrar o projeto com todos os números.')
-    nota('Sem projeto ou negócio disponível: Investidor Qualificado em Carteira com data de reativação. C: Follow Up com o que falta. D: Inactivo com motivo.')
+    nota('Aceita receber oportunidades: Parceria. Senão: Follow Up com prazo da classe (A 1M, B 3M, C/D 6M) e o que falta. Sem interesse: Descartado com motivo.')
     return G
   }
   titulo('Chamada 1 – Qualificação (SOP 23, 3.6 e 3.7, 5 a 10 min)')

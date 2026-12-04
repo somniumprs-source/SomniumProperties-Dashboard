@@ -49,7 +49,7 @@ import {
   aceitarSugestao, rejeitarSugestao, reverterCampo, pedirBackfill, relatorioBackfill, pedirExtracao,
 } from './autopreenchimento.js'
 import { lerClassificacaoInvestidor, guardarScorecardDiscovery, validarClassificacaoInvestidor } from './classificacaoInvestidor.js'
-import { podeSerApresentado } from '../../supabase/functions/_shared/classeInvestidor.js'
+import { podeSerApresentado, aplicarPrazoFollowUp } from '../../supabase/functions/_shared/classeInvestidor.js'
 import {
   ensureInvestidorGravacoesTable, tabelaDaGravacao, sanitizeRegistoInvestidor, relatorioChamadasInvestidores, TIPOS_CHAMADA_INV,
   pedirAnaliseInvestidor, investidorGravacoesPorAnalisar, passoAnaliseInvestidor, falhaAnaliseInvestidor,
@@ -861,9 +861,7 @@ async function syncInvestidorAcessos(investidorId) {
 // Qualificado em Carteira" sem classificação, ou "em parceria"/"Ativo" sem
 // montante investido (achado da auditoria: eram possíveis sem validação).
 const INV_ESTADO_CAMPOS_OBRIGATORIOS = {
-  'Investidor Qualificado em Carteira': [{ campo: 'classificacao', label: 'Classificação' }],
-  'Investidor em parceria': [{ campo: 'montante_investido', label: 'Montante Investido' }],
-  'Investidor Ativo': [{ campo: 'montante_investido', label: 'Montante Investido' }],
+  'Parceria': [{ campo: 'montante_investido', label: 'Montante Investido' }],
 }
 
 rotasBaseLegal('/investidores', 'investidor')
@@ -883,6 +881,11 @@ crudRoutes('/investidores', Investidores, {
     }
   },
   beforeUpdate: async (id, body) => {
+    // Follow Up com prazo (1, 3 ou 6 meses): completa prazo e próximo contacto.
+    if (body.status !== undefined || body.follow_up_meses !== undefined) {
+      const { rows: [atual] } = await pool.query('SELECT status, classificacao, follow_up_meses, data_proxima_acao FROM investidores WHERE id = $1', [id])
+      aplicarPrazoFollowUp(body, atual)
+    }
     // Data da próxima ação mudada no formulário: a tarefa do contacto (e o
     // Google Calendar) passa para esse dia, com a mesma hora.
     if (body.data_proxima_acao) {
@@ -4240,19 +4243,10 @@ router.post('/auto-task', async (req, res) => {
     // geram itens: a checklist deles é calculada dos dados (checklistImovel.js).
     const TASK_MAP = {
       investidores: {
-        // Comuns
-        'Pendente de Aprovação':              'Aprovar lead {name}',
-        'Potencial Investidor':               'Marcar 1ª call com {name}',
-        'Marcar call':                        'Marcar call com investidor {name}',
-        'Discovery call marcada':             'Preparar apresentação para {name}',
-        'Call marcada':                       'Preparar apresentação para {name}', // nome antigo
-        'Follow Up':                          'Follow-up com investidor {name}',
-        // Passivo
-        'Investidor Qualificado em Carteira': 'Procurar deal compatível para {name}',
-        'Investidor em parceria':             'Preparar onboarding de {name}',
-        // Activo
-        'Negociação de Deal':                 'Acompanhar negociação de deal com {name}',
-        'Investidor Ativo':                   'Preparar próximo deal para {name}',
+        // Follow Up não cria tarefa aqui: o prazo (1/3/6 meses) gera
+        // data_proxima_acao e o motor da agenda cria o follow-up nessa data.
+        'Por contactar': 'Marcar Discovery Call com {name}',
+        'Parceria':      'Preparar onboarding de {name}',
       },
       consultores: {
         'Follow Up':          'Follow-up com consultor {name}',
@@ -4504,7 +4498,7 @@ router.get('/relatorio/investidores', async (req, res) => {
     const { rows: projInv } = await pool.query('SELECT negocio_id, investidor_id FROM projeto_investidores')
     const now = new Date()
 
-    const statusOrder = ['Pendente de Aprovação','Potencial Investidor','Marcar call','Discovery call marcada','Call marcada','Follow Up','Investidor Qualificado em Carteira','Negociação de Deal','Investidor em parceria','Investidor Ativo','Não qualificado','Inactivo']
+    const statusOrder = ['Por contactar','Follow Up','Parceria','Descartado']
 
     const report = {
       gerado_em: now.toISOString(),
@@ -4553,7 +4547,7 @@ router.get('/relatorio/investidores', async (req, res) => {
       if (minhasReunioes.length === 0) report.alertas.sem_reuniao++
       if (!capitalMax) report.alertas.sem_capital++
       if (!inv.classificacao) report.alertas.sem_classificacao++
-      if (!inv.nda_assinado && ['Investidor Qualificado em Carteira','Investidor em parceria','Negociação de Deal','Investidor Ativo'].includes(status)) report.alertas.nda_pendente++
+      if (!inv.nda_assinado && ['Follow Up','Parceria'].includes(status)) report.alertas.nda_pendente++
 
       // Métricas
       if (capitalMax > 0) { somaCapital += capitalMax; comCapital++ }
@@ -4561,7 +4555,7 @@ router.get('/relatorio/investidores', async (req, res) => {
       report.metricas_globais.capital_investido += montante
       if (minhasReunioes.length > 0) report.metricas_globais.com_reuniao++
       if (inv.nda_assinado) report.metricas_globais.com_nda++
-      if (status === 'Investidor em parceria' || status === 'Investidor Ativo') report.metricas_globais.em_parceria++
+      if (status === 'Parceria') report.metricas_globais.em_parceria++
 
       let estrategias = []
       try { estrategias = JSON.parse(inv.estrategia || '[]') } catch {}
