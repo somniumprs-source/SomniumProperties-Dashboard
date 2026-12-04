@@ -884,7 +884,11 @@ crudRoutes('/investidores', Investidores, {
     // Follow Up com prazo (1, 3 ou 6 meses): completa prazo e próximo contacto.
     if (body.status !== undefined || body.follow_up_meses !== undefined) {
       const { rows: [atual] } = await pool.query('SELECT status, classificacao, follow_up_meses, data_proxima_acao FROM investidores WHERE id = $1', [id])
-      aplicarPrazoFollowUp(body, atual)
+      const { rows: [ag] } = await pool.query(
+        `SELECT min(COALESCE(NULLIF(substr(inicio::text,1,10),''), substr(data_limite::text,1,10))) dia FROM tarefas
+          WHERE origem_tipo = 'investidor' AND origem_id = $1 AND COALESCE(status,'') NOT IN ('Concluída','Concluida','Cancelada')
+            AND COALESCE(arquivada,false) = false AND categoria ~* '(call|follow|contact|reuni|chamad)'`, [id])
+      aplicarPrazoFollowUp(body, atual, ag?.dia || null)
     }
     // Data da próxima ação mudada no formulário: a tarefa do contacto (e o
     // Google Calendar) passa para esse dia, com a mesma hora.

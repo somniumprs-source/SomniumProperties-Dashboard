@@ -48,9 +48,17 @@ function somaMeses(meses, base = new Date()) {
 // Completa o body de uma edição do investidor: ao entrar em Follow Up sem prazo
 // usa o da classe; ao mudar o prazo (ou entrar em Follow Up) recalcula o
 // próximo contacto, salvo se a própria edição já trouxer outra data.
-export function aplicarPrazoFollowUp(body, inv) {
+// diaContactoAgendado: data do contacto agendado e por fazer (tarefa), se houver.
+// Fora de Follow Up a data do próximo contacto só existe se houver contacto
+// agendado; ao sair de Follow Up o prazo e a data do prazo são apagados.
+export function aplicarPrazoFollowUp(body, inv, diaContactoAgendado = null) {
   if (!body || !inv) return body
   const vazio = (v) => v == null || v === ''
+  if (body.status !== undefined && body.status !== 'Follow Up' && inv.status === 'Follow Up') {
+    body.follow_up_meses = null
+    if (vazio(body.data_proxima_acao)) body.data_proxima_acao = diaContactoAgendado || null
+    return body
+  }
   const entraFollowUp = body.status === 'Follow Up' && inv.status !== 'Follow Up'
   const mudaPrazo = !vazio(body.follow_up_meses) && Number(body.follow_up_meses) !== Number(inv.follow_up_meses)
   if (entraFollowUp && vazio(body.follow_up_meses)) body.follow_up_meses = FOLLOW_UP_MESES_POR_CLASSE[inv.classificacao] || 3
