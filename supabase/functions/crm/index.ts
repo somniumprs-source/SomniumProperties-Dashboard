@@ -5205,6 +5205,7 @@ app.post("/auto-task", async (c: any) => {
         // Follow Up não cria tarefa aqui: o prazo (1/3/6 meses) gera
         // data_proxima_acao e o motor da agenda cria o follow-up nessa data.
         "Por contactar": "Marcar Discovery Call com {name}",
+        "Aguarda Oportunidade": "Procurar oportunidade compatível para {name}",
         "Parceria": "Preparar onboarding de {name}",
       },
       consultores: {
@@ -5517,7 +5518,7 @@ app.get("/relatorio/investidores", async (c: any) => {
     const { rows: projInv } = await pool.query("SELECT negocio_id, investidor_id FROM projeto_investidores");
     const now = new Date();
 
-    const statusOrder = ["Por contactar", "Follow Up", "Parceria", "Descartado"];
+    const statusOrder = ["Por contactar", "Follow Up", "Aguarda Oportunidade", "Parceria", "Descartado"];
 
     const report: any = {
       gerado_em: now.toISOString(),
@@ -5565,7 +5566,7 @@ app.get("/relatorio/investidores", async (c: any) => {
       if (minhasReunioes.length === 0) report.alertas.sem_reuniao++;
       if (!capitalMax) report.alertas.sem_capital++;
       if (!inv.classificacao) report.alertas.sem_classificacao++;
-      if (!inv.nda_assinado && ["Follow Up", "Parceria"].includes(status)) report.alertas.nda_pendente++;
+      if (!inv.nda_assinado && ["Follow Up", "Aguarda Oportunidade", "Parceria"].includes(status)) report.alertas.nda_pendente++;
 
       if (capitalMax > 0) { somaCapital += capitalMax; comCapital++; }
       report.metricas_globais.capital_total += capitalMax;

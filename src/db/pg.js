@@ -735,7 +735,9 @@ export async function initSchema() {
       -- Pipeline de 4 estados (migração 0109): converter o que ainda vier com nomes antigos.
       ALTER TABLE investidores ADD COLUMN IF NOT EXISTS follow_up_meses INTEGER;
       UPDATE investidores SET status = 'Follow Up'
-        WHERE status IN ('Investidor classificado', 'Investidor em espera', 'Acesso a Off-Market', 'Investidor Qualificado em Carteira', 'Negociação de Deal');
+        WHERE status IN ('Investidor classificado', 'Investidor em espera', 'Acesso a Off-Market');
+      UPDATE investidores SET status = 'Aguarda Oportunidade'
+        WHERE status IN ('Investidor Qualificado em Carteira', 'Negociação de Deal');
       UPDATE investidores SET status = 'Parceria' WHERE status IN ('Investidor Activo', 'Investidor Ativo', 'Investidor em parceria', 'Em Parceria');
       UPDATE investidores SET status = 'Descartado' WHERE status IN ('Não qualificado', 'Inactivo');
       UPDATE investidores SET status = 'Por contactar'

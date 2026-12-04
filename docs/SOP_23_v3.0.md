@@ -9,7 +9,7 @@ Departamento Comercial · Preparado para Alexandre Mendes, CFO · Versão 3.0 ·
 |---|---|
 | Código e título | SOP 23 – Contacto e Qualificação de Investidores |
 | Responsável | Alexandre Mendes e João Abreu (CEO) |
-| Versão | 3.0 – funil de duas chamadas e quatro estados |
+| Versão | 3.0 – funil de duas chamadas e cinco estados |
 | Substitui | SOP 23 v2.1 (16/11/2026) |
 | Revisão | Depois de 30 Discovery Calls com o novo formato e, depois disso, anual |
 
@@ -18,7 +18,7 @@ Departamento Comercial · Preparado para Alexandre Mendes, CFO · Versão 3.0 ·
 | Versão | Data | Alterações |
 |---|---|---|
 | 1.0 a 2.1 | 15 e 16/11/2026 | Funil com Chamada 1 de qualificação, Discovery a 48h, validação da classe pelo outro CEO e apresentação no SOP 11. |
-| 3.0 | 04/12/2026 | Revisão a partir de cerca de 70 chamadas com investidores. Chamada 1 e Discovery fundidas numa só Discovery Call de 15 a 20 min. A dor, a apresentação formal da empresa e a oportunidade passam para a Close Call (SOP 11). CRM reduzido a quatro estados: Por contactar, Follow Up, Parceria, Descartado. Follow Up com prazo de 1, 3 ou 6 meses pela classe. Parceria passa a significar “aceitou receber oportunidades”. Fim da validação da classe pelo outro CEO. |
+| 3.0 | 04/12/2026 | Revisão a partir de cerca de 70 chamadas com investidores. Chamada 1 e Discovery fundidas numa só Discovery Call de 15 a 20 min. A dor, a apresentação formal da empresa e a oportunidade passam para a Close Call (SOP 11). CRM reduzido a cinco estados: Por contactar, Follow Up, Aguarda Oportunidade, Parceria, Descartado. Follow Up com prazo de 1, 3 ou 6 meses pela classe. Aguarda Oportunidade = tem capital e aceitou receber oportunidades. Parceria = já transferiu capital para a Somnium. Fim da validação da classe pelo outro CEO. |
 
 ## 1. Diagnóstico
 
@@ -28,6 +28,7 @@ As chamadas feitas até 04/12/2026 mostraram que o funil da v2.1 não serve a re
 - Na prática, a primeira chamada já é uma discovery: pergunta-se tudo logo ali.
 - A apresentação formal da empresa e o aprofundar da dor acontecem quando há uma oportunidade concreta em cima da mesa.
 - As etapas intermédias (Marcar call, Discovery marcada, Qualificado em Carteira) deixavam investidores parados sem próximo passo definido.
+- Misturava-se quem diz que vai investir com quem já investiu. Parceria passa a ser só capital entregue.
 
 A v3.0 reduz o funil a **duas chamadas**: a Discovery Call (este SOP) e a Close Call (SOP 11).
 
@@ -36,16 +37,19 @@ A v3.0 reduz o funil a **duas chamadas**: a Discovery Call (este SOP) e a Close 
 | Estado no CRM | O que significa | Próximo passo |
 |---|---|---|
 | Por contactar | Registado, ainda sem Discovery Call feita | Discovery Call, com a cadência da secção 3 |
-| Follow Up | Discovery feita, ainda não aceitou receber oportunidades ou falta um elemento (capital, decisor, prazo) | Recontacto na data do prazo (1, 3 ou 6 meses) ou antes, se surgir oportunidade que encaixe |
-| Parceria | Aceitou receber oportunidades dentro dos critérios registados | Close Call (SOP 11) quando houver oportunidade que encaixe |
+| Follow Up | Discovery feita, sem capital disponível agora ou falta um elemento (decisor, prazo) | Recontacto na data do prazo (1, 3 ou 6 meses) ou antes, se surgir oportunidade que encaixe |
+| Aguarda Oportunidade | Tem capital disponível e aceitou receber oportunidades dentro dos critérios registados | Close Call (SOP 11) quando houver oportunidade que encaixe. Sem prazo fixo |
+| Parceria | Já transferiu capital para a Somnium (montante investido registado) | Gestão da relação e reinvestimento |
 | Descartado | Sem interesse, ou abaixo do mínimo sem perspetiva | Nenhum. Motivo registado |
 
 A via (ativa ou passiva) e a classe A–D são campos do investidor, não estados.
 
 ### Regras Transversais
 
-- Nenhum investidor fica sem próximo passo: Follow Up tem sempre prazo e data; Parceria tem sempre critérios registados.
-- **Uma oportunidade nova passa à frente do prazo.** Se entrar um negócio que encaixe nos critérios de um investidor em Follow Up ou Parceria, ele é contactado no próprio dia para a Close Call.
+- Nenhum investidor fica sem próximo passo: Follow Up tem sempre prazo e data; Aguarda Oportunidade tem sempre critérios registados.
+- **Uma oportunidade nova passa à frente do prazo.** Se entrar um negócio, a primeira lista a consultar é Aguarda Oportunidade; depois Follow Up. Quem encaixa é contactado no próprio dia para a Close Call.
+- Só se passa a Parceria com o capital transferido e o montante investido registado no CRM (o CRM bloqueia sem montante).
+- Se na Close Call o investidor já não tiver capital, volta para Follow Up com prazo.
 - Na Discovery Call não se mostram oportunidades concretas nem se fala de retornos. Isso é a Close Call.
 - Todas as chamadas são gravadas, com permissão pedida no início (SOP 18). A classe A–D é atribuída automaticamente pela análise da gravação; quem fez a chamada confirma no CRM.
 
@@ -82,7 +86,7 @@ Nunca mais de 3 tentativas no mesmo canal nem o mesmo texto duas vezes.
 
 ## 4. Discovery Call (15 a 20 min)
 
-É o primeiro contacto real. Objetivo único: saber se o investidor tem capital, o que quer e por que via, e sair com o estado definido (Parceria, Follow Up ou Descartado).
+É o primeiro contacto real. Objetivo único: saber se o investidor tem capital, o que quer e por que via, e sair com o estado definido (Aguarda Oportunidade, Follow Up ou Descartado).
 
 | Bloco | Duração | Conteúdo |
 |---|---|---|
@@ -91,7 +95,7 @@ Nunca mais de 3 tentativas no mesmo canal nem o mesmo texto duas vezes.
 | Objetivo e urgência | 5 min | “O que quer que este capital faça por si nos próximos 1 a 2 anos?” “Porquê agora?” “Onde está o capital hoje e quanto rende?” |
 | Via | 4 min | As duas formas de trabalhar connosco, explicadas numa frase cada. Confirmar com os sinais: horas por mês, experiência em obra, quer controlo, montante (passiva a partir de 50 mil €, ativa a partir de 200 mil €). |
 | Critérios (via ativa) | 3 min | Tipologia e zona (1 ou 2 de cada), teto de compra mais obra, prazo de decisão. |
-| Fecho | 2 min | Pergunta de Parceria (secção 4.2). |
+| Fecho | 2 min | Pergunta de Oportunidade (secção 4.2). |
 
 Notas:
 
@@ -121,15 +125,15 @@ Classes e prazos de Follow Up por defeito:
 | C | 6 meses |
 | D | 6 meses |
 
-O prazo pode ser alterado à mão no CRM quando houver razão concreta (por exemplo, capital disponível numa data conhecida).
+O prazo pode ser alterado à mão no CRM quando houver razão concreta (por exemplo, capital disponível numa data conhecida). Ao mudar o prazo, a data do próximo contacto e a tarefa na agenda são recalculadas.
 
-### 4.2 Fecho: a Pergunta de Parceria
+### 4.2 Fecho: a Pergunta de Oportunidade
 
 “Pelo que me disse, sempre que tivermos um negócio dentro de [critérios / montante / via], faz sentido apresentarmos-lho?”
 
 | Resposta | Estado no CRM | O que registar |
 |---|---|---|
-| Sim | Parceria | Via, montante, critérios. NDA enviado no próprio dia na via passiva. |
+| Sim, e o capital está disponível | Aguarda Oportunidade | Via, montante, critérios. NDA enviado no próprio dia na via passiva. |
 | Sim, mas falta um elemento (capital, decisor, timing) | Follow Up, prazo da classe | O que falta e a data de recontacto |
 | Ainda não / quer pensar | Follow Up, prazo da classe | Motivo e ângulo para o próximo contacto |
 | Não, ou abaixo do mínimo sem perspetiva | Descartado | Motivo |
@@ -137,13 +141,20 @@ O prazo pode ser alterado à mão no CRM quando houver razão concreta (por exem
 ## 5. Follow Up
 
 - O recontacto faz-se por telefone na data do prazo: “Olá [nome], é o [nome] da Somnium. Da última vez disse-me que [o que faltava]. Isso já mudou?”
-- Mudou: repetir a pergunta de Parceria. Não mudou: novo prazo (pode subir ou descer) e ângulo novo registado. Não atende: mensagem escrita e nova tentativa em 7 dias.
+- Mudou: repetir a Pergunta de Oportunidade. Não mudou: novo prazo (pode subir ou descer) e ângulo novo registado. Não atende: mensagem escrita e nova tentativa em 7 dias.
 - Oportunidade nova que encaixe: contacto imediato, sem esperar pelo prazo.
 - Cada recontacto leva uma razão nova para falar (projeto concluído, mudança no que faltava).
+- Follow Up com o próximo contacto em atraso há mais de 90 dias, sem contacto registado, passa automaticamente a Descartado.
 
 ## 6. Passagem à Close Call (SOP 11)
 
-Investidores em Parceria (e em Follow Up, quando uma oportunidade encaixa) entram no SOP 11. A Close Call junta, numa só reunião: apresentação formal da Somnium, aprofundar da dor, a oportunidade concreta com o dossiê de investimento e o fecho.
+Investidores em Aguarda Oportunidade (e em Follow Up, quando uma oportunidade encaixa) entram no SOP 11. A Close Call junta, numa só reunião: apresentação formal da Somnium, aprofundar da dor, a oportunidade concreta com o dossiê de investimento e o fecho.
+
+| Resultado da Close Call | Estado no CRM |
+|---|---|
+| Fecha e transfere capital | Parceria (com montante investido) |
+| Gosta, mas não este negócio | Mantém Aguarda Oportunidade |
+| Já não tem capital | Follow Up, com prazo |
 
 ## 7. Objeções e Erros a Evitar
 
@@ -153,14 +164,15 @@ Investidores em Parceria (e em Follow Up, quando uma oportunidade encaixa) entra
 | “Quais são os retornos?” | “Dependem de cada negócio e mostro-lhos com números quando tiver um que encaixe consigo. Por isso preciso de perceber o que procura.” |
 | “Não tenho tempo para reuniões” | É exatamente por isso que há só esta chamada e depois uma reunião por oportunidade. |
 
-Erros: apresentar oportunidades na Discovery; deixar investidor sem estado ou sem prazo; esperar pelo prazo quando há negócio que encaixa; marcar reunião extra só para juntar o decisor.
+Erros: apresentar oportunidades na Discovery; deixar investidor sem estado ou sem prazo; esperar pelo prazo quando há negócio que encaixa; marcar reunião extra só para juntar o decisor; pôr em Parceria quem ainda não transferiu capital.
 
 ## 8. Métricas Semanais
 
 | Métrica | Definição |
 |---|---|
 | Discovery Calls feitas | Investidores que saíram de Por contactar na semana |
-| Taxa de Parceria | Parceria / Discovery Calls feitas |
+| Taxa de Oportunidade | Aguarda Oportunidade / Discovery Calls feitas |
+| Taxa de Conversão | Novas Parcerias / Close Calls feitas |
 | Follow Ups em atraso | Investidores em Follow Up com data passada |
 | Close Calls | Reuniões de oportunidade feitas (SOP 11) |
 
@@ -170,15 +182,18 @@ Erros: apresentar oportunidades na Discovery; deixar investidor sem estado ou se
 |---|---|
 | Pendente de Aprovação, Potencial Investidor, Marcar call, Discovery call marcada (sem classe) | Por contactar |
 | Os mesmos, com classe atribuída (já houve chamada) | Follow Up |
-| Investidor Qualificado em Carteira, Negociação de Deal, Investidor em parceria, Investidor Ativo | Parceria |
+| Investidor Qualificado em Carteira, Negociação de Deal | Aguarda Oportunidade |
+| Investidor em parceria, Investidor Ativo, com montante investido | Parceria |
+| Investidor em parceria, Investidor Ativo, sem montante investido | Aguarda Oportunidade |
 | Não qualificado, Inactivo | Descartado |
 
-Migração aplicada a 04/12/2026 (migração 0109). O prazo e a data de recontacto do Follow Up são preenchidos automaticamente pela classe e geram a tarefa de follow-up na agenda.
+Migrações aplicadas a 04/12/2026 (0109 e 0110). O prazo e a data de recontacto do Follow Up são preenchidos automaticamente pela classe e geram a tarefa de follow-up na agenda.
 
 ## 10. Ficha de Bolso
 
 1. Contactar no próprio dia (formulário) ou em 3 dias úteis.
 2. Discovery Call de 15 a 20 min: capital, objetivo, via, critérios.
-3. Pergunta de Parceria.
-4. Sim: Parceria. Ainda não: Follow Up com prazo (A 1M, B 3M, C/D 6M). Não: Descartado.
-5. Oportunidade que encaixa: Close Call no próprio dia, esteja onde estiver.
+3. Pergunta de Oportunidade.
+4. Sim, com capital: Aguarda Oportunidade. Ainda não: Follow Up com prazo (A 1M, B 3M, C/D 6M). Não: Descartado.
+5. Oportunidade que encaixa: Close Call no próprio dia, primeiro a quem está em Aguarda Oportunidade.
+6. Capital transferido: Parceria.

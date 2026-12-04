@@ -2388,7 +2388,7 @@ function eurCompact(v) {
 
 // Posição do estado actual dentro do funil aplicável (ignora terminais).
 function pipelinePosition(status, tipo) {
-  const list = invStatusFor(tipo).filter(s => s !== 'Não qualificado' && s !== 'Inactivo')
+  const list = invStatusFor(tipo).filter(s => s !== 'Descartado')
   const idx = list.indexOf(status)
   if (idx === -1) return null
   return { idx: idx + 1, total: list.length }
@@ -2407,7 +2407,7 @@ function InvestidorHero({ data }) {
   const proxIso = (data.data_proxima_acao || '').slice(0, 10)
   const today = new Date().toISOString().slice(0, 10)
   const proximaPassada = proxIso && proxIso < today
-  const isTerminal = data.status === 'Inactivo' || data.status === 'Não qualificado'
+  const isTerminal = data.status === 'Descartado' || data.status === 'Inactivo' || data.status === 'Não qualificado'
 
   // Days in pipeline (since first contact or created_at)
   const startDate = data.data_primeiro_contacto || (data.created_at || '').slice(0, 10)
@@ -2549,7 +2549,7 @@ function InvestidorHero({ data }) {
       {isTerminal && (
         <div className="px-4 sm:px-5 py-2 bg-surface border-t border-line text-[11px] text-ink-muted flex items-center gap-2">
           <AlertTriangle className="w-3.5 h-3.5" />
-          {data.status === 'Inactivo' ? 'Investidor marcado como inativo.' : 'Investidor não qualificado.'}
+          Investidor descartado.
           {data.motivo_inatividade && <span className="text-ink-muted">· {data.motivo_inatividade}</span>}
           {data.motivo_nao_aprovacao && <span className="text-ink-muted">· {data.motivo_nao_aprovacao}</span>}
         </div>
@@ -2654,6 +2654,9 @@ function InvestidorEditSections({ data, form, setField }) {
       <EF label="REF Investidor" field="ref_investidor" form={form} set={setField} />
       <MultiChips label="Tipo" field="tipo_principal" form={form} set={setField} options={['Ativo','Passivo']} />
       <EF label="Status" field="status" form={form} set={setField} type="select" options={invStatusFor(form.tipo_principal)} />
+      {form.status === 'Follow Up' && (
+        <EF label="Prazo Follow Up (meses)" field="follow_up_meses" form={form} set={setField} type="select" options={['1','3','6']} />
+      )}
       <div>
         <p className="text-xs text-ink-muted">Classificação</p>
         <div className="text-sm font-medium text-ink flex items-center gap-2">
@@ -3289,7 +3292,7 @@ function ScorecardTab({ investidorId, investidorNome, tipoInvestidor, onUpdate }
                     <div className="space-y-1 text-xs text-success">
                       <p>1. Preencher o Scorecard com base nas respostas (botão abaixo)</p>
                       <p>2. Enviar resumo por email ao investidor dentro de 24h</p>
-                      <p>3. Atualizar status no CRM para "Parceria" (aceitou receber oportunidades) ou "Follow Up" com prazo</p>
+                      <p>3. Atualizar status no CRM: "Aguarda Oportunidade" (tem capital e quer receber oportunidades) ou "Follow Up" com prazo (sem capital agora). "Parceria" só depois de transferir capital.</p>
                       <p>4. Se Classe A/B: agendar apresentação de oportunidade</p>
                     </div>
                   </div>

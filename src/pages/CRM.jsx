@@ -108,13 +108,13 @@ function ClassBadge({ cls }) {
 // 4 quadros calculados a partir do `data` já filtrado pelo sub-tab:
 //   - Investidores A         → count(classificacao = 'A')
 //   - Investidores B         → count(classificacao = 'B')
-//   - Capital Angariado      → Σ capital_max  WHERE status = 'Parceria'
+//   - Capital Angariado      → Σ capital_max  WHERE status IN ('Aguarda Oportunidade', 'Parceria')
 //   - Capital Investido      → Σ montante_investido WHERE status = 'Parceria'
 function InvestidoresKPICards({ data }) {
   const stats = data.reduce((a, inv) => {
     if (inv.classificacao === 'A') a.classA += 1
     if (inv.classificacao === 'B') a.classB += 1
-    if (inv.status === 'Parceria') {
+    if (inv.status === 'Aguarda Oportunidade' || inv.status === 'Parceria') {
       a.capAngariado += Number(inv.capital_max || 0)
     }
     if (inv.status === 'Parceria') a.capInvestido += Number(inv.montante_investido || 0)
@@ -806,6 +806,11 @@ export function CRM() {
               {capCompact && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-surface-muted text-ink num inline-flex items-center gap-1">
                   <Wallet className="w-2.5 h-2.5" /> {capCompact}
+                </span>
+              )}
+              {item.status === 'Follow Up' && !!item.follow_up_meses && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-orange-500/10 text-orange-600 font-semibold num" title={`Follow Up a ${item.follow_up_meses} ${item.follow_up_meses === 1 ? 'mês' : 'meses'}`}>
+                  {item.follow_up_meses}M
                 </span>
               )}
               {atrasado && (
