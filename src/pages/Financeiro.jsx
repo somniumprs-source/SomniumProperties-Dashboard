@@ -166,6 +166,18 @@ export function Financeiro() {
     }
   }
 
+  async function marcarEnviada(d, enviada) {
+    if (!enviada && !(await confirmar(`Desmarcar "${d.movimento}" como enviada à contabilidade?`))) return
+    try {
+      const r = await apiFetch(`/api/crm/despesas/${d.id}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enviada_contabilidade_em: enviada ? new Date().toISOString() : null }),
+      })
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Erro ao actualizar')
+      refetchDespesas()
+    } catch (e) { setError(e.message) }
+  }
+
   async function deleteDespesa(id) {
     if (!(await confirmar('Apagar esta despesa?'))) return
     const r = await apiFetch(`/api/crm/despesas/${id}`, { method: 'DELETE' })
@@ -489,7 +501,7 @@ export function Financeiro() {
                             {d.timing}
                           </span>
                         </td>
-                        <EstadoColunas d={crmDespesas.find(x => x.id === d.id) || d} />
+                        <EstadoColunas d={crmDespesas.find(x => x.id === d.id) || d} onEnviada={marcarEnviada} />
                         <td className="py-2 px-3 text-right num text-danger font-semibold">{EUR(d.custoMensal || d.custoAnual)}</td>
                         <td className="py-2 px-3" onClick={e => e.stopPropagation()}>
                           <button onClick={() => deleteDespesa(d.id)} className="px-1.5 py-0.5 text-xs bg-danger/10 text-danger rounded hover:bg-danger/15">x</button>
@@ -1302,7 +1314,7 @@ function EmptyState() {
 
 // ── Estado documental (auditoria D3) ─────────────────────────
 // Fatura e envio à contabilidade em colunas separadas.
-function EstadoColunas({ d }) {
+function EstadoColunas({ d, onEnviada }) {
   const e = estadoDocumental(d)
   const td = 'py-2 px-3 whitespace-nowrap'
   if (!e) return <><td className={`${td} text-xs text-ink-muted`}>—</td><td className={`${td} text-xs text-ink-muted`}>—</td></>
@@ -1313,9 +1325,13 @@ function EstadoColunas({ d }) {
       <td className={td}>{e === 'por_documentar'
         ? <span className={`${pill} bg-danger/10 text-danger`}>Em falta</span>
         : <span className={`${pill} bg-success/15 text-success`}>Anexada</span>}</td>
-      <td className={td}>{enviada
-        ? <span className={`${pill} bg-success/15 text-success`}>Sim · {new Date(enviada).toLocaleDateString('pt-PT')}</span>
-        : <span className={`${pill} bg-surface-muted text-ink-muted`}>Não</span>}</td>
+      <td className={td} onClick={e => e.stopPropagation()}>
+        <button type="button" onClick={() => onEnviada(d, !enviada)}
+          title={enviada ? 'Clicar para desmarcar' : 'Clicar para marcar como enviada à contabilidade'}
+          className={`${pill} ${enviada ? 'bg-success/15 text-success' : 'bg-surface-muted text-ink-muted hover:bg-accent/20 hover:text-ink'}`}>
+          {enviada ? `Sim · ${new Date(enviada).toLocaleDateString('pt-PT')}` : 'Não · marcar'}
+        </button>
+      </td>
     </>
   )
 }
