@@ -4594,7 +4594,6 @@ app.post("/despesas/:id/upload", async (c: any) => {
       path: filePath,
       type: file.type,
       size: file.size,
-      tipo: form.get("tipo") === "comprovativo_pagamento" ? "comprovativo_pagamento" : "fatura",
       uploaded_at: new Date().toISOString(),
     });
     await Despesas.update(id, { documentos: JSON.stringify(docs) });

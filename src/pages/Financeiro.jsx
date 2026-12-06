@@ -1313,14 +1313,12 @@ function DespesaForm({ item, onSave, onCancel, onReload }) {
   const set = (k, v) => setF(p => ({ ...p, [k]: v }))
   const inputClass = "w-full px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-2 focus:ring-accent/30"
 
-  async function handleUpload(e, tipo = 'fatura') {
-    const input = e.target
-    const file = input.files?.[0]
+  async function handleUpload(e) {
+    const file = e.target.files?.[0]
     if (!file || !item.id) return
     setUploading(true)
     try {
       const fd = new FormData()
-      fd.append('tipo', tipo)
       fd.append('file', file)
       const r = await apiFetch(`/api/crm/despesas/${item.id}/upload`, { method: 'POST', body: fd })
       const d = await r.json()
@@ -1330,7 +1328,7 @@ function DespesaForm({ item, onSave, onCancel, onReload }) {
       avisarLeitura(toast, d)
       if (d.preenchidos?.length) onReload?.()
     } catch (err) { toast(friendlyError(err.message || 'Não foi possível enviar o ficheiro.'), 'error') }
-    finally { setUploading(false); input.value = '' }
+    finally { setUploading(false); if (fileRef.current) fileRef.current.value = '' }
   }
 
   async function handleDeleteDoc(docId) {
@@ -1436,23 +1434,18 @@ function DespesaForm({ item, onSave, onCancel, onReload }) {
       {item.id && (
         <div className="mt-5 pt-4 border-t border-line">
           <div className="flex items-center justify-between mb-3">
-            <h4 className="text-xs font-semibold text-ink-muted uppercase tracking-wide">Fatura e comprovativo</h4>
-            <div className="flex flex-wrap gap-2">
-              {[['fatura', 'Anexar fatura'], ['comprovativo_pagamento', 'Anexar comprovativo']].map(([tipo, lbl]) => (
-                <label key={tipo} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer transition-colors ${uploading ? 'bg-surface-muted text-ink-muted' : 'bg-surface-muted text-ink hover:bg-surface-muted'}`}>
-                  <Upload className="w-3.5 h-3.5" />
-                  {uploading ? 'A enviar...' : lbl}
-                  <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic" onChange={e => handleUpload(e, tipo)} disabled={uploading} className="hidden" />
-                </label>
-              ))}
-            </div>
+            <h4 className="text-xs font-semibold text-ink-muted uppercase tracking-wide">Documentos / Faturas</h4>
+            <label className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer transition-colors ${uploading ? 'bg-surface-muted text-ink-muted' : 'bg-surface-muted text-ink hover:bg-surface-muted'}`}>
+              <Upload className="w-3.5 h-3.5" />
+              {uploading ? 'A enviar...' : 'Anexar ficheiro'}
+              <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic" onChange={handleUpload} disabled={uploading} className="hidden" />
+            </label>
           </div>
           {docs.length > 0 ? (
             <div className="flex flex-col gap-2">
               {docs.map(doc => (
                 <div key={doc.id} className="flex items-center gap-3 px-3 py-2 bg-surface rounded-lg border border-line">
                   {doc.type?.startsWith('image') ? <Image className="w-4 h-4 text-ink-muted shrink-0" /> : <FileText className="w-4 h-4 text-danger shrink-0" />}
-                  <span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded shrink-0 ${doc.tipo === 'comprovativo_pagamento' ? 'bg-success/15 text-success' : 'bg-accent/15 text-ink'}`}>{doc.tipo === 'comprovativo_pagamento' ? 'Comprovativo' : 'Fatura'}</span>
                   <a href={doc.path} target="_blank" rel="noreferrer" className="flex-1 text-sm text-ink hover:text-ink hover:underline truncate">{doc.name}</a>
                   {doc.leitura && <LeituraResumo l={doc.leitura} />}
                   <span className="text-xs text-ink-muted shrink-0">{(doc.size / 1024).toFixed(0)} KB</span>
