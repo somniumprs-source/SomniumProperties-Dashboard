@@ -3663,6 +3663,7 @@ router.post('/despesas/:id/upload', uploadRateLimit, upload.single('file'), asyn
       path: `/uploads/despesas/${req.file.filename}`,
       type: req.file.mimetype,
       size: req.file.size,
+      tipo: req.body?.tipo === 'comprovativo_pagamento' ? 'comprovativo_pagamento' : 'fatura',
       uploaded_at: new Date().toISOString(),
     })
     await Despesas.update(id, { documentos: JSON.stringify(docs) })
