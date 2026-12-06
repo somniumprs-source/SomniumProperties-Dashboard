@@ -632,6 +632,9 @@ export function DetailPanel({ type, id, onClose, onSave, onNavigate, defaultEdit
       // porta única do follow-up (abaixo), não por este PUT.
       const followUp = type === 'Imóveis' && entraEmFollowUp(form, data)
         ? { data: form._follow_up_data, motivo: form.motivo_follow_up, destino: limpaEstado(form.estado) } : null
+      // Classificação do investidor só muda pelo Scorecard/avaliação: o valor do
+      // form pode estar desactualizado (avaliação gravada com a ficha aberta).
+      if (type === 'Investidores') delete cleanForm.classificacao
       if (followUp) { delete cleanForm.estado; delete cleanForm.motivo_follow_up; delete cleanForm.data_follow_up }
       const r = await apiFetch(`/api/crm/${endpoint}/${id}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cleanForm),
