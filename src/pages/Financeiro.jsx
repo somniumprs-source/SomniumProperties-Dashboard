@@ -74,11 +74,16 @@ export function Financeiro() {
     enabled: tab === 'Visão Geral',
     queryFn: () => safe(apiFetch('/api/crm/analises-kpis')),
   })
+  // /financeiro/despesas tem cache de 5 min no servidor: depois de criar,
+  // editar ou apagar, o refetch tem de saltar a cache (chave com timestamp),
+  // senão a despesa apagada volta a aparecer.
+  const despesasFresh = useRef(0)
   const despesasQuery = useQuery({
     queryKey: ['financeiro-despesas'],
     enabled: tab === 'Despesas',
     queryFn: async () => {
-      const [d, ds] = await Promise.all([safe(apiFetch('/api/financeiro/despesas')), safe(apiFetch('/api/crm/despesas?limit=1000'))])
+      const qs = despesasFresh.current ? `?_=${despesasFresh.current}` : ''
+      const [d, ds] = await Promise.all([safe(apiFetch(`/api/financeiro/despesas${qs}`)), safe(apiFetch('/api/crm/despesas?limit=1000'))])
       return { despesas: d, crmDespesas: ds?.data ?? [] }
     },
   })
@@ -106,6 +111,7 @@ export function Financeiro() {
   const kpis = coreQuery.data?.kpis ?? null
   const cashflow = coreQuery.data?.cashflow ?? null
   const analises = analisesQuery.data ?? null
+  function refetchDespesas() { despesasFresh.current = Date.now(); return despesasQuery.refetch() }
   const despesas = despesasQuery.data?.despesas ?? null
   const crmDespesas = useMemo(() => despesasQuery.data?.crmDespesas ?? [], [despesasQuery.data])
   const aging = agingQuery.data ?? null
@@ -150,7 +156,7 @@ export function Financeiro() {
       setEditingDesp(null)
       setError(null)
       // Despesas afeta o burn rate do banner (core) e a lista desta aba.
-      coreQuery.refetch(); despesasQuery.refetch()
+      coreQuery.refetch(); refetchDespesas()
     } catch (e) {
       console.error('[saveDespesa]', e)
       setError(e.message)
@@ -159,8 +165,13 @@ export function Financeiro() {
 
   async function deleteDespesa(id) {
     if (!(await confirmar('Apagar esta despesa?'))) return
-    await apiFetch(`/api/crm/despesas/${id}`, { method: 'DELETE' })
-    coreQuery.refetch(); despesasQuery.refetch()
+    const r = await apiFetch(`/api/crm/despesas/${id}`, { method: 'DELETE' })
+    if (!r.ok && r.status !== 404) {
+      const err = await r.json().catch(() => ({}))
+      setError(err.error || 'Erro ao apagar despesa')
+      return
+    }
+    coreQuery.refetch(); refetchDespesas()
   }
 
   async function confirmarPagamento(negocioId, trancheIndex, descricao) {
@@ -402,7 +413,7 @@ export function Financeiro() {
             </div>
 
             {editingDesp !== null && (
-              <DespesaForm item={editingDesp} onSave={saveDespesa} onCancel={() => setEditingDesp(null)} onReload={despesasQuery.refetch} />
+              <DespesaForm item={editingDesp} onSave={saveDespesa} onCancel={() => setEditingDesp(null)} onReload={refetchDespesas} />
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
               <KPICard label="Burn Rate / Mês"     value={EUR(despesas?.burnRate)}      meta="—" status="green"  trend="neutral" unit="" />
