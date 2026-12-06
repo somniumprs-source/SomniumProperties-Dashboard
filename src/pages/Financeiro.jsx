@@ -1469,6 +1469,9 @@ function DespesaForm({ item, onSave, onCancel, onReload }) {
           // Serializar rateio antes de submeter. Em modo "partilhada", `regiao`
           // perde sentido — limpamos para evitar confusão no relatório.
           const payload = { ...f }
+          // Os anexos são geridos pelos endpoints de upload; enviar a cópia
+          // antiga do formulário apagava os documentos acabados de anexar.
+          delete payload.documentos
           if (modoAtribuicao === 'partilhada') {
             const cb = Math.max(0, Math.min(100, percCoimbra)) / 100
             payload.rateio = JSON.stringify({ Coimbra: cb, AMP: 1 - cb })
