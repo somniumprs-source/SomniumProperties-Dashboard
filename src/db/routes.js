@@ -3696,6 +3696,27 @@ router.delete('/capital/:id', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
+router.post('/capital/:id/upload', uploadRateLimit, upload.single('file'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'Ficheiro inválido (PDF, JPG, PNG até 10MB)' })
+    const { rows } = await pool.query('SELECT documentos FROM entradas_capital WHERE id = $1', [req.params.id])
+    if (!rows[0]) return res.status(404).json({ error: 'Não encontrado' })
+    const docs = rows[0].documentos ? JSON.parse(rows[0].documentos) : []
+    docs.push({ id: randomUUID(), name: req.file.originalname, path: `/uploads/despesas/${req.file.filename}`, type: req.file.mimetype, size: req.file.size, uploaded_at: new Date().toISOString() })
+    await pool.query('UPDATE entradas_capital SET documentos = $1, updated_at = NOW() WHERE id = $2', [JSON.stringify(docs), req.params.id])
+    res.json({ ok: true, documentos: docs })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+router.delete('/capital/:id/upload/:docId', async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT documentos FROM entradas_capital WHERE id = $1', [req.params.id])
+    if (!rows[0]) return res.status(404).json({ error: 'Não encontrado' })
+    const docs = (rows[0].documentos ? JSON.parse(rows[0].documentos) : []).filter(d => d.id !== req.params.docId)
+    await pool.query('UPDATE entradas_capital SET documentos = $1, updated_at = NOW() WHERE id = $2', [JSON.stringify(docs), req.params.id])
+    res.json({ ok: true, documentos: docs })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
 // ── Subscrições: lançamento de um mês a partir do modelo ──
 router.post('/despesas/:id/lancamento', async (req, res) => {
   try {
