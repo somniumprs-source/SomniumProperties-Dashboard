@@ -2063,7 +2063,11 @@ app.put("/negocios/:id/confirmar-pagamento", async (c: any) => {
 // da empresa. Cobre também upload/remoção de documentos de despesa abaixo.
 app.use("/despesas", requireModule("crm.despesas"));
 app.use("/despesas/*", requireModule("crm.despesas"));
-crudRoutes("/despesas", Despesas);
+crudRoutes("/despesas", Despesas, {
+  // Anexos só via /despesas/:id/upload. Um PUT do formulário trazia a cópia
+  // antiga de `documentos` e apagava o que acabara de ser anexado.
+  beforeUpdate: async (_id, body) => { delete body.documentos; return null; },
+});
 
 // Contagem rapida de tarefas atrasadas — port de routes.js 1003-1012
 // IMPORTANTE: registar ANTES de crudRoutes('/tarefas') senao /tarefas/:id apanha "count-atrasadas".
