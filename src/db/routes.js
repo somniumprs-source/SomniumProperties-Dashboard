@@ -1619,7 +1619,22 @@ router.put('/negocios/:id/confirmar-pagamento', async (req, res) => {
   }
 })
 
-crudRoutes('/despesas', Despesas)
+// Nome único: um lançamento de subscrição tem sempre o nome da subscrição
+// (Despesas › Todas e Despesas › Subscrições mostram o mesmo). Renomear a
+// subscrição propaga para os lançamentos.
+async function nomeDaSubscricao(id, body) {
+  if (body.movimento === undefined) return
+  const { rows } = await pool.query('SELECT t.movimento FROM despesas l JOIN despesas t ON t.id = l.subscricao_id WHERE l.id = $1', [id])
+  if (rows[0]) body.movimento = rows[0].movimento
+}
+async function propagarNomeSubscricao(item, body) {
+  if (body.movimento === undefined || !['Mensalmente', 'Anual'].includes(item.timing)) return
+  await pool.query('UPDATE despesas SET movimento = $1, updated_at = NOW() WHERE subscricao_id = $2 AND movimento IS DISTINCT FROM $1', [item.movimento, item.id])
+}
+crudRoutes('/despesas', Despesas, {
+  beforeUpdate: async (id, body) => { await nomeDaSubscricao(id, body); return null },
+  onUpdate: propagarNomeSubscricao,
+})
 
 // Contagem rápida de tarefas atrasadas — usado pelo badge da Sidebar. Evita
 // puxar ?limit=200 só para contar quantas estão em "Atrasada". Cache 30s.

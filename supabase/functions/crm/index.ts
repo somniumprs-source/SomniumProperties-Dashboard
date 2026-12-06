@@ -2063,10 +2063,23 @@ app.put("/negocios/:id/confirmar-pagamento", async (c: any) => {
 // da empresa. Cobre também upload/remoção de documentos de despesa abaixo.
 app.use("/despesas", requireModule("crm.despesas"));
 app.use("/despesas/*", requireModule("crm.despesas"));
+// Nome único: um lançamento de subscrição tem sempre o nome da subscrição
+// (Despesas › Todas e Despesas › Subscrições mostram o mesmo). Renomear a
+// subscrição propaga para os lançamentos.
+async function nomeDaSubscricao(id: string, body: any) {
+  if (body.movimento === undefined) return;
+  const { rows } = await pool.query("SELECT t.movimento FROM despesas l JOIN despesas t ON t.id = l.subscricao_id WHERE l.id = $1", [id]);
+  if (rows[0]) body.movimento = rows[0].movimento;
+}
+async function propagarNomeSubscricao(item: any, body: any) {
+  if (body.movimento === undefined || !["Mensalmente", "Anual"].includes(item.timing)) return;
+  await pool.query("UPDATE despesas SET movimento = $1, updated_at = NOW() WHERE subscricao_id = $2 AND movimento IS DISTINCT FROM $1", [item.movimento, item.id]);
+}
 crudRoutes("/despesas", Despesas, {
   // Anexos só via /despesas/:id/upload. Um PUT do formulário trazia a cópia
   // antiga de `documentos` e apagava o que acabara de ser anexado.
-  beforeUpdate: async (_id, body) => { delete body.documentos; return null; },
+  beforeUpdate: async (id: string, body: any) => { delete body.documentos; await nomeDaSubscricao(id, body); return null; },
+  onUpdate: propagarNomeSubscricao,
 });
 
 // ── Capital dos sócios: entradas de financiamento (fora do P&L) ──
