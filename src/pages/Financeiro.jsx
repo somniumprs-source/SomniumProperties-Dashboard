@@ -17,7 +17,7 @@ import { friendlyError } from '../lib/friendlyError.js'
 import { useUrlState } from '../hooks/useUrlState.js'
 import { REGIOES } from '../constants.js'
 import { confirmar } from '../components/ui/ConfirmDialog.jsx'
-import { estadoDocumental, ROTULO_ESTADO_DOCUMENTAL } from '../constants/regrasDespesas.js'
+import { estadoDocumental } from '../constants/regrasDespesas.js'
 import { avisarLeitura } from '../lib/leituraDespesa.js'
 import { MesesReferencia, parseMeses, rotuloMeses } from '../components/analise/MesesReferencia.jsx'
 import { SubscricoesTab } from '../components/analise/SubscricoesTab.jsx'
@@ -445,7 +445,8 @@ export function Financeiro() {
                       <th className="text-left py-2 px-3">Despesa</th>
                       <th className="text-left py-2 px-3">Categoria</th>
                       <th className="text-left py-2 px-3">Tipo</th>
-                      <th className="text-left py-2 px-3">Documento</th>
+                      <th className="text-left py-2 px-3">Fatura</th>
+                      <th className="text-left py-2 px-3">Enviado contabilidade</th>
                       <th className="text-right py-2 px-3">Valor</th>
                       <th className="py-2 px-3"></th>
                     </tr>
@@ -488,7 +489,7 @@ export function Financeiro() {
                             {d.timing}
                           </span>
                         </td>
-                        <td className="py-2 px-3"><EstadoDocumental d={crmDespesas.find(x => x.id === d.id) || d} /></td>
+                        <EstadoColunas d={crmDespesas.find(x => x.id === d.id) || d} />
                         <td className="py-2 px-3 text-right num text-danger font-semibold">{EUR(d.custoMensal || d.custoAnual)}</td>
                         <td className="py-2 px-3" onClick={e => e.stopPropagation()}>
                           <button onClick={() => deleteDespesa(d.id)} className="px-1.5 py-0.5 text-xs bg-danger/10 text-danger rounded hover:bg-danger/15">x</button>
@@ -496,7 +497,7 @@ export function Financeiro() {
                       </tr>
                     ))}
                     {!(despesas?.todas ?? []).length && (
-                      <tr><td colSpan={7} className="py-8 text-center text-ink-muted text-xs">Sem despesas registadas</td></tr>
+                      <tr><td colSpan={8} className="py-8 text-center text-ink-muted text-xs">Sem despesas registadas</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -1300,12 +1301,25 @@ function EmptyState() {
 }
 
 // ── Estado documental (auditoria D3) ─────────────────────────
-const ESTADO_DOC_CLS = { por_documentar: 'bg-warning/15 text-warning', documentada: 'bg-surface-muted text-ink', enviada: 'bg-success/15 text-success' }
-function EstadoDocumental({ d }) {
+// Fatura e envio à contabilidade em colunas separadas.
+function EstadoColunas({ d }) {
   const e = estadoDocumental(d)
-  if (!e) return <span className="text-xs text-ink-muted">—</span>
-  return <span className={`px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${ESTADO_DOC_CLS[e]}`}>{ROTULO_ESTADO_DOCUMENTAL[e]}</span>
+  const td = 'py-2 px-3 whitespace-nowrap'
+  if (!e) return <><td className={`${td} text-xs text-ink-muted`}>—</td><td className={`${td} text-xs text-ink-muted`}>—</td></>
+  const enviada = d.enviada_contabilidade_em ?? d.enviadaContabilidadeEm
+  const pill = 'px-2 py-0.5 rounded-full text-xs font-medium'
+  return (
+    <>
+      <td className={td}>{e === 'por_documentar'
+        ? <span className={`${pill} bg-danger/10 text-danger`}>Em falta</span>
+        : <span className={`${pill} bg-success/15 text-success`}>Anexada</span>}</td>
+      <td className={td}>{enviada
+        ? <span className={`${pill} bg-success/15 text-success`}>Sim · {new Date(enviada).toLocaleDateString('pt-PT')}</span>
+        : <span className={`${pill} bg-surface-muted text-ink-muted`}>Não</span>}</td>
+    </>
+  )
 }
+
 
 // Resumo do que o leitor tirou do anexo; avisos críticos a vermelho.
 function LeituraResumo({ l }) {
