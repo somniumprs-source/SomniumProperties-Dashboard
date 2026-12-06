@@ -48,11 +48,14 @@ const TIMING_COLOR = {
   'Único':       'bg-surface-muted text-ink-muted',
 }
 
-const TABS = ['Visão Geral', 'Conta Corrente', 'Despesas', 'Subscrições', 'Capital dos Sócios', 'Tesouraria', 'P&L', 'Rentabilidade', 'Contabilidade']
+const TABS = ['Visão Geral', 'Conta Corrente', 'Despesas', 'Capital dos Sócios', 'Tesouraria', 'P&L', 'Rentabilidade', 'Contabilidade']
 
 export function Financeiro() {
   const C = useChartColors()
   const [tab,      setTab]      = useUrlState('tab', 'Visão Geral')
+  // Subscrições passou a separador dentro de Despesas (eram uma aba própria).
+  const [despSub,  setDespSub]  = useUrlState('desp', 'todas')
+  useEffect(() => { if (tab === 'Subscrições') { setTab('Despesas'); setDespSub('subscricoes') } }, [tab])
   const [editingDesp, setEditingDesp] = useState(null)
 
   const safe = (promise) => promise.then(r => r.ok ? r.json() : null).catch(() => null)
@@ -399,12 +402,22 @@ export function Financeiro() {
           <ContaCorrenteTab conta={conta} />
         )}
 
-        {tab === 'Subscrições' && <SubscricoesTab />}
 
         {tab === 'Capital dos Sócios' && <CapitalSociosTab />}
 
         {/* ══════════════════ DESPESAS ══════════════════ */}
         {tab === 'Despesas' && (
+          <div className="flex gap-1 border-b border-line" role="tablist">
+            {[['todas', 'Todas as despesas'], ['subscricoes', 'Subscrições']].map(([k, l]) => (
+              <button key={k} role="tab" aria-selected={despSub === k} onClick={() => setDespSub(k)}
+                className={`-mb-px px-3 py-2.5 text-sm font-medium border-b-2 transition-colors ${despSub === k ? 'border-accent text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+        )}
+        {tab === 'Despesas' && despSub === 'subscricoes' && <SubscricoesTab />}
+        {tab === 'Despesas' && despSub !== 'subscricoes' && (
           <>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <button onClick={() => setEditingDesp({})} className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground text-sm font-medium rounded-xl hover:brightness-[1.04] transition-[filter]">

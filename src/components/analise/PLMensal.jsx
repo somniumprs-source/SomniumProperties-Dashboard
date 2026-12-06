@@ -254,7 +254,7 @@ export function PLMensal() {
               ))}
             </tbody>
           </table>
-          <p className="text-xs text-ink-muted mt-2">Para corrigir, abre a despesa em Despesas ou o lançamento em Subscrições.</p>
+          <p className="text-xs text-ink-muted mt-2">Para corrigir, abre a despesa em Despesas ou o lançamento em Despesas › Subscrições.</p>
         </div>
       )}
     </div>
