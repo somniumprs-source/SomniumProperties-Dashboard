@@ -166,18 +166,20 @@ export function SubscricoesTab() {
                     const l = lancDoMes(t.id, m)
                     const st = estado(l)
                     const futuro = m > hojeMes()
-                    const foraPeriodo = m < inicio || (t.timing === 'Anual' && m.slice(5, 7) !== mesAnual)
+                    // Meses antes do início continuam clicáveis: permite registar pagamentos anteriores.
+                    const antesInicio = m < inicio
+                    const foraPeriodo = t.timing === 'Anual' && m.slice(5, 7) !== mesAnual
                     const ativo = sel?.tplId === t.id && sel?.mes === m
                     if (!l && (foraPeriodo || futuro)) {
-                      return <td key={m} className="py-2.5 px-2 text-right text-ink-muted/40">{futuro && !foraPeriodo ? EUR(valorModelo(t)) : '–'}</td>
+                      return <td key={m} className="py-2.5 px-2 text-right text-ink-muted/40">{futuro && !foraPeriodo && !antesInicio ? EUR(valorModelo(t)) : '–'}</td>
                     }
                     const partes = l ? mesesDe(l).length : 1
                     return (
                       <td key={m} className="py-1.5 px-1 text-right">
                         <button
                           onClick={() => l ? setSel(ativo ? null : { tplId: t.id, mes: m }) : criarLancamento(t, m)}
-                          title={l ? `${ROTULO[st]}${partes > 1 ? ` · fatura de ${rotuloMeses(mesesDe(l))}` : ''}` : 'Sem lançamento: clicar para criar'}
-                          className={`inline-flex items-center justify-end gap-1.5 w-full px-2 py-1 rounded-md text-xs transition-colors ${ativo ? 'bg-surface-muted ring-1 ring-ink/20' : 'hover:bg-surface-muted'} ${l ? 'text-ink' : 'text-ink-muted border border-dashed border-line'}`}>
+                          title={l ? `${ROTULO[st]}${partes > 1 ? ` · fatura de ${rotuloMeses(mesesDe(l))}` : ''}` : antesInicio ? 'Antes do início: clicar para registar um pagamento anterior' : 'Sem lançamento: clicar para criar'}
+                          className={`inline-flex items-center justify-end gap-1.5 w-full px-2 py-1 rounded-md text-xs transition-colors ${ativo ? 'bg-surface-muted ring-1 ring-ink/20' : 'hover:bg-surface-muted'} ${l ? 'text-ink' : `text-ink-muted border border-dashed border-line ${antesInicio ? 'opacity-40 hover:opacity-100' : ''}`}`}>
                           {l ? <><i className={`w-2 h-2 rounded-full ${COR[st]}`} />{EUR(valorDe(l) / partes)}{partes > 1 && <span className="text-[10px] text-ink-muted">×{partes}</span>}</> : '+'}
                         </button>
                       </td>
