@@ -54,7 +54,7 @@ import {
   ensureInvestidorGravacoesTable, tabelaDaGravacao, sanitizeRegistoInvestidor, relatorioChamadasInvestidores, TIPOS_CHAMADA_INV,
   pedirAnaliseInvestidor, investidorGravacoesPorAnalisar, passoAnaliseInvestidor, falhaAnaliseInvestidor,
   callsParaGravacao, dadosDaTarefaParaGravacao, concluirTarefaDaGravacao,
-  investidorPorNomeFicheiro, callAgendadaParaGravacao, gravacaoJaImportada,
+  investidorPorNomeFicheiro, callAgendadaParaGravacao, criarCallParaGravacao, gravacaoJaImportada,
   lerSinteseInvestidores, pedirSinteseInvestidores, sintesesInvestidoresPorGerar, passoSinteseInvestidores, falhaSinteseInvestidores,
 } from './chamadasInvestidor.js'
 import { ensureLabels, organizeMessage, organizeBatch, autoOrganize, isConfigured as gmailConfigured } from './gmailSync.js'
@@ -2823,8 +2823,8 @@ router.post('/gravacoes/investidores/importar', uploadRateLimit, uploadAudio.sin
     const inv = m.investidor
     const ja = await gravacaoJaImportada(pool, inv.id, req.file.originalname, dia)
     if (ja) return res.json({ ok: true, duplicado: true, investidor: inv, gravacao_id: ja.id, tarefa_id: ja.tarefa_id })
-    const call = await callAgendadaParaGravacao(pool, inv.id, dia)
-    if (!call) return res.json({ ok: false, investidor: inv, motivo: 'Sem call agendada com este investidor perto da data da gravacao' })
+    // Sem call agendada perto da data: cria a chamada no dia da gravação.
+    const call = (await callAgendadaParaGravacao(pool, inv.id, dia)) || (await criarCallParaGravacao(pool, inv, dia))
     const daTarefa = await dadosDaTarefaParaGravacao(pool, inv.id, call.id)
     if (!daTarefa) return res.json({ ok: false, investidor: inv, motivo: 'Call agendada encontrada, mas sem dados da tarefa para ligar a gravacao' })
     const id = randomUUID()
@@ -2836,7 +2836,7 @@ router.post('/gravacoes/investidores/importar', uploadRateLimit, uploadAudio.sin
     const { rows: [row] } = await pool.query(
       `INSERT INTO investidor_gravacoes (id, investidor_id, tipo_chamada, titulo, data_chamada, realizada_por, ficheiro_path, ficheiro_nome, estado, created_at, updated_at, tarefa_id)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pendente',$9,$9,$10) RETURNING id, tipo_chamada, titulo, data_chamada`,
-      [id, inv.id, daTarefa.tipo, daTarefa.titulo, daTarefa.data, 'Dictafone (importacao semanal)', storagePath, req.file.originalname, now, daTarefa.tarefa_id]
+      [id, inv.id, daTarefa.tipo, daTarefa.titulo, dia, 'Dictafone (importacao semanal)', storagePath, req.file.originalname, now, daTarefa.tarefa_id]
     )
     await concluirTarefaDaGravacao(pool, daTarefa.tarefa_id)
     res.json({ ok: true, investidor: inv, tarefa: call, gravacao: row })

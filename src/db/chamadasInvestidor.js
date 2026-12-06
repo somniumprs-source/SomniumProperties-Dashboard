@@ -142,10 +142,29 @@ export async function callAgendadaParaGravacao(pool, investidorId, dia) {
         AND COALESCE(t.arquivada, false) = false AND t.tarefa NOT LIKE 'Cancelada:%'
         AND left(COALESCE(t.inicio, t.data_limite), 10) BETWEEN $3 AND $4
         AND NOT EXISTS (SELECT 1 FROM investidor_gravacoes g WHERE g.tarefa_id = t.id)
+        AND t.tarefa !~* '^\\s*(whatsapp|e-?mail|mensagem|sms)'
       ORDER BY abs(left(COALESCE(t.inicio, t.data_limite), 10)::date - $5::date), COALESCE(t.inicio, t.data_limite) DESC
       LIMIT 1`,
     [investidorId, Object.keys(TIPO_POR_CATEGORIA_INV), desde, ate, dia])
   return rows[0] || null
+}
+
+// Sem call agendada: cria a tarefa da chamada no dia da gravação (concluída),
+// em vez de colar o áudio a outra tarefa (ex.: uma mensagem de WhatsApp).
+// Responsável copiado da última tarefa deste investidor.
+export async function criarCallParaGravacao(pool, investidor, dia) {
+  const { rows: [{ n }] } = await pool.query('SELECT count(*)::int AS n FROM investidor_gravacoes WHERE investidor_id = $1', [investidor.id])
+  const followUp = n > 0 || (investidor.status && investidor.status !== 'Por contactar')
+  const categoria = followUp ? 'Follow-up de Investidores' : 'Cold Call a Investidores'
+  const inicio = `${dia}T12:00:00.000Z`, fim = `${dia}T12:10:00.000Z`
+  const { rows: [t] } = await pool.query(
+    `INSERT INTO tarefas (id, tarefa, inicio, fim, status, concluida_em, prazo_original, categoria, prioridade, funcionario, user_id, origem_tipo, origem_id, tempo_horas, arquivada, simultaneo, por_aprovar)
+     SELECT gen_random_uuid()::text, $1, $2, $3, 'Concluída', $3, $2, $4, 'alta', u.funcionario, u.user_id, 'investidor', $5, 0.17, false, false, false
+       FROM (SELECT 1) x LEFT JOIN LATERAL (
+         SELECT funcionario, user_id FROM tarefas WHERE origem_tipo = 'investidor' AND origem_id = $5 ORDER BY created_at DESC LIMIT 1) u ON true
+     RETURNING id, tarefa, categoria, inicio AS quando`,
+    [`Chamada: ${investidor.nome}`, inicio, fim, categoria, investidor.id])
+  return t
 }
 
 export async function gravacaoJaImportada(pool, investidorId, ficheiroNome, dia) {
