@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import express from 'express'
+import { calcularPLMensal } from './supabase/functions/_shared/plMensal.js'
 import { INICIO_CONTAGEM_CONTACTOS, diasContados, horasContadas, ultimoContactoContado, proximoContactoContado } from './supabase/functions/_shared/alertasContacto.js'
 import cors from 'cors'
 import compression from 'compression'
@@ -1195,6 +1196,22 @@ app.get('/api/financeiro/conta-corrente', endpointCache(300000), async (req, res
 })
 
 // ── Aging de pagamentos faseados ─────────────────────────────────
+// ── P&L mensal com valores reais (port de dashboard /financeiro/pl-mensal) ──
+app.get('/api/financeiro/pl-mensal', async (req, res) => {
+  try {
+    const ano = Number(req.query.ano) || new Date().getFullYear()
+    const incluirPrevisto = req.query.previsto === '1'
+    const [{ rows: despesas }, { rows: negocios }] = await Promise.all([
+      pool.query('SELECT * FROM despesas'),
+      pool.query('SELECT id, movimento, categoria, lucro_real, data_venda, pagamentos_faseados, deleted_at FROM negocios WHERE deleted_at IS NULL'),
+    ])
+    res.json(calcularPLMensal({ despesas, negocios, ano, incluirPrevisto }))
+  } catch (err) {
+    console.error('[financeiro/pl-mensal]', err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
 app.get('/api/financeiro/aging', endpointCache(300000), async (_req, res) => {
   try {
     const negocios = await getNegócios()

@@ -31,6 +31,7 @@ import {
 } from "../_shared/queries.ts";
 import { calcBurnRateMensal, despesasDaEmpresa } from "../_shared/financeCalc.ts";
 import { mesesDaDespesa } from "../_shared/despesasRecorrentes.ts";
+import { calcularPLMensal } from "../_shared/plMensal.js";
 import { TTLCache } from "../_shared/ttlCache.ts";
 import { ehParceria, ehConsultorParceiro, contagemParceria, capacidadeDeclarada, ehChamada, imoveisPorContactar, negocioFechado, escrituraRegistada, resumoFases, resumoProjetos, custoRealObra, imoveisContactados, motivosPerda, cumprimentoTarefas, capitalConfirmado, faltaFinanciamento, resumoBloqueios, respostas24h, custoFinalProjetos, diasNaFase, ESTADOS_COM_PROXIMO_PASSO, diasProximoPassoUltrapassado } from "../_shared/regrasDashboard.js";
 
@@ -589,6 +590,22 @@ app.get("/financeiro/conta-corrente", endpointCache(300000), async (c: any) => {
 });
 
 // ── Aging de pagamentos faseados ─────────────────────────────────
+// ── P&L mensal com valores reais (ver _shared/plMensal.js) ──
+app.get("/financeiro/pl-mensal", async (c: any) => {
+  try {
+    const ano = Number(c.req.query("ano")) || new Date().getFullYear();
+    const incluirPrevisto = c.req.query("previsto") === "1";
+    const [{ rows: despesas }, { rows: negocios }] = await Promise.all([
+      pool.query("SELECT * FROM despesas"),
+      pool.query("SELECT id, movimento, categoria, lucro_real, data_venda, pagamentos_faseados, deleted_at FROM negocios WHERE deleted_at IS NULL"),
+    ]);
+    return c.json(calcularPLMensal({ despesas, negocios, ano, incluirPrevisto }));
+  } catch (err: any) {
+    console.error("[financeiro/pl-mensal]", err.message);
+    return c.json({ error: err.message }, 500);
+  }
+});
+
 app.get("/financeiro/aging", endpointCache(300000), async (c: any) => {
   try {
     const negocios = await getNegócios();

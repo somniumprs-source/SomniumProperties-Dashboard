@@ -22,6 +22,7 @@ import { avisarLeitura } from '../lib/leituraDespesa.js'
 import { MesesReferencia, parseMeses, rotuloMeses } from '../components/analise/MesesReferencia.jsx'
 import { SubscricoesTab } from '../components/analise/SubscricoesTab.jsx'
 import { CapitalSociosTab } from '../components/analise/CapitalSociosTab.jsx'
+import { PLMensal } from '../components/analise/PLMensal.jsx'
 
 const EUR = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v ?? 0)
 const EUR2 = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v ?? 0)
@@ -562,8 +563,11 @@ export function Financeiro() {
         )}
 
         {/* ══════════════════ P&L ══════════════════ */}
+        {tab === 'P&L' && <PLMensal />}
+
         {tab === 'P&L' && projecao && (
           <>
+            <h2 className="text-sm font-semibold text-ink mt-2 -mb-1">Projecção a 12 meses</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
               <div className="bg-surface-raised  rounded-xl border border-line  p-4 shadow-xs">
                 <span className="text-xs text-ink-muted uppercase tracking-wide block mb-1">Faturação Estimada</span>
