@@ -3649,6 +3649,72 @@ async function aplicarFaturaDespesa(pedido, texto) {
 }
 
 // ── Upload de documentos para despesas ───────────────────────
+// ── Capital dos sócios (port de supabase/functions/crm "/capital") ──
+const SOCIOS_CAPITAL = ['Alexandre Mendes', 'João Abreu']
+const TIPOS_CAPITAL = ['Suprimento', 'Prestação suplementar', 'Aumento de capital']
+function validarCapital(b, parcial = false) {
+  if ((!parcial || b.socio !== undefined) && !SOCIOS_CAPITAL.includes(b.socio)) return 'Sócio inválido'
+  if ((!parcial || b.tipo !== undefined) && !TIPOS_CAPITAL.includes(b.tipo)) return 'Tipo inválido'
+  if ((!parcial || b.valor !== undefined) && !(Number(b.valor) > 0)) return 'Valor tem de ser maior que zero'
+  if ((!parcial || b.data !== undefined) && !/^\d{4}-\d{2}-\d{2}$/.test(String(b.data || ''))) return 'Data inválida'
+  return null
+}
+router.get('/capital', async (_req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM entradas_capital ORDER BY data DESC, created_at DESC')
+    res.json({ data: rows, socios: SOCIOS_CAPITAL, tipos: TIPOS_CAPITAL })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+router.post('/capital', async (req, res) => {
+  try {
+    const b = req.body || {}
+    const err = validarCapital(b); if (err) return res.status(400).json({ error: err })
+    const { rows } = await pool.query(
+      'INSERT INTO entradas_capital (socio, data, valor, tipo, notas) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+      [b.socio, b.data, Number(b.valor), b.tipo, b.notas || null])
+    res.status(201).json(rows[0])
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+router.put('/capital/:id', async (req, res) => {
+  try {
+    const b = req.body || {}
+    const err = validarCapital(b, true); if (err) return res.status(400).json({ error: err })
+    const campos = ['socio', 'data', 'valor', 'tipo', 'notas'].filter(k => b[k] !== undefined)
+    if (!campos.length) return res.status(400).json({ error: 'Nada para actualizar' })
+    const { rows } = await pool.query(
+      `UPDATE entradas_capital SET ${campos.map((k, i) => `${k} = $${i + 1}`).join(', ')}, updated_at = NOW() WHERE id = $${campos.length + 1} RETURNING *`,
+      [...campos.map(k => (k === 'valor' ? Number(b[k]) : b[k])), req.params.id])
+    if (!rows[0]) return res.status(404).json({ error: 'Não encontrado' })
+    res.json(rows[0])
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+router.delete('/capital/:id', async (req, res) => {
+  try {
+    const { rowCount } = await pool.query('DELETE FROM entradas_capital WHERE id = $1', [req.params.id])
+    if (!rowCount) return res.status(404).json({ error: 'Não encontrado' })
+    res.json({ ok: true })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// ── Subscrições: lançamento de um mês a partir do modelo ──
+router.post('/despesas/:id/lancamento', async (req, res) => {
+  try {
+    const mes = String(req.body?.mes || '')
+    if (!/^\d{4}-\d{2}$/.test(mes)) return res.status(400).json({ error: 'Mês inválido' })
+    const tpl = await Despesas.getById(req.params.id)
+    if (!tpl || !['Mensalmente', 'Anual'].includes(tpl.timing)) return res.status(404).json({ error: 'Subscrição não encontrada' })
+    const dia = Math.min(Number(String(tpl.data || '').slice(8, 10)) || 1, new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)).getUTCDate())
+    const valor = tpl.timing === 'Anual' ? Number(tpl.custo_anual) || 0 : Number(tpl.custo_mensal) || 0
+    const { rows } = await pool.query(
+      `INSERT INTO despesas (id, movimento, categoria, data, custo_mensal, custo_anual, timing, notas, subscricao_id, meses_referencia, regiao, rateio, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,0,'Registado',$6,$7,$8,$9,$10,NOW(),NOW()) ON CONFLICT (id) DO NOTHING RETURNING *`,
+      [`auto-${tpl.id}-${mes}`, tpl.movimento, tpl.categoria, `${mes}-${String(dia).padStart(2, '0')}`, valor,
+        tpl.timing === 'Anual' ? 'Subscrição anual' : 'Subscrição mensal', tpl.id, JSON.stringify([mes]), tpl.regiao, tpl.rateio])
+    if (!rows[0]) return res.status(409).json({ error: 'Esse mês já tem lançamento' })
+    res.status(201).json(rows[0])
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
 router.post('/despesas/:id/upload', uploadRateLimit, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Ficheiro inválido (PDF, JPG, PNG até 10MB)' })

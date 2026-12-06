@@ -2069,6 +2069,106 @@ crudRoutes("/despesas", Despesas, {
   beforeUpdate: async (_id, body) => { delete body.documentos; return null; },
 });
 
+// ── Capital dos sócios: entradas de financiamento (fora do P&L) ──
+// Aparecem também como entradas na Conta Corrente (dashboard/financeiro/conta-corrente).
+const SOCIOS_CAPITAL = ["Alexandre Mendes", "João Abreu"];
+const TIPOS_CAPITAL = ["Suprimento", "Prestação suplementar", "Aumento de capital"];
+function validarCapital(b: any, parcial = false): string | null {
+  if (!parcial || b.socio !== undefined) if (!SOCIOS_CAPITAL.includes(b.socio)) return "Sócio inválido";
+  if (!parcial || b.tipo !== undefined) if (!TIPOS_CAPITAL.includes(b.tipo)) return "Tipo inválido";
+  if (!parcial || b.valor !== undefined) if (!(Number(b.valor) > 0)) return "Valor tem de ser maior que zero";
+  if (!parcial || b.data !== undefined) if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.data || ""))) return "Data inválida";
+  return null;
+}
+app.use("/capital", requireModule("crm.despesas"));
+app.use("/capital/*", requireModule("crm.despesas"));
+app.get("/capital", async (c: any) => {
+  try {
+    const { rows } = await pool.query("SELECT * FROM entradas_capital ORDER BY data DESC, created_at DESC");
+    return c.json({ data: rows, socios: SOCIOS_CAPITAL, tipos: TIPOS_CAPITAL });
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+app.post("/capital", async (c: any) => {
+  try {
+    const b = await c.req.json().catch(() => ({}));
+    const err = validarCapital(b); if (err) return c.json({ error: err }, 400);
+    const { rows } = await pool.query(
+      `INSERT INTO entradas_capital (socio, data, valor, tipo, notas) VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [b.socio, b.data, Number(b.valor), b.tipo, b.notas || null]);
+    return c.json(rows[0], 201);
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+app.put("/capital/:id", async (c: any) => {
+  try {
+    const b = await c.req.json().catch(() => ({}));
+    const err = validarCapital(b, true); if (err) return c.json({ error: err }, 400);
+    const campos = ["socio", "data", "valor", "tipo", "notas"].filter((k) => b[k] !== undefined);
+    if (!campos.length) return c.json({ error: "Nada para actualizar" }, 400);
+    const sets = campos.map((k, i) => `${k} = $${i + 1}`).join(", ");
+    const { rows } = await pool.query(
+      `UPDATE entradas_capital SET ${sets}, updated_at = NOW() WHERE id = $${campos.length + 1} RETURNING *`,
+      [...campos.map((k) => (k === "valor" ? Number(b[k]) : b[k])), c.req.param("id")]);
+    if (!rows[0]) return c.json({ error: "Não encontrado" }, 404);
+    return c.json(rows[0]);
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+app.delete("/capital/:id", async (c: any) => {
+  try {
+    const { rowCount } = await pool.query("DELETE FROM entradas_capital WHERE id = $1", [c.req.param("id")]);
+    if (!rowCount) return c.json({ error: "Não encontrado" }, 404);
+    return c.json({ ok: true });
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+app.post("/capital/:id/upload", async (c: any) => {
+  const id = c.req.param("id");
+  try {
+    const _rl = await checkUploadLimit(c); if (_rl) return _rl;
+    const form = await c.req.formData();
+    const fRaw = form.get("file");
+    const file = fRaw instanceof File ? fRaw : null;
+    if (!file) return c.json({ error: "Ficheiro inválido (PDF, JPG, PNG até 10MB)" }, 400);
+    assertSafeUpload(file, 10 * 1024 * 1024);
+    const { rows } = await pool.query("SELECT documentos FROM entradas_capital WHERE id = $1", [id]);
+    if (!rows[0]) return c.json({ error: "Não encontrado" }, 404);
+    const safeName = file.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9._-]/g, "_").replace(/_+/g, "_");
+    const path = await uploadPublic("despesas", `capital/${id}/${crypto.randomUUID()}_${safeName}`,
+      new Uint8Array(await file.arrayBuffer()), file.type || "application/octet-stream");
+    const docs = rows[0].documentos ? JSON.parse(rows[0].documentos) : [];
+    docs.push({ id: crypto.randomUUID(), name: file.name, path, type: file.type, size: file.size, uploaded_at: new Date().toISOString() });
+    await pool.query("UPDATE entradas_capital SET documentos = $1, updated_at = NOW() WHERE id = $2", [JSON.stringify(docs), id]);
+    return c.json({ ok: true, documentos: docs });
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+app.delete("/capital/:id/upload/:docId", async (c: any) => {
+  try {
+    const { rows } = await pool.query("SELECT documentos FROM entradas_capital WHERE id = $1", [c.req.param("id")]);
+    if (!rows[0]) return c.json({ error: "Não encontrado" }, 404);
+    const docs = (rows[0].documentos ? JSON.parse(rows[0].documentos) : []).filter((d: any) => d.id !== c.req.param("docId"));
+    await pool.query("UPDATE entradas_capital SET documentos = $1, updated_at = NOW() WHERE id = $2", [JSON.stringify(docs), c.req.param("id")]);
+    return c.json({ ok: true, documentos: docs });
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+
+// ── Subscrições: criar o lançamento de um mês a partir do modelo ──
+app.post("/despesas/:id/lancamento", async (c: any) => {
+  try {
+    const { mes } = await c.req.json().catch(() => ({}));
+    if (!/^\d{4}-\d{2}$/.test(String(mes || ""))) return c.json({ error: "Mês inválido" }, 400);
+    const tpl = await Despesas.getById(c.req.param("id"));
+    if (!tpl || !["Mensalmente", "Anual"].includes(tpl.timing)) return c.json({ error: "Subscrição não encontrada" }, 404);
+    const dia = Math.min(Number(String(tpl.data || "").slice(8, 10)) || 1, new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)).getUTCDate());
+    const valor = tpl.timing === "Anual" ? Number(tpl.custo_anual) || 0 : Number(tpl.custo_mensal) || 0;
+    const { rows } = await pool.query(
+      `INSERT INTO despesas (id, movimento, categoria, data, custo_mensal, custo_anual, timing, notas, subscricao_id, meses_referencia, regiao, rateio, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,0,'Registado',$6,$7,$8,$9,$10,NOW(),NOW())
+       ON CONFLICT (id) DO NOTHING RETURNING *`,
+      [`auto-${tpl.id}-${mes}`, tpl.movimento, tpl.categoria, `${mes}-${String(dia).padStart(2, "0")}`, valor,
+       tpl.timing === "Anual" ? "Subscrição anual" : "Subscrição mensal", tpl.id, JSON.stringify([mes]), tpl.regiao, tpl.rateio]);
+    if (!rows[0]) return c.json({ error: "Esse mês já tem lançamento" }, 409);
+    return c.json(rows[0], 201);
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+
 // Contagem rapida de tarefas atrasadas — port de routes.js 1003-1012
 // IMPORTANTE: registar ANTES de crudRoutes('/tarefas') senao /tarefas/:id apanha "count-atrasadas".
 let _countAtrasadasCache = { exp: 0, n: 0 };

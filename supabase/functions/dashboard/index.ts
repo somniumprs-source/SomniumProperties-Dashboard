@@ -30,6 +30,7 @@ import {
   round2,
 } from "../_shared/queries.ts";
 import { calcBurnRateMensal, despesasDaEmpresa } from "../_shared/financeCalc.ts";
+import { mesesDaDespesa } from "../_shared/despesasRecorrentes.ts";
 import { TTLCache } from "../_shared/ttlCache.ts";
 import { ehParceria, ehConsultorParceiro, contagemParceria, capacidadeDeclarada, ehChamada, imoveisPorContactar, negocioFechado, escrituraRegistada, resumoFases, resumoProjetos, custoRealObra, imoveisContactados, motivosPerda, cumprimentoTarefas, capitalConfirmado, faltaFinanciamento, resumoBloqueios, respostas24h, custoFinalProjetos, diasNaFase, ESTADOS_COM_PROXIMO_PASSO, diasProximoPassoUltrapassado } from "../_shared/regrasDashboard.js";
 
@@ -365,9 +366,14 @@ app.get("/financeiro/despesas", endpointCache(300000), async (c: any) => {
     const totalAnual = round2(
       recorrentes.reduce((s, d) => s + (d.custoMensal || 0) * 12, 0) +
         anuais.reduce((s, d) => s + (d.custoAnual || 0), 0) +
+        // Repartido pelos meses de referência: só conta a parte do ano corrente.
         [...unicaVez, ...despesasEmpresa.filter((d) => d.timing === "Registado")]
-          .filter((d) => d.data && new Date(d.data).getFullYear() === anoActual)
-          .reduce((s, d) => s + (d.custoMensal || d.custoAnual || 0), 0),
+          .reduce((s, d) => {
+            const meses = mesesDaDespesa(d);
+            if (!meses.length) return s;
+            const doAno = meses.filter((m) => m.startsWith(String(anoActual))).length;
+            return s + (d.custoMensal || d.custoAnual || 0) * doAno / meses.length;
+          }, 0),
     );
 
     return c.json({
@@ -476,13 +482,33 @@ app.get("/financeiro/conta-corrente", endpointCache(300000), async (c: any) => {
     const hoje = new Date();
     const hojeStr = hoje.toISOString().slice(0, 10);
 
-    // Dedupe: se já existe Registado para (movimento, ano-mes) salta a projecção
+    // Dedupe: se já existe Registado para (movimento, ano-mes) salta a projecção.
+    // Um lançamento ligado a uma subscrição cobre todos os seus meses de
+    // referência (ex.: fatura do contabilista de Set+Out paga em Dez).
     const registadasJaContadas = new Set<string>();
+    const movimentoPorId = new Map(despesasAll.map((d) => [d.id, d.movimento]));
     for (const d of despesasAll) {
       if (d.timing === "Registado" && d.data) {
         registadasJaContadas.add(`${d.movimento}|${d.data.slice(0, 7)}`);
+        const mov = d.subscricaoId ? movimentoPorId.get(d.subscricaoId) : null;
+        if (mov) for (const m of mesesDaDespesa(d)) registadasJaContadas.add(`${mov}|${m}`);
       }
     }
+
+    // Entradas de capital dos sócios (financiamento, fora do P&L)
+    try {
+      const { rows: caps } = await pool.query("SELECT socio, data, valor, tipo FROM entradas_capital");
+      for (const e of caps) {
+        movimentos.push({
+          tipo: "entrada",
+          descricao: `${e.tipo}: ${e.socio}`,
+          categoria: "Capital dos sócios",
+          valor: Number(e.valor) || 0,
+          data: e.data,
+          capital: true,
+        });
+      }
+    } catch (e) { console.error("[conta-corrente] capital:", (e as Error).message); }
 
     for (const d of despesasAll) {
       if (!d.data) continue;
@@ -491,6 +517,7 @@ app.get("/financeiro/conta-corrente", endpointCache(300000), async (c: any) => {
       const diaPagamento = baseDt.getDate();
 
       if (d.timing === "Mensalmente") {
+        if (!d.subscricaoAtiva) continue;
         const valor = d.custoMensal || 0;
         if (valor <= 0) continue;
         const cursor = new Date(baseDt.getFullYear(), baseDt.getMonth(), 1);

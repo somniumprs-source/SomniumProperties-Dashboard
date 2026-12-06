@@ -20,7 +20,8 @@ export function despesasDaEmpresa(despesas: any[]) {
 // Burn rate mensal = soma simples das despesas mensais + (despesas anuais / 12),
 // uma vez só, só despesas gerais da empresa.
 export function calcBurnRateMensal(despesas: any[]) {
-  const gerais = despesasDaEmpresa(despesas);
+  // Subscrições pausadas deixam de contar no burn rate.
+  const gerais = despesasDaEmpresa(despesas).filter((d) => d.subscricaoAtiva !== false);
   const mensal = gerais.filter((d) => d.timing === "Mensalmente").reduce((s, d) => s + (d.custoMensal || 0), 0);
   const anualComoMensal = gerais.filter((d) => d.timing === "Anual").reduce((s, d) => s + (d.custoAnual || 0) / 12, 0);
   return Math.round((mensal + anualComoMensal) * 100) / 100;

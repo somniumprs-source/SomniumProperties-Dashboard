@@ -1081,6 +1081,12 @@ app.get('/api/financeiro/conta-corrente', endpointCache(300000), async (req, res
       }
     }
 
+    // Entradas de capital dos sócios (financiamento, fora do P&L)
+    try {
+      const { rows: caps } = await pool.query('SELECT socio, data, valor, tipo FROM entradas_capital')
+      for (const e of caps) movimentos.push({ tipo: 'entrada', descricao: `${e.tipo}: ${e.socio}`, categoria: 'Capital dos sócios', valor: Number(e.valor) || 0, data: e.data, capital: true })
+    } catch (e) { console.error('[conta-corrente] capital:', e.message) }
+
     // Saídas: despesas Único + Registado (pagamentos efectivos já registados)
     for (const d of despesasAll) {
       if (['Único', 'Registado'].includes(d.timing) && d.data) {

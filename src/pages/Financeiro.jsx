@@ -19,6 +19,9 @@ import { REGIOES } from '../constants.js'
 import { confirmar } from '../components/ui/ConfirmDialog.jsx'
 import { estadoDocumental, ROTULO_ESTADO_DOCUMENTAL } from '../constants/regrasDespesas.js'
 import { avisarLeitura } from '../lib/leituraDespesa.js'
+import { MesesReferencia, parseMeses, rotuloMeses } from '../components/analise/MesesReferencia.jsx'
+import { SubscricoesTab } from '../components/analise/SubscricoesTab.jsx'
+import { CapitalSociosTab } from '../components/analise/CapitalSociosTab.jsx'
 
 const EUR = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v ?? 0)
 const EUR2 = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v ?? 0)
@@ -44,7 +47,7 @@ const TIMING_COLOR = {
   'Único':       'bg-surface-muted text-ink-muted',
 }
 
-const TABS = ['Visão Geral', 'Conta Corrente', 'Despesas', 'Tesouraria', 'P&L', 'Rentabilidade', 'Contabilidade']
+const TABS = ['Visão Geral', 'Conta Corrente', 'Despesas', 'Subscrições', 'Capital dos Sócios', 'Tesouraria', 'P&L', 'Rentabilidade', 'Contabilidade']
 
 export function Financeiro() {
   const C = useChartColors()
@@ -384,6 +387,10 @@ export function Financeiro() {
           <ContaCorrenteTab conta={conta} />
         )}
 
+        {tab === 'Subscrições' && <SubscricoesTab />}
+
+        {tab === 'Capital dos Sócios' && <CapitalSociosTab />}
+
         {/* ══════════════════ DESPESAS ══════════════════ */}
         {tab === 'Despesas' && (
           <>
@@ -439,6 +446,11 @@ export function Financeiro() {
                               return <span className="ml-2 inline-block px-1.5 py-0.5 text-[10px] rounded bg-surface-muted text-ink">{d.regiao}</span>
                             }
                             return null
+                          })()}
+                          {(() => {
+                            const ms = parseMeses(d.meses_referencia ?? d.mesesReferencia)
+                            if (!ms.length || (ms.length === 1 && ms[0] === String(d.data || '').slice(0, 7))) return null
+                            return <span className="ml-2 inline-block px-1.5 py-0.5 text-[10px] rounded bg-accent/15 text-ink font-medium">Ref. {rotuloMeses(ms)}</span>
                           })()}
                         </td>
                         <td className="py-2 px-3 text-xs text-ink-muted">{d.categoria || '—'}</td>
@@ -1299,6 +1311,7 @@ function DespesaForm({ item, onSave, onCancel, onReload }) {
     regiao: 'Coimbra',
     ...normalized,
   })
+  const [meses, setMeses] = useState(() => parseMeses(normalized.meses_referencia ?? normalized.mesesReferencia))
   const [modoAtribuicao, setModoAtribuicao] = useState(rateioInicial ? 'partilhada' : 'unica')
   // Para partilhada, mantemos % Coimbra (0-100); AMP é o complemento.
   const [percCoimbra, setPercCoimbra] = useState(() => {
@@ -1393,6 +1406,11 @@ function DespesaForm({ item, onSave, onCancel, onReload }) {
           <label className="text-xs text-ink-muted block mb-1">Data</label>
           <input type="date" value={f.data} onChange={e => set('data', e.target.value)} className={inputClass} />
         </div>
+        {f.timing !== 'Mensalmente' && f.timing !== 'Anual' && (
+          <div className="sm:col-span-2 xl:col-span-3 pt-3 border-t border-line">
+            <MesesReferencia value={meses} onChange={setMeses} valor={f.custo_mensal || f.custo_anual} dataBase={f.data} />
+          </div>
+        )}
         <div className="sm:col-span-2 xl:col-span-3">
           <label className="text-xs text-ink-muted block mb-1">Notas</label>
           <textarea value={f.notas ?? ''} onChange={e => set('notas', e.target.value)} rows={2} className={inputClass} />
@@ -1472,6 +1490,8 @@ function DespesaForm({ item, onSave, onCancel, onReload }) {
           // Os anexos são geridos pelos endpoints de upload; enviar a cópia
           // antiga do formulário apagava os documentos acabados de anexar.
           delete payload.documentos
+          delete payload.mesesReferencia
+          payload.meses_referencia = meses.length && payload.timing !== 'Mensalmente' && payload.timing !== 'Anual' ? JSON.stringify(meses) : null
           if (modoAtribuicao === 'partilhada') {
             const cb = Math.max(0, Math.min(100, percCoimbra)) / 100
             payload.rateio = JSON.stringify({ Coimbra: cb, AMP: 1 - cb })
