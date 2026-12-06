@@ -5,7 +5,7 @@ import { useToast } from '../ui/Toast.jsx'
 import { friendlyError } from '../../lib/friendlyError.js'
 import { confirmar } from '../ui/ConfirmDialog.jsx'
 
-const EUR = v => new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0)
+const EUR = v => new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(v || 0)
 const JSONH = { 'Content-Type': 'application/json' }
 const parseDocs = v => { try { return Array.isArray(v) ? v : JSON.parse(v || '[]') || [] } catch { return [] } }
 const SOCIOS = ['Alexandre Mendes', 'João Abreu']

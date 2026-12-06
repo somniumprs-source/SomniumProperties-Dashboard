@@ -5,8 +5,8 @@ import { useToast } from '../ui/Toast.jsx'
 import { friendlyError } from '../../lib/friendlyError.js'
 import { MESES_CURTOS } from './MesesReferencia.jsx'
 
-const fmt = v => !v ? '–' : new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)
-const fmtE = v => `${new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0)} €`
+const fmt = v => !v ? '–' : new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(v)
+const fmtE = v => `${new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(v || 0)} €`
 const ESTADO = {
   ok: ['bg-success', 'Pago e documentado'],
   doc: ['bg-warning', 'Pago, falta fatura'],

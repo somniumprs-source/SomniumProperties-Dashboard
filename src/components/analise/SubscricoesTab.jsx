@@ -6,7 +6,7 @@ import { friendlyError } from '../../lib/friendlyError.js'
 import { confirmar } from '../ui/ConfirmDialog.jsx'
 import { MesesReferencia, MESES_CURTOS, parseMeses, rotuloMeses } from './MesesReferencia.jsx'
 
-const EUR = v => new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0)
+const EUR = v => new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(v || 0)
 const parseDocs = v => { try { return Array.isArray(v) ? v : JSON.parse(v || '[]') || [] } catch { return [] } }
 const mesesDe = d => { const m = parseMeses(d.meses_referencia); return m.length ? m : (d.data ? [String(d.data).slice(0, 7)] : []) }
 const valorDe = d => Number(d.custo_mensal) || Number(d.custo_anual) || 0
