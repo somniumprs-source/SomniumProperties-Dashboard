@@ -360,9 +360,25 @@ export function transcricaoComFalantes(t, falantes) {
   return linhas.map((l, i) => `${nome[letras[i]] || '?'}: ${l}`).join('\n')
 }
 
+// Extrai o primeiro objecto JSON equilibrado: a IA por vezes escreve texto
+// ou um segundo bloco depois do JSON, o que partia o regex guloso.
 function parseJson(texto) {
-  const m = String(texto || '').match(/\{[\s\S]*\}/)
-  return JSON.parse(m?.[0] || texto || '{}')
+  const t = String(texto || '')
+  try { return JSON.parse(t) } catch { /* segue */ }
+  for (let ini = t.indexOf('{'); ini !== -1; ini = t.indexOf('{', ini + 1)) {
+    let prof = 0, str = false, esc = false
+    for (let i = ini; i < t.length; i++) {
+      const ch = t[i]
+      if (str) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') str = false; continue }
+      if (ch === '"') str = true
+      else if (ch === '{') prof++
+      else if (ch === '}' && --prof === 0) {
+        try { return JSON.parse(t.slice(ini, i + 1)) } catch { break }
+      }
+    }
+  }
+  const m = t.match(/\{[\s\S]*\}/)
+  return JSON.parse(m?.[0] || t || '{}')
 }
 
 // A IA corre no Mac (Claude Code, plano Claude): o worker pede o prompt, corre-o
