@@ -37,3 +37,43 @@ export function calcDespesasAnuaisTotal(despesas: any[], { anoCorrente }: { anoC
     .reduce((s, d) => s + (d.custoMensal || d.custoAnual || 0), 0);
   return Math.round((burnAnual + unicaVez) * 100) / 100;
 }
+
+// Total de despesas do ano sem contar subscrições a dobrar:
+// pagamentos registados (Único + Registado, repartidos pelos meses de
+// referência) + meses das subscrições activas ainda sem lançamento até Dezembro.
+// Os modelos (Mensalmente/Anual) só entram pela parte ainda não lançada.
+export function calcTotalAnoSemDuplicar(despesas: any[], ano: number) {
+  const gerais = despesasDaEmpresa(despesas)
+  const meses = (d: any): string[] => {
+    let m: any = d.mesesReferencia ?? d.meses_referencia
+    if (typeof m === 'string') { try { m = JSON.parse(m) } catch { m = null } }
+    if (Array.isArray(m) && m.length) return m.map(String)
+    return d.data ? [String(d.data).slice(0, 7)] : []
+  }
+  const Y = String(ano)
+  let total = 0
+  const cobertos = new Map<string, Set<string>>()
+  for (const d of gerais) {
+    if (d.timing !== 'Único' && d.timing !== 'Registado') continue
+    const ms = meses(d)
+    if (!ms.length) continue
+    total += (d.custoMensal || d.custoAnual || 0) * ms.filter((m) => m.startsWith(Y)).length / ms.length
+    if (d.subscricaoId) {
+      const set = cobertos.get(d.subscricaoId) ?? new Set<string>()
+      for (const m of ms) set.add(m)
+      cobertos.set(d.subscricaoId, set)
+    }
+  }
+  for (const t of gerais) {
+    if ((t.timing !== 'Mensalmente' && t.timing !== 'Anual') || t.subscricaoAtiva === false || !t.data) continue
+    const inicio = String(t.data).slice(0, 7)
+    const set = cobertos.get(t.id) ?? new Set<string>()
+    for (let i = 1; i <= 12; i++) {
+      const m = `${Y}-${String(i).padStart(2, '0')}`
+      if (m < inicio || set.has(m)) continue
+      if (t.timing === 'Mensalmente') total += t.custoMensal || 0
+      else if (m.slice(5, 7) === String(t.data).slice(5, 7)) total += t.custoAnual || 0
+    }
+  }
+  return Math.round(total * 100) / 100
+}

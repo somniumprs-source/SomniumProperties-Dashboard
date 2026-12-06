@@ -769,7 +769,7 @@ import {
   round2 as round2PG,
   isInvestidorPrincipal,
 } from './src/db/queries.js'
-import { calcBurnRateMensal, calcDespesasAnuaisTotal, despesasDaEmpresa } from './src/db/financeCalc.js'
+import { calcBurnRateMensal, calcDespesasAnuaisTotal, calcTotalAnoSemDuplicar, despesasDaEmpresa } from './src/db/financeCalc.js'
 
 // Legacy getters (retornam vazio — DBs inacessíveis)
 const getEmpreiteiros = async () => []
@@ -984,7 +984,8 @@ app.get('/api/financeiro/despesas', endpointCache(300000), async (req, res) => {
     const burnRate = calcBurnRateMensal(despesas)
 
     const porCategoria = {}
-    for (const d of despesasEmpresa) {
+    // Modelos de subscrição ficam de fora: os pagamentos (Registado) já contam.
+    for (const d of despesasEmpresa.filter(x => x.timing !== 'Mensalmente' && x.timing !== 'Anual')) {
       const k = d.categoria ?? 'Outros'
       if (!porCategoria[k]) porCategoria[k] = { custoMensal: 0, custoAnual: 0, count: 0 }
       porCategoria[k].custoMensal += d.custoMensal
@@ -995,15 +996,8 @@ app.get('/api/financeiro/despesas', endpointCache(300000), async (req, res) => {
       .map(([cat, v]) => ({ categoria: cat, custoMensal: round2(v.custoMensal), custoAnual: round2(v.custoAnual), count: v.count }))
       .sort((a,b) => b.custoAnual - a.custoAnual)
 
-    // Total anual = subscrições projectadas + únicos/registados do ano corrente
-    const anoActual = new Date().getFullYear()
-    const totalAnual = round2(
-      recorrentes.reduce((s,d) => s + (d.custoMensal || 0) * 12, 0) +
-      anuais.reduce((s,d) => s + (d.custoAnual || 0), 0) +
-      [...unicaVez, ...despesasEmpresa.filter(d => d.timing === 'Registado')]
-        .filter(d => d.data && new Date(d.data).getFullYear() === anoActual)
-        .reduce((s,d) => s + (d.custoMensal || d.custoAnual || 0), 0)
-    )
+    // Total do ano: pagamentos registados + meses de subscrições ainda por lançar.
+    const totalAnual = calcTotalAnoSemDuplicar(despesas, new Date().getFullYear())
 
     res.json({
       burnRate, burnRateAnual: round2(burnRate * 12),

@@ -451,7 +451,9 @@ export function Financeiro() {
                     </tr>
                   </thead>
                   <tbody>
-                    {[...(despesas?.todas ?? [])]
+                    {(despesas?.todas ?? [])
+                      // Modelos de subscrição vivem no separador Subscrições; aqui só pagamentos.
+                      .filter(d => d.timing !== 'Mensalmente' && d.timing !== 'Anual')
                       .sort((a, b) => (b.data || '0').localeCompare(a.data || '0'))
                       .map(d => (
                       <tr key={d.id}

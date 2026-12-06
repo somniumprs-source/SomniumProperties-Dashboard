@@ -57,6 +57,9 @@ function mapDespesa(r) {
     // lucro/custo do negócio, nunca deve entrar nos totais gerais da empresa.
     negocioId: r.negocio_id || null,
     faseId: r.fase_id || null,
+    subscricaoId: r.subscricao_id || null,
+    subscricaoAtiva: r.subscricao_ativa !== false,
+    mesesReferencia: r.meses_referencia || null,
   }
 }
 

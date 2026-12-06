@@ -29,7 +29,7 @@ import {
   isInvestidorPrincipal,
   round2,
 } from "../_shared/queries.ts";
-import { calcBurnRateMensal, despesasDaEmpresa } from "../_shared/financeCalc.ts";
+import { calcBurnRateMensal, calcTotalAnoSemDuplicar, despesasDaEmpresa } from "../_shared/financeCalc.ts";
 import { mesesDaDespesa } from "../_shared/despesasRecorrentes.ts";
 import { calcularPLMensal } from "../_shared/plMensal.js";
 import { TTLCache } from "../_shared/ttlCache.ts";
@@ -346,7 +346,8 @@ app.get("/financeiro/despesas", endpointCache(300000), async (c: any) => {
     const burnRate = calcBurnRateMensal(despesas);
 
     const porCategoria: Record<string, any> = {};
-    for (const d of despesasEmpresa) {
+    // Modelos de subscrição ficam de fora: os pagamentos (Registado) já contam.
+    for (const d of despesasEmpresa.filter((x) => x.timing !== "Mensalmente" && x.timing !== "Anual")) {
       const k = d.categoria ?? "Outros";
       if (!porCategoria[k]) porCategoria[k] = { custoMensal: 0, custoAnual: 0, count: 0 };
       porCategoria[k].custoMensal += d.custoMensal;
@@ -362,20 +363,8 @@ app.get("/financeiro/despesas", endpointCache(300000), async (c: any) => {
       }))
       .sort((a, b) => b.custoAnual - a.custoAnual);
 
-    // Total anual = subscrições projectadas + únicos/registados do ano corrente
-    const anoActual = new Date().getFullYear();
-    const totalAnual = round2(
-      recorrentes.reduce((s, d) => s + (d.custoMensal || 0) * 12, 0) +
-        anuais.reduce((s, d) => s + (d.custoAnual || 0), 0) +
-        // Repartido pelos meses de referência: só conta a parte do ano corrente.
-        [...unicaVez, ...despesasEmpresa.filter((d) => d.timing === "Registado")]
-          .reduce((s, d) => {
-            const meses = mesesDaDespesa(d);
-            if (!meses.length) return s;
-            const doAno = meses.filter((m) => m.startsWith(String(anoActual))).length;
-            return s + (d.custoMensal || d.custoAnual || 0) * doAno / meses.length;
-          }, 0),
-    );
+    // Total do ano: pagamentos registados + meses de subscrições ainda por lançar.
+    const totalAnual = calcTotalAnoSemDuplicar(despesas, new Date().getFullYear());
 
     return c.json({
       burnRate,
