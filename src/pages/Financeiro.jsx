@@ -17,7 +17,7 @@ import { friendlyError } from '../lib/friendlyError.js'
 import { useUrlState } from '../hooks/useUrlState.js'
 import { REGIOES } from '../constants.js'
 import { confirmar } from '../components/ui/ConfirmDialog.jsx'
-import { estadoDocumental } from '../constants/regrasDespesas.js'
+import { estadoDocumental, lancamento, valorDespesa, temDocumento } from '../constants/regrasDespesas.js'
 import { avisarLeitura } from '../lib/leituraDespesa.js'
 import { MesesReferencia, parseMeses, rotuloMeses } from '../components/analise/MesesReferencia.jsx'
 import { SubscricoesTab } from '../components/analise/SubscricoesTab.jsx'
@@ -1315,14 +1315,16 @@ function EmptyState() {
 // ── Estado documental (auditoria D3) ─────────────────────────
 // Fatura e envio à contabilidade em colunas separadas.
 function EstadoColunas({ d, onEnviada }) {
-  const e = estadoDocumental(d)
+  // A fatura mostra-se sempre que existe; "Em falta" só para despesas abrangidas
+  // pela regra dos documentos (registadas desde 19/10/2026).
   const td = 'py-2 px-3 whitespace-nowrap'
-  if (!e) return <><td className={`${td} text-xs text-ink-muted`}>—</td><td className={`${td} text-xs text-ink-muted`}>—</td></>
+  if (!lancamento(d) || !(valorDespesa(d) > 0)) return <><td className={`${td} text-xs text-ink-muted`}>—</td><td className={`${td} text-xs text-ink-muted`}>—</td></>
+  const e = temDocumento(d) ? 'documentada' : estadoDocumental(d) ? 'por_documentar' : null
   const enviada = d.enviada_contabilidade_em ?? d.enviadaContabilidadeEm
   const pill = 'px-2 py-0.5 rounded-full text-xs font-medium'
   return (
     <>
-      <td className={td}>{e === 'por_documentar'
+      <td className={td}>{!e ? <span className="text-xs text-ink-muted">—</span> : e === 'por_documentar'
         ? <span className={`${pill} bg-danger/10 text-danger`}>Em falta</span>
         : <span className={`${pill} bg-success/15 text-success`}>Anexada</span>}</td>
       <td className={td} onClick={e => e.stopPropagation()}>
