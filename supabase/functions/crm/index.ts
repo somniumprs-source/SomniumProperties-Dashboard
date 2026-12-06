@@ -2075,11 +2075,34 @@ async function propagarNomeSubscricao(item: any, body: any) {
   if (body.movimento === undefined || !["Mensalmente", "Anual"].includes(item.timing)) return;
   await pool.query("UPDATE despesas SET movimento = $1, updated_at = NOW() WHERE subscricao_id = $2 AND movimento IS DISTINCT FROM $1", [item.movimento, item.id]);
 }
+// Despesa de projecto criada/editada/apagada em Financeiro › Despesas: o custo
+// real das fases desse projecto tem de acompanhar (igual a /projetos/.../despesas).
+async function recalcularFasesProjecto(negocioId: string | null | undefined) {
+  if (!negocioId) return;
+  await pool.query(
+    `UPDATE projeto_fases f SET custo_real = (SELECT COALESCE(SUM(custo_mensal), 0) FROM despesas WHERE fase_id = f.id), updated_at = NOW() WHERE f.negocio_id = $1`,
+    [negocioId]);
+}
 crudRoutes("/despesas", Despesas, {
   // Anexos só via /despesas/:id/upload. Um PUT do formulário trazia a cópia
   // antiga de `documentos` e apagava o que acabara de ser anexado.
-  beforeUpdate: async (id: string, body: any) => { delete body.documentos; await nomeDaSubscricao(id, body); return null; },
-  onUpdate: propagarNomeSubscricao,
+  beforeUpdate: async (id: string, body: any) => {
+    delete body.documentos;
+    await nomeDaSubscricao(id, body);
+    if (body.negocio_id) {
+      if (!body.rubrica_analise) return { error: "Rubrica da Análise Financeira obrigatória" };
+      const erro = validarRubricaDespesa(body.rubrica_analise, body.justificacao);
+      if (erro) return { error: erro };
+    }
+    // Mudou de projecto: recalcular também o projecto anterior.
+    const { rows } = await pool.query("SELECT negocio_id FROM despesas WHERE id = $1", [id]);
+    if (rows[0]?.negocio_id && rows[0].negocio_id !== body.negocio_id) await recalcularFasesProjecto(rows[0].negocio_id);
+    return null;
+  },
+  onCreate: async (item: any) => { await recalcularFasesProjecto(item.negocio_id); },
+  onUpdate: async (item: any, body: any) => { await propagarNomeSubscricao(item, body); await recalcularFasesProjecto(item.negocio_id); },
+  beforeDelete: async (id: string) => (await pool.query("SELECT negocio_id FROM despesas WHERE id = $1", [id])).rows[0]?.negocio_id ?? null,
+  onDelete: async (_id: string, negocioId?: string | null) => { await recalcularFasesProjecto(negocioId); },
 });
 
 // ── Capital dos sócios: entradas de financiamento (fora do P&L) ──

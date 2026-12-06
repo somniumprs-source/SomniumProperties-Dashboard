@@ -21,6 +21,7 @@ import { estadoDocumental, lancamento, valorDespesa, temDocumento } from '../con
 import { avisarLeitura } from '../lib/leituraDespesa.js'
 import { MesesReferencia, parseMeses, rotuloMeses } from '../components/analise/MesesReferencia.jsx'
 import { SubscricoesTab } from '../components/analise/SubscricoesTab.jsx'
+import { RubricaSelect, RUBRICA_EXTRA, MOTIVOS_EXTRA } from '../components/projeto/EstimadoVsReal.jsx'
 import { CapitalSociosTab } from '../components/analise/CapitalSociosTab.jsx'
 import { PLMensal } from '../components/analise/PLMensal.jsx'
 
@@ -115,6 +116,15 @@ export function Financeiro() {
   const cashflow = coreQuery.data?.cashflow ?? null
   const analises = analisesQuery.data ?? null
   function refetchDespesas() { despesasFresh.current = Date.now(); return despesasQuery.refetch() }
+  // Projectos para associar despesas pagas com o capital dos investidores.
+  const negociosQuery = useQuery({
+    queryKey: ['financeiro-negocios'],
+    enabled: tab === 'Despesas',
+    queryFn: async () => (await safe(apiFetch('/api/crm/negocios?limit=500')))?.data ?? [],
+  })
+  const negocios = negociosQuery.data ?? []
+  const nomeProjecto = id => negocios.find(n => n.id === id)?.movimento || 'Projecto'
+  const [despFiltro, setDespFiltro] = useState('todas')
   const despesas = despesasQuery.data?.despesas ?? null
   const crmDespesas = useMemo(() => despesasQuery.data?.crmDespesas ?? [], [despesasQuery.data])
   const aging = agingQuery.data ?? null
@@ -438,17 +448,33 @@ export function Financeiro() {
             </div>
 
             {editingDesp !== null && (
-              <DespesaForm item={editingDesp} onSave={saveDespesa} onCancel={() => setEditingDesp(null)} onReload={refetchDespesas} />
+              <DespesaForm item={editingDesp} negocios={negocios} onSave={saveDespesa} onCancel={() => setEditingDesp(null)} onReload={refetchDespesas} />
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
               <KPICard label="Burn Rate / Mês"     value={EUR(despesas?.burnRate)}      meta="—" status="green"  trend="neutral" unit="" />
               <KPICard label="Burn Rate Anual"      value={EUR(despesas?.burnRateAnual)} meta="—" status="green"  trend="neutral" unit="" />
               <KPICard label="Total Despesas (ano)" value={EUR(despesas?.totalAnual)}    meta="—" status="yellow" trend="neutral" unit="" />
+              {(() => {
+                const ano = String(new Date().getFullYear())
+                const proj = (despesas?.todas ?? []).filter(d => d.negocioId && String(d.data || '').startsWith(ano))
+                const total = proj.reduce((s, d) => s + (d.custoMensal || d.custoAnual || 0), 0)
+                return <KPICard label="Pago pelos investidores (ano)" value={EUR(total)} meta={`${proj.length} despesa(s) de projectos`} status="green" trend="neutral" unit="" />
+              })()}
             </div>
 
             {/* Todas as despesas cronologicamente */}
             <div className="bg-surface-raised  rounded-xl border border-line  p-5 shadow-xs">
-              <h2 className="text-sm font-semibold text-ink mb-4">Todas as Despesas</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h2 className="text-sm font-semibold text-ink">Todas as Despesas</h2>
+                <div className="flex gap-1.5" role="group" aria-label="Filtrar despesas">
+                  {[['todas', 'Todas'], ['empresa', 'Empresa'], ['projectos', 'Projectos (investidores)']].map(([k, l]) => (
+                    <button key={k} type="button" aria-pressed={despFiltro === k} onClick={() => setDespFiltro(k)}
+                      className={`px-3 py-1 text-xs rounded-full border transition-colors ${despFiltro === k ? 'border-accent bg-accent/15 text-ink font-semibold' : 'border-line text-ink-muted hover:text-ink'}`}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <ScrollableTable>
                 <table className="min-w-full text-sm">
                   <thead>
@@ -467,6 +493,7 @@ export function Financeiro() {
                     {(despesas?.todas ?? [])
                       // Modelos de subscrição vivem no separador Subscrições; aqui só pagamentos.
                       .filter(d => d.timing !== 'Mensalmente' && d.timing !== 'Anual')
+                      .filter(d => despFiltro === 'todas' || (despFiltro === 'projectos' ? d.negocioId : !d.negocioId))
                       .sort((a, b) => (b.data || '0').localeCompare(a.data || '0'))
                       .map(d => (
                       <tr key={d.id}
@@ -475,6 +502,9 @@ export function Financeiro() {
                         <td className="py-2 px-3 text-xs text-ink-muted whitespace-nowrap">{d.data ?? '—'}</td>
                         <td className="py-2 px-3 font-medium text-ink">
                           {d.movimento}
+                          {d.negocioId && (
+                            <span className="ml-2 inline-block px-1.5 py-0.5 text-[10px] rounded bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 font-medium">{nomeProjecto(d.negocioId)} · Investidores</span>
+                          )}
                           {(() => {
                             // Badge de atribuição regional: partilhada (rateio) ou região única.
                             const rateioObj = d.rateio && typeof d.rateio === 'string' ? (() => { try { return JSON.parse(d.rateio) } catch { return null } })() : d.rateio
@@ -502,7 +532,7 @@ export function Financeiro() {
                           </span>
                         </td>
                         <EstadoColunas d={crmDespesas.find(x => x.id === d.id) || d} onEnviada={marcarEnviada} />
-                        <td className="py-2 px-3 text-right num text-danger font-semibold">{EUR(d.custoMensal || d.custoAnual)}</td>
+                        <td className={`py-2 px-3 text-right num font-semibold ${d.negocioId ? 'text-blue-700 dark:text-blue-300' : 'text-danger'}`}>{EUR(d.custoMensal || d.custoAnual)}</td>
                         <td className="py-2 px-3" onClick={e => e.stopPropagation()}>
                           <button onClick={() => deleteDespesa(d.id)} className="px-1.5 py-0.5 text-xs bg-danger/10 text-danger rounded hover:bg-danger/15">x</button>
                         </td>
@@ -1355,7 +1385,7 @@ function LeituraResumo({ l }) {
 const DESP_CATEGORIAS = ['Salários', 'Operação', 'Marketing', 'Ferramentas', 'Legal', 'Contabilidade', 'Escritório', 'Formação', 'Viatura', 'Seguros', 'Telecomunicações', 'Subscrição Skool', 'Material Somnium', 'Outro']
 const DESP_TIMING = ['Mensalmente', 'Anual', 'Único']
 
-function DespesaForm({ item, onSave, onCancel, onReload }) {
+function DespesaForm({ item, negocios = [], onSave, onCancel, onReload }) {
   const toast = useToast()
   const isNew = !item.id
   // Normalizar campos camelCase → snake_case (endpoint financeiro vs CRM)
@@ -1373,6 +1403,11 @@ function DespesaForm({ item, onSave, onCancel, onReload }) {
     regiao: 'Coimbra',
     ...normalized,
   })
+  const [fases, setFases] = useState([])
+  useEffect(() => {
+    if (!f.negocio_id) { setFases([]); return }
+    apiFetch(`/api/crm/projetos/${f.negocio_id}/fases`).then(r => r.json()).then(d => setFases(d.fases ?? [])).catch(() => setFases([]))
+  }, [f.negocio_id])
   const [meses, setMeses] = useState(() => parseMeses(normalized.meses_referencia ?? normalized.mesesReferencia))
   const [modoAtribuicao, setModoAtribuicao] = useState(rateioInicial ? 'partilhada' : 'unica')
   // Para partilhada, mantemos % Coimbra (0-100); AMP é o complemento.
@@ -1468,6 +1503,50 @@ function DespesaForm({ item, onSave, onCancel, onReload }) {
           <label className="text-xs text-ink-muted block mb-1">Data</label>
           <input type="date" value={f.data} onChange={e => set('data', e.target.value)} className={inputClass} />
         </div>
+        {f.timing === 'Único' && (
+          <div className="sm:col-span-2 xl:col-span-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4 pt-3 border-t border-line">
+            <div>
+              <label className="text-xs text-ink-muted block mb-1">Associar a projecto</label>
+              <select value={f.negocio_id || ''} onChange={e => setF(p => ({ ...p, negocio_id: e.target.value || null, fase_id: null, ...(e.target.value ? {} : { rubrica_analise: null, motivo_extra: null, justificacao: null }) }))} className={inputClass}>
+                <option value="">Nenhum (despesa da empresa)</option>
+                {negocios.map(n => <option key={n.id} value={n.id}>{n.movimento}{n.categoria ? ` (${n.categoria})` : ''}</option>)}
+              </select>
+            </div>
+            {f.negocio_id && (
+              <>
+                <div>
+                  <label className="text-xs text-ink-muted block mb-1">Rubrica da Análise Financeira *</label>
+                  <RubricaSelect value={f.rubrica_analise} onChange={v => set('rubrica_analise', v)} className={inputClass} />
+                </div>
+                <div>
+                  <label className="text-xs text-ink-muted block mb-1">Fase de obra</label>
+                  <select value={f.fase_id || ''} onChange={e => set('fase_id', e.target.value || null)} className={inputClass}>
+                    <option value="">Sem fase</option>
+                    {fases.map(fa => <option key={fa.id} value={fa.id}>{fa.nome}</option>)}
+                  </select>
+                </div>
+                {f.rubrica_analise === RUBRICA_EXTRA && (
+                  <>
+                    <div>
+                      <label className="text-xs text-ink-muted block mb-1">Motivo do custo extra *</label>
+                      <select value={f.motivo_extra || ''} onChange={e => set('motivo_extra', e.target.value)} className={inputClass}>
+                        <option value="" disabled>—</option>
+                        {MOTIVOS_EXTRA.map(m => <option key={m} value={m}>{m}</option>)}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-1 xl:col-span-2">
+                      <label className="text-xs text-ink-muted block mb-1">Justificação *</label>
+                      <input value={f.justificacao || ''} onChange={e => set('justificacao', e.target.value)} className={inputClass} />
+                    </div>
+                  </>
+                )}
+                <p className="sm:col-span-2 xl:col-span-3 text-xs rounded-lg px-3 py-2 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+                  Paga com o capital dos investidores do projecto. Conta no custo do projecto e aparece na página do projecto. Fica fora do burn rate e dos totais da empresa.
+                </p>
+              </>
+            )}
+          </div>
+        )}
         {f.timing !== 'Mensalmente' && f.timing !== 'Anual' && (
           <div className="sm:col-span-2 xl:col-span-3 pt-3 border-t border-line">
             <MesesReferencia value={meses} onChange={setMeses} valor={f.custo_mensal || f.custo_anual} dataBase={f.data} />
@@ -1554,6 +1633,15 @@ function DespesaForm({ item, onSave, onCancel, onReload }) {
           delete payload.documentos
           delete payload.mesesReferencia
           payload.meses_referencia = meses.length && payload.timing !== 'Mensalmente' && payload.timing !== 'Anual' ? JSON.stringify(meses) : null
+          if (payload.timing !== 'Único') { payload.negocio_id = null; payload.fase_id = null }
+          if (payload.negocio_id) {
+            if (!payload.rubrica_analise) { toast('Escolhe a rubrica da Análise Financeira do projecto.', 'error'); return }
+            if (payload.rubrica_analise === RUBRICA_EXTRA && (!payload.motivo_extra || !String(payload.justificacao || '').trim())) {
+              toast('Custo extra: indica o motivo e a justificação.', 'error'); return
+            }
+          } else {
+            payload.rubrica_analise = null; payload.motivo_extra = null; payload.justificacao = null
+          }
           if (modoAtribuicao === 'partilhada') {
             const cb = Math.max(0, Math.min(100, percCoimbra)) / 100
             payload.rateio = JSON.stringify({ Coimbra: cb, AMP: 1 - cb })

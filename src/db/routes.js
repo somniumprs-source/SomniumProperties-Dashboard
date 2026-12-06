@@ -1631,9 +1631,30 @@ async function propagarNomeSubscricao(item, body) {
   if (body.movimento === undefined || !['Mensalmente', 'Anual'].includes(item.timing)) return
   await pool.query('UPDATE despesas SET movimento = $1, updated_at = NOW() WHERE subscricao_id = $2 AND movimento IS DISTINCT FROM $1', [item.movimento, item.id])
 }
+// Despesa de projecto criada/editada/apagada em Financeiro › Despesas: o custo
+// real das fases desse projecto tem de acompanhar (igual a /projetos/.../despesas).
+async function recalcularFasesProjecto(negocioId) {
+  if (!negocioId) return
+  await pool.query(
+    `UPDATE projeto_fases f SET custo_real = (SELECT COALESCE(SUM(custo_mensal), 0) FROM despesas WHERE fase_id = f.id), updated_at = NOW() WHERE f.negocio_id = $1`,
+    [negocioId])
+}
 crudRoutes('/despesas', Despesas, {
-  beforeUpdate: async (id, body) => { await nomeDaSubscricao(id, body); return null },
-  onUpdate: propagarNomeSubscricao,
+  beforeUpdate: async (id, body) => {
+    await nomeDaSubscricao(id, body)
+    if (body.negocio_id) {
+      if (!body.rubrica_analise) return { error: 'Rubrica da Análise Financeira obrigatória' }
+      const erro = validarRubricaDespesa(body.rubrica_analise, body.justificacao)
+      if (erro) return { error: erro }
+    }
+    const { rows } = await pool.query('SELECT negocio_id FROM despesas WHERE id = $1', [id])
+    if (rows[0]?.negocio_id && rows[0].negocio_id !== body.negocio_id) await recalcularFasesProjecto(rows[0].negocio_id)
+    return null
+  },
+  onCreate: async (item) => { await recalcularFasesProjecto(item.negocio_id) },
+  onUpdate: async (item, body) => { await propagarNomeSubscricao(item, body); await recalcularFasesProjecto(item.negocio_id) },
+  beforeDelete: async (id) => (await pool.query('SELECT negocio_id FROM despesas WHERE id = $1', [id])).rows[0]?.negocio_id ?? null,
+  onDelete: async (_id, negocioId) => { await recalcularFasesProjecto(negocioId) },
 })
 
 // Contagem rápida de tarefas atrasadas — usado pelo badge da Sidebar. Evita
