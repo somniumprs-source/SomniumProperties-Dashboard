@@ -176,6 +176,28 @@ export function Financeiro() {
     }
   }
 
+  // Cria um rascunho e anexa a fatura; a leitura (fila IA no Mac) preenche os campos.
+  const [aCriarDeFatura, setACriarDeFatura] = useState(false)
+  async function criarDeFatura(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setACriarDeFatura(true)
+    try {
+      const r = await apiFetch('/api/crm/despesas', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ movimento: RASCUNHO_FATURA, timing: 'Único', custo_mensal: 0, custo_anual: 0, por_rever: true, regiao: 'Coimbra' }) })
+      const d = await r.json()
+      if (!r.ok || d.error) throw new Error(d.error || 'Erro ao criar a despesa')
+      const fd = new FormData(); fd.append('file', file)
+      const u = await apiFetch(`/api/crm/despesas/${d.id}/upload`, { method: 'POST', body: fd })
+      const ud = await u.json()
+      if (!u.ok || ud.error) throw new Error(ud.error || 'Erro ao enviar a fatura')
+      setEditingDesp({ ...d, documentos: JSON.stringify(ud.documentos ?? []) })
+      refetchDespesas()
+    } catch (err) { setError(err.message) }
+    finally { setACriarDeFatura(false) }
+  }
+
   async function marcarEnviada(d, enviada) {
     if (!enviada && !(await confirmar(`Desmarcar "${d.movimento}" como enviada à contabilidade?`))) return
     try {
@@ -442,13 +464,19 @@ export function Financeiro() {
         {tab === 'Despesas' && despSub !== 'subscricoes' && (
           <>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <button onClick={() => setEditingDesp({})} className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground text-sm font-medium rounded-xl hover:brightness-[1.04] transition-[filter]">
-                <Plus className="w-4 h-4" /> Nova Despesa
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => setEditingDesp({})} className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground text-sm font-medium rounded-xl hover:brightness-[1.04] transition-[filter]">
+                  <Plus className="w-4 h-4" /> Nova Despesa
+                </button>
+                <label className={`flex items-center gap-2 px-4 py-2 border border-line text-sm font-medium rounded-xl cursor-pointer ${aCriarDeFatura ? 'opacity-50 pointer-events-none' : 'hover:bg-surface-muted'}`}>
+                  <Upload className="w-4 h-4" /> {aCriarDeFatura ? 'A enviar fatura…' : 'Nova despesa a partir de fatura'}
+                  <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic" className="hidden" onChange={criarDeFatura} />
+                </label>
+              </div>
             </div>
 
             {editingDesp !== null && (
-              <DespesaForm item={editingDesp} negocios={negocios} onSave={saveDespesa} onCancel={() => setEditingDesp(null)} onReload={refetchDespesas} />
+              <DespesaForm key={editingDesp?.id || 'nova'} item={editingDesp} negocios={negocios} crmDespesas={crmDespesas} onSave={saveDespesa} onCancel={() => setEditingDesp(null)} onReload={refetchDespesas} onMovido={() => { setEditingDesp(null); refetchDespesas() }} />
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
               <KPICard label="Burn Rate / Mês"     value={EUR(despesas?.burnRate)}      meta="—" status="green"  trend="neutral" unit="" />
@@ -502,6 +530,9 @@ export function Financeiro() {
                         <td className="py-2 px-3 text-xs text-ink-muted whitespace-nowrap">{d.data ?? '—'}</td>
                         <td className="py-2 px-3 font-medium text-ink">
                           {d.movimento}
+                          {(crmDespesas.find(x => x.id === d.id)?.por_rever) && (
+                            <span className="ml-2 inline-block px-1.5 py-0.5 text-[10px] rounded bg-warning/15 text-warning font-medium">Por rever</span>
+                          )}
                           {d.negocioId && (
                             <span className="ml-2 inline-block px-1.5 py-0.5 text-[10px] rounded bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 font-medium">{nomeProjecto(d.negocioId)} · Investidores</span>
                           )}
@@ -532,7 +563,10 @@ export function Financeiro() {
                           </span>
                         </td>
                         <EstadoColunas d={crmDespesas.find(x => x.id === d.id) || d} onEnviada={marcarEnviada} />
-                        <td className={`py-2 px-3 text-right num font-semibold ${d.negocioId ? 'text-blue-700 dark:text-blue-300' : 'text-danger'}`}>{EUR(d.custoMensal || d.custoAnual)}</td>
+                        <td className={`py-2 px-3 text-right num font-semibold ${d.negocioId ? 'text-blue-700 dark:text-blue-300' : 'text-danger'}`}>{EUR(d.custoMensal || d.custoAnual)}{(() => {
+                          const c = crmDespesas.find(x => x.id === d.id)
+                          return c?.moeda && c.moeda !== 'EUR' && c.valor_moeda ? <div className="text-[11px] font-normal text-ink-muted">{fmtMoeda(c.valor_moeda, c.moeda)}</div> : null
+                        })()}</td>
                         <td className="py-2 px-3" onClick={e => e.stopPropagation()}>
                           <button onClick={() => deleteDespesa(d.id)} className="px-1.5 py-0.5 text-xs bg-danger/10 text-danger rounded hover:bg-danger/15">x</button>
                         </td>
@@ -1381,11 +1415,64 @@ function LeituraResumo({ l }) {
   )
 }
 
+const RASCUNHO_FATURA = 'Fatura em leitura…'
+const MOEDAS_DESPESA = ['EUR', 'USD', 'GBP', 'CHF', 'BRL']
+const fmtMoeda = (v, m) => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: m || 'EUR' }).format(Number(v) || 0)
+function documentosDe(d) {
+  try { const v = typeof d?.documentos === 'string' ? JSON.parse(d.documentos) : d?.documentos; return Array.isArray(v) ? v : [] } catch { return [] }
+}
+
+// Registado vs Fatura: mostra o que a leitura encontrou e deixa aplicar campo a campo.
+function ComparacaoFatura({ f, leitura, onAplicar }) {
+  const estrangeira = leitura.moeda && leitura.moeda !== 'EUR'
+  const num = v => (v == null || v === '' ? null : Number(v))
+  const linhas = [
+    { k: 'valor', l: 'Valor', reg: estrangeira ? (f.moeda === leitura.moeda ? num(f.valor_moeda) : null) : num(f.custo_mensal), fat: num(leitura.total),
+      fmt: v => fmtMoeda(v, estrangeira ? leitura.moeda : 'EUR'),
+      aplicar: () => estrangeira ? { moeda: leitura.moeda, valor_moeda: leitura.total } : { custo_mensal: leitura.total, custo_anual: 0 } },
+    { k: 'data', l: 'Data', reg: f.data || null, fat: leitura.data, fmt: v => new Date(v).toLocaleDateString('pt-PT'), aplicar: () => ({ data: leitura.data }) },
+    { k: 'fornecedor', l: 'Fornecedor', reg: f.fornecedor || null, fat: leitura.fornecedor, aplicar: () => ({ fornecedor: leitura.fornecedor }) },
+    { k: 'fornecedor_nif', l: 'NIF fornecedor', reg: f.fornecedor_nif || null, fat: leitura.fornecedor_nif, aplicar: () => ({ fornecedor_nif: leitura.fornecedor_nif }) },
+    { k: 'numero_fatura', l: 'Nº da fatura', reg: f.numero_fatura || null, fat: leitura.numero, aplicar: () => ({ numero_fatura: leitura.numero }) },
+    { k: 'valor_sem_iva', l: 'Sem IVA', reg: num(f.valor_sem_iva), fat: num(leitura.sem_iva), fmt: v => fmtMoeda(v, estrangeira ? leitura.moeda : 'EUR'), aplicar: () => ({ valor_sem_iva: leitura.sem_iva }) },
+    { k: 'valor_iva', l: 'IVA', reg: num(f.valor_iva), fat: num(leitura.iva), fmt: v => fmtMoeda(v, estrangeira ? leitura.moeda : 'EUR'), aplicar: () => ({ valor_iva: leitura.iva }) },
+  ].filter(x => x.fat != null && x.fat !== '')
+  const igual = x => x.reg != null && (typeof x.fat === 'number' ? Math.abs(Number(x.reg) - x.fat) <= 0.01 : String(x.reg).trim().toLowerCase() === String(x.fat).trim().toLowerCase())
+  const pendentes = linhas.filter(x => !igual(x))
+  const critico = (leitura.avisos || []).filter(a => /^\s*CR[IÍ]TICO/i.test(a))
+  const show = v => v == null ? '—' : v
+  return (
+    <div className="mt-4 rounded-lg border border-line overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-surface">
+        <span className="text-xs font-semibold text-ink">Registado vs Fatura{leitura.lido_em ? ` · lida a ${new Date(leitura.lido_em).toLocaleDateString('pt-PT')}` : ''}{leitura.confianca ? ` · confiança ${leitura.confianca}` : ''}</span>
+        {pendentes.length > 0 && <button type="button" onClick={() => onAplicar(Object.assign({}, ...pendentes.map(x => x.aplicar())))} className="px-3 py-1 text-xs rounded-lg bg-accent text-accent-foreground font-semibold">Aplicar todos ({pendentes.length})</button>}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="min-w-full text-xs">
+          <thead><tr className="text-ink-muted border-b border-line"><th className="text-left py-1.5 px-3">Campo</th><th className="text-left py-1.5 px-3">Registado</th><th className="text-left py-1.5 px-3">Na fatura</th><th className="py-1.5 px-3"></th></tr></thead>
+          <tbody>
+            {linhas.map(x => (
+              <tr key={x.k} className={`border-b border-line last:border-0 ${igual(x) ? '' : 'bg-warning/10'}`}>
+                <td className="py-1.5 px-3 text-ink-muted">{x.l}</td>
+                <td className="py-1.5 px-3 num">{x.reg == null ? '—' : x.fmt ? x.fmt(x.reg) : show(x.reg)}</td>
+                <td className="py-1.5 px-3 num font-medium text-ink">{x.fmt ? x.fmt(x.fat) : show(x.fat)}</td>
+                <td className="py-1.5 px-3 text-right">{igual(x) ? <span className="text-success">Igual</span> : <button type="button" onClick={() => onAplicar(x.aplicar())} className="px-2 py-0.5 rounded bg-accent/20 text-ink font-medium">Aplicar</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {estrangeira && <p className="px-3 py-2 text-xs text-ink-muted border-t border-line">Fatura em {leitura.moeda}: fica registada em {leitura.moeda} e o valor em euros é calculado ao câmbio BCE do dia da despesa.</p>}
+      {critico.length > 0 && <p className="px-3 py-2 text-xs text-danger border-t border-line">{critico.join(' ')}</p>}
+    </div>
+  )
+}
+
 // ── Despesa Form ─────────────────────────────────────────────
 const DESP_CATEGORIAS = ['Salários', 'Operação', 'Marketing', 'Ferramentas', 'Legal', 'Contabilidade', 'Escritório', 'Formação', 'Viatura', 'Seguros', 'Telecomunicações', 'Subscrição Skool', 'Material Somnium', 'Outro']
 const DESP_TIMING = ['Mensalmente', 'Anual', 'Único']
 
-function DespesaForm({ item, negocios = [], onSave, onCancel, onReload }) {
+function DespesaForm({ item, negocios = [], crmDespesas = [], onSave, onCancel, onReload, onMovido }) {
   const toast = useToast()
   const isNew = !item.id
   // Normalizar campos camelCase → snake_case (endpoint financeiro vs CRM)
@@ -1420,6 +1507,63 @@ function DespesaForm({ item, negocios = [], onSave, onCancel, onReload }) {
   })
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef(null)
+  const leitura = [...docs].reverse().find(x => x.leitura)?.leitura || null
+
+  // Rascunho a partir de fatura: espera pela leitura (fila IA no Mac) e preenche os campos vazios.
+  useEffect(() => {
+    if (!item.id || !f.por_rever || leitura) return
+    const t = setInterval(async () => {
+      try {
+        const r = await apiFetch(`/api/crm/despesas/${item.id}`)
+        const d = await r.json()
+        let nd = []; try { nd = typeof d.documentos === 'string' ? JSON.parse(d.documentos) : (d.documentos || []) } catch { nd = [] }
+        if (!nd.some(x => x.leitura)) return
+        setDocs(nd)
+        setF(p => {
+          const out = { ...p }
+          for (const k of ['movimento', 'fornecedor', 'data', 'custo_mensal', 'moeda', 'valor_moeda', 'cambio', 'cambio_data', 'numero_fatura', 'fornecedor_nif', 'valor_sem_iva', 'valor_iva', 'tipo_documento']) {
+            const vazio = p[k] == null || p[k] === '' || (k === 'custo_mensal' && !(Number(p[k]) > 0)) || (k === 'movimento' && p[k] === RASCUNHO_FATURA) || (k === 'moeda' && p[k] === 'EUR')
+            if (vazio && d[k] != null && d[k] !== '') out[k] = d[k]
+          }
+          return out
+        })
+      } catch { /* tenta no próximo ciclo */ }
+    }, 15000)
+    return () => clearInterval(t)
+  }, [item.id, f.por_rever, leitura])
+
+  // Moeda estrangeira: EUR = valor na moeda × câmbio BCE do dia da despesa.
+  const estrangeira = f.moeda && f.moeda !== 'EUR'
+  useEffect(() => {
+    if (!estrangeira || !(Number(f.valor_moeda) > 0)) return
+    let vivo = true
+    apiFetch(`/api/crm/despesas-cambio?moeda=${encodeURIComponent(f.moeda)}&data=${encodeURIComponent(f.data || '')}`)
+      .then(r => r.json()).then(c => {
+        if (!vivo || !(c?.taxa > 0)) return
+        setF(p => ({ ...p, cambio: c.taxa, cambio_data: c.data, custo_mensal: Math.round(Number(p.valor_moeda) * c.taxa * 100) / 100, custo_anual: 0 }))
+      }).catch(() => {})
+    return () => { vivo = false }
+  }, [f.moeda, f.valor_moeda, f.data])
+
+  // Pagamento de subscrição sem fatura que corresponde a esta fatura (rascunho).
+  const sugestaoSub = (() => {
+    if (!f.por_rever || !leitura) return null
+    const forn = String(leitura.fornecedor || '').toLowerCase().split(/[\s,]+/)[0]
+    const mes = String(leitura.data || f.data || '').slice(0, 7)
+    if (!forn || !mes) return null
+    return crmDespesas.find(x => x.subscricao_id && x.id !== item.id && String(x.data || '').slice(0, 7) === mes
+      && !documentosDe(x).length
+      && (String(x.fornecedor || '').toLowerCase().includes(forn) || crmDespesas.some(y => y.subscricao_id === x.subscricao_id && String(y.fornecedor || '').toLowerCase().includes(forn)))) || null
+  })()
+  async function anexarASubscricao() {
+    try {
+      const r = await apiFetch(`/api/crm/despesas/${item.id}/mover-anexos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ destino: sugestaoSub.id }) })
+      const d = await r.json()
+      if (!r.ok || d.error) throw new Error(d.error || 'Erro ao anexar')
+      toast(`Fatura anexada a ${sugestaoSub.movimento} (${String(sugestaoSub.data).slice(0, 7)}).`, 'success')
+      onMovido?.()
+    } catch (e) { toast(friendlyError(e.message), 'error') }
+  }
   const set = (k, v) => setF(p => ({ ...p, [k]: v }))
   const inputClass = "w-full px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-2 focus:ring-accent/30"
 
@@ -1471,6 +1615,23 @@ function DespesaForm({ item, negocios = [], onSave, onCancel, onReload }) {
             {DESP_TIMING.map(o => <option key={o} value={o}>{o}</option>)}
           </select>
         </div>
+        {f.timing === 'Único' && (
+          <div>
+            <label className="text-xs text-ink-muted block mb-1">Moeda da fatura</label>
+            <select value={f.moeda || 'EUR'} onChange={e => setF(p => ({ ...p, moeda: e.target.value, ...(e.target.value === 'EUR' ? { valor_moeda: null, cambio: null, cambio_data: null } : { valor_moeda: p.valor_moeda || null }) }))} className={inputClass}>
+              {MOEDAS_DESPESA.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </div>
+        )}
+        {estrangeira && f.timing === 'Único' ? (
+          <div>
+            <label className="text-xs text-ink-muted block mb-1">Valor ({f.moeda}) *</label>
+            <input type="number" step="0.01" value={f.valor_moeda ?? ''} onChange={e => set('valor_moeda', parseFloat(e.target.value) || null)} className={inputClass} />
+            <p className="text-xs text-ink-muted mt-1">
+              {f.cambio ? <>= <strong className="text-ink">{EUR(f.custo_mensal)}</strong> · câmbio BCE {Number(f.cambio).toFixed(4)} de {new Date(f.cambio_data).toLocaleDateString('pt-PT')}</> : 'A obter câmbio do BCE…'}
+            </p>
+          </div>
+        ) : (
         <div>
           <label className="text-xs text-ink-muted block mb-1">
             {f.timing === 'Anual' ? 'Valor Anual (€)' : f.timing === 'Mensalmente' ? 'Valor Mensal (€)' : 'Valor (€)'}
@@ -1489,6 +1650,7 @@ function DespesaForm({ item, negocios = [], onSave, onCancel, onReload }) {
             }}
             className={inputClass} />
         </div>
+        )}
         <div>
           <label className="text-xs text-ink-muted block mb-1">
             {f.timing === 'Mensalmente' ? 'Projecção Anual' : f.timing === 'Anual' ? 'Custo Mensal Equivalente' : '—'}
@@ -1552,6 +1714,27 @@ function DespesaForm({ item, negocios = [], onSave, onCancel, onReload }) {
             <MesesReferencia value={meses} onChange={setMeses} valor={f.custo_mensal || f.custo_anual} dataBase={f.data} />
           </div>
         )}
+        <div className="sm:col-span-2 xl:col-span-3 pt-3 border-t border-line">
+          <label className="text-xs text-ink-muted block mb-2 font-semibold uppercase tracking-wide">Dados da fatura</label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
+            {[['fornecedor', 'Fornecedor', 'text'], ['fornecedor_nif', 'NIF fornecedor', 'text'], ['numero_fatura', 'Nº da fatura', 'text'], ['valor_sem_iva', `Sem IVA${estrangeira ? ` (${f.moeda})` : ' (€)'}`, 'number'], ['valor_iva', `IVA${estrangeira ? ` (${f.moeda})` : ' (€)'}`, 'number']].map(([k, l, t]) => (
+              <div key={k}>
+                <label className="text-xs text-ink-muted block mb-1">{l}</label>
+                <input type={t} step={t === 'number' ? '0.01' : undefined} value={f[k] ?? ''} onChange={e => set(k, t === 'number' ? (e.target.value === '' ? null : parseFloat(e.target.value)) : e.target.value)} className={inputClass} />
+              </div>
+            ))}
+          </div>
+          {f.por_rever && !leitura && docs.length > 0 && (
+            <p className="mt-3 text-xs rounded-lg px-3 py-2 bg-warning/10 text-warning">A ler a fatura no Mac… normalmente 1 a 3 minutos. Os campos preenchem-se sozinhos; podes fechar e voltar depois (a despesa fica "Por rever").</p>
+          )}
+          {sugestaoSub && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs rounded-lg px-3 py-2 bg-warning/10 text-warning">
+              <span>Esta fatura parece ser de <b>{sugestaoSub.movimento}</b> ({String(sugestaoSub.data).slice(0, 7)}), que ainda não tem fatura. Anexar a esse pagamento em vez de criar uma despesa nova?</span>
+              <button type="button" onClick={anexarASubscricao} className="px-3 py-1 rounded-lg bg-accent text-accent-foreground font-semibold">Anexar ao pagamento</button>
+            </div>
+          )}
+          {leitura && <ComparacaoFatura f={f} leitura={leitura} onAplicar={campos => setF(p => ({ ...p, ...campos }))} />}
+        </div>
         <div className="sm:col-span-2 xl:col-span-3">
           <label className="text-xs text-ink-muted block mb-1">Notas</label>
           <textarea value={f.notas ?? ''} onChange={e => set('notas', e.target.value)} rows={2} className={inputClass} />
@@ -1634,6 +1817,10 @@ function DespesaForm({ item, negocios = [], onSave, onCancel, onReload }) {
           delete payload.mesesReferencia
           payload.meses_referencia = meses.length && payload.timing !== 'Mensalmente' && payload.timing !== 'Anual' ? JSON.stringify(meses) : null
           if (payload.timing !== 'Único') { payload.negocio_id = null; payload.fase_id = null }
+          if (payload.timing !== 'Único' || !payload.moeda || payload.moeda === 'EUR') { payload.moeda = 'EUR'; payload.valor_moeda = null; payload.cambio = null; payload.cambio_data = null }
+          else if (!(Number(payload.valor_moeda) > 0) || !(Number(payload.cambio) > 0)) { toast('Indica o valor na moeda da fatura e espera pelo câmbio do BCE.', 'error'); return }
+          if (payload.movimento === RASCUNHO_FATURA) { toast('Indica a descrição da despesa.', 'error'); return }
+          payload.por_rever = false
           if (payload.negocio_id) {
             if (!payload.rubrica_analise) { toast('Escolhe a rubrica da Análise Financeira do projecto.', 'error'); return }
             if (payload.rubrica_analise === RUBRICA_EXTRA && (!payload.motivo_extra || !String(payload.justificacao || '').trim())) {

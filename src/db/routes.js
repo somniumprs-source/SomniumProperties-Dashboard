@@ -67,7 +67,11 @@ import { FASES_FIX_FLIP, FASES_POR_CATEGORIA, getTemplateFases, getFaseConfigGlo
 import { avaliarEntrada, painelRequisitos, carregarDadosEntrada } from './dealBreakers.js'
 import { carregarChecklist, gravarManual } from './checklistImovel.js'
 import { PROMPT_EXTRATOR, MODELO_EXTRATOR, lerExtracao, contextoImovel, paraAnalise, camposParaFicha, afetacaoMista, nomesPreenchidos, contextoDespesa, leituraDaFatura, camposDaDespesa, nomesDaDespesa, avisoDeValor } from './extratorDocumentos.js'
-import { documentosDe, temDocumento, anteriorARegra } from '../constants/regrasDespesas.js'
+import { documentosDe, temDocumento, anteriorARegra, valorDespesa } from '../constants/regrasDespesas.js'
+import { camposMoeda, cambioParaEUR, MOEDAS } from './cambio.js'
+
+// Descrição provisória de uma despesa criada a partir de uma fatura ainda por ler.
+const RASCUNHO_FATURA = 'Fatura em leitura…'
 import { CATEGORIAS_DOCUMENTOS_EMPRESA } from '../constants/documentosEmpresa.js'
 import { validarModeloImovel, validarCategoriaNegocio } from './modeloNegocio.js'
 import { donosDasRegioes } from './responsavelRegiao.js'
@@ -3678,6 +3682,13 @@ async function aplicarFaturaDespesa(pedido, texto) {
   if (aviso) leitura.avisos.push(aviso)
   const docs = documentosDe(d).map(x => (x.id === doc_id ? { ...x, leitura } : x))
   const campos = camposDaDespesa(leitura, d)
+  // Fatura em moeda estrangeira: regista na moeda e converte para EUR ao câmbio do dia.
+  if (leitura.moeda && leitura.moeda !== 'EUR' && leitura.total > 0 && !(Number(d.valor_moeda) > 0) && !(valorDespesa(d) > 0)) {
+    try { Object.assign(campos, await camposMoeda(leitura.moeda, leitura.total, d.data || leitura.data)) }
+    catch (e) { leitura.avisos.push(`Câmbio ${leitura.moeda} indisponível: ${e.message}`) }
+  }
+  // Rascunho criado a partir da fatura: a descrição provisória passa a ser o fornecedor.
+  if (d.por_rever && leitura.fornecedor && (!d.movimento || d.movimento === RASCUNHO_FATURA)) campos.movimento = leitura.fornecedor
   const sets = ['documentos = $1', ...Object.keys(campos).map((k, i) => `${k} = $${i + 2}`), 'updated_at = NOW()']
   await pool.query(`UPDATE despesas SET ${sets.join(', ')} WHERE id = $${Object.keys(campos).length + 2}`,
     [JSON.stringify(docs), ...Object.values(campos), despesa_id])
@@ -3753,6 +3764,39 @@ router.delete('/capital/:id/upload/:docId', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
+// ── Câmbio BCE para EUR (formulário de despesa em moeda estrangeira) ──
+router.get('/despesas-cambio', async (req, res) => {
+  try {
+    const moeda = String(req.query.moeda || 'EUR').toUpperCase()
+    if (!MOEDAS.includes(moeda)) return res.status(400).json({ error: 'Moeda não suportada' })
+    res.json(await cambioParaEUR(moeda, req.query.data || null))
+  } catch (e) { res.status(502).json({ error: e.message }) }
+})
+
+// ── Rascunho criado a partir de uma fatura → anexar a um pagamento existente ──
+router.post('/despesas/:id/mover-anexos', async (req, res) => {
+  try {
+    const destino = req.body?.destino
+    const origem = await Despesas.getById(req.params.id)
+    const alvo = destino ? await Despesas.getById(String(destino)) : null
+    if (!origem || !alvo) return res.status(404).json({ error: 'Despesa não encontrada' })
+    if (!origem.por_rever) return res.status(400).json({ error: 'Só um rascunho criado a partir de fatura pode ser movido' })
+    const docs = documentosDe(origem)
+    const leitura = docs.find(x => x.leitura)?.leitura
+    const campos = leitura ? camposDaDespesa(leitura, alvo) : {}
+    const todos = [...documentosDe(alvo), ...docs]
+    const sets = ['documentos = $1', ...Object.keys(campos).map((k, i) => `${k} = $${i + 2}`), 'updated_at = NOW()']
+    await pool.query(`UPDATE despesas SET ${sets.join(', ')} WHERE id = $${Object.keys(campos).length + 2}`,
+      [JSON.stringify(todos), ...Object.values(campos), alvo.id])
+    await pool.query('DELETE FROM despesas WHERE id = $1', [origem.id])
+    await pool.query(
+      `UPDATE ia_fila SET contexto = jsonb_set(contexto, '{despesa_id}', to_jsonb($2::text)), ref_id = replace(ref_id, $1, $2)
+        WHERE tipo = 'fatura_despesa' AND contexto->>'despesa_id' = $1 AND estado IN ('aguarda', 'a_processar')`,
+      [origem.id, alvo.id])
+    res.json({ ok: true, despesa_id: alvo.id, preenchidos: nomesDaDespesa(campos) })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
 // ── Subscrições: lançamento de um mês a partir do modelo ──
 router.post('/despesas/:id/lancamento', async (req, res) => {
   try {
@@ -3761,12 +3805,17 @@ router.post('/despesas/:id/lancamento', async (req, res) => {
     const tpl = await Despesas.getById(req.params.id)
     if (!tpl || !['Mensalmente', 'Anual'].includes(tpl.timing)) return res.status(404).json({ error: 'Subscrição não encontrada' })
     const dia = Math.min(Number(String(tpl.data || '').slice(8, 10)) || 1, new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)).getUTCDate())
-    const valor = tpl.timing === 'Anual' ? Number(tpl.custo_anual) || 0 : Number(tpl.custo_mensal) || 0
+    const dataLanc = `${mes}-${String(dia).padStart(2, '0')}`
+    // Subscrição em moeda estrangeira: valor na moeda convertido ao câmbio do dia do pagamento.
+    const m = tpl.moeda && tpl.moeda !== 'EUR' && Number(tpl.valor_moeda) > 0
+      ? await camposMoeda(tpl.moeda, Number(tpl.valor_moeda), dataLanc)
+      : { moeda: 'EUR', valor_moeda: null, cambio: null, cambio_data: null, custo_mensal: tpl.timing === 'Anual' ? Number(tpl.custo_anual) || 0 : Number(tpl.custo_mensal) || 0 }
     const { rows } = await pool.query(
-      `INSERT INTO despesas (id, movimento, categoria, data, custo_mensal, custo_anual, timing, notas, subscricao_id, meses_referencia, regiao, rateio, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,0,'Registado',$6,$7,$8,$9,$10,NOW(),NOW()) ON CONFLICT (id) DO NOTHING RETURNING *`,
-      [`auto-${tpl.id}-${mes}`, tpl.movimento, tpl.categoria, `${mes}-${String(dia).padStart(2, '0')}`, valor,
-        tpl.timing === 'Anual' ? 'Subscrição anual' : 'Subscrição mensal', tpl.id, JSON.stringify([mes]), tpl.regiao, tpl.rateio])
+      `INSERT INTO despesas (id, movimento, categoria, data, custo_mensal, custo_anual, timing, notas, subscricao_id, meses_referencia, regiao, rateio, moeda, valor_moeda, cambio, cambio_data, fornecedor, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,0,'Registado',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,NOW(),NOW()) ON CONFLICT (id) DO NOTHING RETURNING *`,
+      [`auto-${tpl.id}-${mes}`, tpl.movimento, tpl.categoria, dataLanc, m.custo_mensal,
+        tpl.timing === 'Anual' ? 'Subscrição anual' : 'Subscrição mensal', tpl.id, JSON.stringify([mes]), tpl.regiao, tpl.rateio,
+        m.moeda, m.valor_moeda, m.cambio, m.cambio_data, tpl.fornecedor || null])
     if (!rows[0]) return res.status(409).json({ error: 'Esse mês já tem lançamento' })
     res.status(201).json(rows[0])
   } catch (e) { res.status(500).json({ error: e.message }) }

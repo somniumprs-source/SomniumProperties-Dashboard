@@ -11,6 +11,7 @@
  * pausados (subscricao_ativa = false).
  */
 import pool from "../_shared/pg.ts";
+import { camposMoeda } from "./cambio.ts";
 
 export function parseMeses(v: unknown): string[] {
   if (!v) return [];
@@ -70,6 +71,8 @@ export async function registarDespesasMensais(): Promise<number> {
             id: `auto-${sub.id}-${mk}`, movimento: sub.movimento, categoria: sub.categoria, data: dataMov,
             valor, notas: anual ? "Subscrição anual" : "Subscrição mensal", sub: sub.id, meses: JSON.stringify([mk]),
             regiao: sub.regiao, rateio: sub.rateio,
+            moeda: "EUR", valor_moeda: null, cambio: null, cambio_data: null, fornecedor: sub.fornecedor || null,
+            _estrangeira: sub.moeda && sub.moeda !== "EUR" && Number(sub.valor_moeda) > 0 ? { moeda: sub.moeda, valor: Number(sub.valor_moeda) } : null,
           });
         }
         m++; if (m > 12) { m = 1; y++; }
@@ -77,14 +80,23 @@ export async function registarDespesasMensais(): Promise<number> {
     }
     if (!rows.length) return 0;
 
-    const cols = 10;
+    // Subscrições em moeda estrangeira: converter ao câmbio do dia de cada pagamento.
+    for (const r of rows) {
+      if (!r._estrangeira) continue;
+      try {
+        const m = await camposMoeda(r._estrangeira.moeda, r._estrangeira.valor, r.data);
+        Object.assign(r, { valor: m.custo_mensal, moeda: m.moeda, valor_moeda: m.valor_moeda, cambio: m.cambio, cambio_data: m.cambio_data });
+      } catch (e) { console.error("[despesas] câmbio:", (e as Error).message); }
+    }
+
+    const cols = 15;
     const placeholders = rows.map((_, i) => {
       const o = i * cols;
-      return `($${o + 1}, $${o + 2}, $${o + 3}, $${o + 4}, $${o + 5}, 0, 'Registado', $${o + 6}, $${o + 7}, $${o + 8}, $${o + 9}, $${o + 10}, NOW(), NOW())`;
+      return `($${o + 1}, $${o + 2}, $${o + 3}, $${o + 4}, $${o + 5}, 0, 'Registado', $${o + 6}, $${o + 7}, $${o + 8}, $${o + 9}, $${o + 10}, $${o + 11}, $${o + 12}, $${o + 13}, $${o + 14}, $${o + 15}, NOW(), NOW())`;
     }).join(", ");
-    const params = rows.flatMap((r) => [r.id, r.movimento, r.categoria, r.data, r.valor, r.notas, r.sub, r.meses, r.regiao, r.rateio]);
+    const params = rows.flatMap((r) => [r.id, r.movimento, r.categoria, r.data, r.valor, r.notas, r.sub, r.meses, r.regiao, r.rateio, r.moeda, r.valor_moeda, r.cambio, r.cambio_data, r.fornecedor]);
     const { rowCount } = await pool.query(
-      `INSERT INTO despesas (id, movimento, categoria, data, custo_mensal, custo_anual, timing, notas, subscricao_id, meses_referencia, regiao, rateio, created_at, updated_at)
+      `INSERT INTO despesas (id, movimento, categoria, data, custo_mensal, custo_anual, timing, notas, subscricao_id, meses_referencia, regiao, rateio, moeda, valor_moeda, cambio, cambio_data, fornecedor, created_at, updated_at)
            VALUES ${placeholders}
            ON CONFLICT (id) DO NOTHING`,
       params,

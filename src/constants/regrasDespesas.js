@@ -74,7 +74,7 @@ export function faturaParaSomnium(extracao) {
   const cli = extracao?.cliente || {}
   const nif = String(cli.nif || '').replace(/\D/g, '')
   if (NIF_SOMNIUM && nif) return nif === NIF_SOMNIUM
-  if (cli.nome) return /somnium/i.test(String(cli.nome))
+  if (cli.nome) return /somnium|encaixabsoluto/i.test(String(cli.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
   return null
 }
 

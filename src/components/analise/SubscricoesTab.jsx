@@ -325,17 +325,26 @@ function PainelLancamento({ tpl, l, onClose, onChange }) {
 
 function NovaSubscricao({ onClose, onCreated }) {
   const toast = useToast()
-  const [f, setF] = useState({ movimento: '', categoria: 'Ferramentas', timing: 'Mensalmente', valor: '', data: new Date().toISOString().slice(0, 10), fornecedor: '' })
+  const [f, setF] = useState({ movimento: '', categoria: 'Ferramentas', timing: 'Mensalmente', valor: '', moeda: 'EUR', data: new Date().toISOString().slice(0, 10), fornecedor: '' })
   const set = (k, v) => setF(p => ({ ...p, [k]: v }))
   const cls = 'w-full px-3 py-2 rounded-lg border border-line text-sm'
   async function criar() {
     if (!f.movimento.trim() || !(Number(f.valor) > 0) || !f.data) { toast('Preenche nome, valor e data de início.', 'error'); return }
-    const v = Number(f.valor)
+    let v = Number(f.valor)
+    let moedaCampos = { moeda: 'EUR', valor_moeda: null }
     try {
+      // Subscrição em moeda estrangeira: guarda o valor na moeda; o custo em EUR
+      // (burn rate) usa o câmbio BCE de hoje e cada pagamento o câmbio do seu dia.
+      if (f.moeda !== 'EUR') {
+        const c = await (await apiFetch(`/api/crm/despesas-cambio?moeda=${f.moeda}`)).json()
+        if (!(c?.taxa > 0)) throw new Error(c?.error || 'Câmbio indisponível')
+        moedaCampos = { moeda: f.moeda, valor_moeda: v }
+        v = Math.round(v * c.taxa * 100) / 100
+      }
       const r = await apiFetch('/api/crm/despesas', { method: 'POST', headers: JSONH, body: JSON.stringify({
         movimento: f.movimento.trim(), categoria: f.categoria, timing: f.timing, data: f.data, fornecedor: f.fornecedor || null,
         custo_mensal: f.timing === 'Anual' ? 0 : v, custo_anual: f.timing === 'Anual' ? v : Math.round(v * 12 * 100) / 100,
-        subscricao_ativa: true,
+        subscricao_ativa: true, ...moedaCampos,
       }) })
       const d = await r.json()
       if (d.error) throw new Error(d.error)
@@ -351,7 +360,8 @@ function NovaSubscricao({ onClose, onCreated }) {
         <div><label className="text-xs text-ink-muted block mb-1">Categoria</label><select value={f.categoria} onChange={e => set('categoria', e.target.value)} className={cls}>{CATEGORIAS.map(c => <option key={c}>{c}</option>)}</select></div>
         <div><label className="text-xs text-ink-muted block mb-1">Fornecedor</label><input value={f.fornecedor} onChange={e => set('fornecedor', e.target.value)} className={cls} /></div>
         <div><label className="text-xs text-ink-muted block mb-1">Periodicidade</label><select value={f.timing} onChange={e => set('timing', e.target.value)} className={cls}><option>Mensalmente</option><option>Anual</option></select></div>
-        <div><label className="text-xs text-ink-muted block mb-1">{f.timing === 'Anual' ? 'Valor anual (€) *' : 'Valor mensal (€) *'}</label><input type="number" step="0.01" value={f.valor} onChange={e => set('valor', e.target.value)} className={`${cls} num`} /></div>
+        <div><label className="text-xs text-ink-muted block mb-1">Moeda</label><select value={f.moeda} onChange={e => set('moeda', e.target.value)} className={cls}>{['EUR', 'USD', 'GBP', 'CHF', 'BRL'].map(m => <option key={m}>{m}</option>)}</select></div>
+        <div><label className="text-xs text-ink-muted block mb-1">{f.timing === 'Anual' ? `Valor anual (${f.moeda}) *` : `Valor mensal (${f.moeda}) *`}</label><input type="number" step="0.01" value={f.valor} onChange={e => set('valor', e.target.value)} className={`${cls} num`} /></div>
         <div><label className="text-xs text-ink-muted block mb-1">Início (dia de pagamento) *</label><input type="date" value={f.data} onChange={e => set('data', e.target.value)} className={cls} /></div>
       </div>
       <div className="flex gap-2 mt-4">

@@ -66,7 +66,7 @@ Responde exclusivamente com JSON válido, sem texto extra:
     "numero": "string | null",
     "data_emissao": "YYYY-MM-DD | null",
     "data_vencimento": "YYYY-MM-DD | null",
-    "moeda": "EUR | null",
+    "moeda": "código ISO de 3 letras (EUR, USD, GBP...) | null",
     "valor_total_sem_iva": "number | null",
     "valor_iva": "number | null",
     "valor_total_com_iva": "number | null",
@@ -294,7 +294,7 @@ export const nomesPreenchidos = campos => Object.keys(campos).map(k => NOMES_CAM
 // ── Faturas e comprovativos das despesas (auditoria D3) ──────────
 export function contextoDespesa() {
   return `Contexto: documento anexado a uma despesa da Somnium Properties (fatura, fatura-recibo, recibo ou comprovativo de pagamento).
-O cliente correcto é Somnium Properties (pode aparecer como Somnium Properties Lda ou abreviado), NIF 519478738. Só é CRÍTICO se o NIF do cliente for outro ou se a fatura estiver passada a outra entidade. Num comprovativo de pagamento não há cliente: não o assinales como CRÍTICO por isso.
+O cliente correcto é a entidade legal ENCAIXABSOLUTO - Mediação Imobiliária, Lda. (marca Somnium Properties), NIF 519478738. Faturas em nome de ENCAIXABSOLUTO ou de Somnium Properties estão certas. Só é CRÍTICO se o NIF do cliente for outro ou se a fatura estiver passada a outra entidade. Faturas de fornecedores estrangeiros sem IVA (autoliquidação) ou em moeda estrangeira não são CRÍTICO por isso; indica a moeda em documento.moeda. Num comprovativo de pagamento não há cliente: não o assinales como CRÍTICO por isso.
 
 Em "campos_plataforma" usa exatamente estas chaves (null quando não constam do documento):
 {
@@ -334,6 +334,7 @@ export function leituraDaFatura(ex) {
     sem_iva: num(doc.valor_total_sem_iva),
     iva: num(doc.valor_iva),
     total: num(doc.valor_total_com_iva),
+    moeda: doc.moeda && /^[A-Za-z]{3}$/.test(String(doc.moeda)) ? String(doc.moeda).toUpperCase() : null,
     para_somnium: paraSomnium,
     confianca: ex?.confianca || null,
     avisos: [...new Set(avisos)],
@@ -346,18 +347,28 @@ export function camposDaDespesa(leitura, despesa = {}) {
   const out = {}
   if (leitura?.fornecedor && !tem(despesa.fornecedor)) out.fornecedor = leitura.fornecedor
   if (leitura?.data && !tem(despesa.data)) out.data = leitura.data
-  if (leitura?.total > 0 && !(valorDespesa(despesa) > 0) && ['Único', 'Registado', undefined, null, ''].includes(despesa.timing)) {
+  const estrangeira = leitura?.moeda && leitura.moeda !== 'EUR'
+  if (!estrangeira && leitura?.total > 0 && !(valorDespesa(despesa) > 0) && ['Único', 'Registado', undefined, null, ''].includes(despesa.timing)) {
     out.custo_mensal = leitura.total
   }
   if (leitura?.tipo && !tem(despesa.tipo_documento)) out.tipo_documento = leitura.tipo
+  if (leitura?.numero && !tem(despesa.numero_fatura)) out.numero_fatura = leitura.numero
+  if (leitura?.fornecedor_nif && !tem(despesa.fornecedor_nif)) out.fornecedor_nif = leitura.fornecedor_nif
+  if (leitura?.sem_iva != null && despesa.valor_sem_iva == null) out.valor_sem_iva = leitura.sem_iva
+  if (leitura?.iva != null && despesa.valor_iva == null) out.valor_iva = leitura.iva
   return out
 }
 
-const NOMES_DESPESA = { fornecedor: 'fornecedor', data: 'data', custo_mensal: 'valor', tipo_documento: 'tipo de documento' }
+const NOMES_DESPESA = { fornecedor: 'fornecedor', data: 'data', custo_mensal: 'valor', tipo_documento: 'tipo de documento', numero_fatura: 'nº da fatura', fornecedor_nif: 'NIF do fornecedor', valor_sem_iva: 'valor sem IVA', valor_iva: 'IVA', moeda: 'moeda', valor_moeda: 'valor na moeda', movimento: 'descrição' }
 export const nomesDaDespesa = campos => Object.keys(campos).map(k => NOMES_DESPESA[k] || k)
 
 // O total lido não bate com o valor registado na despesa.
 export function avisoDeValor(leitura, despesa = {}) {
+  if (leitura?.moeda && leitura.moeda !== 'EUR') {
+    const vm = Number(despesa.valor_moeda) || 0
+    if (!(leitura.total > 0) || !(vm > 0) || String(despesa.moeda || 'EUR') !== leitura.moeda || Math.abs(leitura.total - vm) <= 0.01) return null
+    return `O total do documento (${leitura.total} ${leitura.moeda}) é diferente do valor registado (${vm} ${despesa.moeda}).`
+  }
   const v = valorDespesa(despesa)
   if (!(leitura?.total > 0) || !(v > 0) || Math.abs(leitura.total - v) <= 0.01) return null
   const eur = x => `${Number(x).toFixed(2).replace('.', ',')} €`
