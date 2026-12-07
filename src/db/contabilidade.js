@@ -82,6 +82,8 @@ export async function listarFaturas({ de, ate, pendentes = false }) {
     }
     const docs = parseDocs(d.documentos)
     for (const doc of docs) {
+      // Só faturas emitidas à empresa (NIF lido pela IA).
+      if (String(doc?.leitura?.cliente_nif || "").replace(/\D/g, "") !== "519478738") continue
       faturas.push({ ...base, id: `d:${d.id}:${doc.id}`, ficheiro: doc.name, url: doc.path, mime: doc.type || null })
     }
   }
