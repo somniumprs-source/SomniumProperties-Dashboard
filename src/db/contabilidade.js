@@ -62,7 +62,7 @@ export async function listarFaturas({ de, ate, pendentes = false }) {
       WHERE d.documentos IS NOT NULL AND d.documentos NOT IN ('', '[]')
         AND COALESCE(NULLIF(LEFT(d.data::text, 10), ''), LEFT(d.created_at::text, 10)) BETWEEN $1 AND $2
         AND ($3::boolean = false OR d.enviada_contabilidade_em IS NULL)
-      ORDER BY d.data NULLS LAST, d.movimento`,
+      ORDER BY d.data DESC NULLS LAST, d.movimento`,
     [de, ate, pendentes],
   )
   for (const d of despesas) {
@@ -118,7 +118,8 @@ export async function listarFaturas({ de, ate, pendentes = false }) {
     })
   }
 
-  faturas.sort((a, b) => a.data.localeCompare(b.data) || String(a.descricao).localeCompare(String(b.descricao)))
+  // Mais recente primeiro.
+  faturas.sort((a, b) => b.data.localeCompare(a.data) || String(a.descricao).localeCompare(String(b.descricao)))
 
   // Lançamentos do período sem fatura nem comprovativo (auditoria D3): não
   // entram no ZIP, mas aparecem para não se perderem.
@@ -133,7 +134,7 @@ export async function listarFaturas({ de, ate, pendentes = false }) {
         AND GREATEST(COALESCE(d.custo_mensal, 0), COALESCE(d.custo_anual, 0)) > 0
         AND COALESCE(NULLIF(LEFT(d.data::text, 10), ''), LEFT(d.created_at::text, 10)) BETWEEN $1 AND $2
         AND NULLIF(d.created_at::text, '')::timestamptz >= $3::timestamptz
-      ORDER BY d.data NULLS LAST, d.movimento`,
+      ORDER BY d.data DESC NULLS LAST, d.movimento`,
     [de, ate, REGRA_DOCUMENTO_DESDE],
   )
   const porDocumentar = semDoc.map(d => ({
