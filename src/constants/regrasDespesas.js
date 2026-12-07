@@ -13,7 +13,7 @@
 
 // NIF da Somnium Properties. Enquanto estiver vazio, a fatura confere-se pelo
 // nome do cliente; com ele, também pelo NIF.
-export const NIF_SOMNIUM = ''
+export const NIF_SOMNIUM = '519478738'
 
 export const TIPOS_DOCUMENTO_DESPESA = ['fatura', 'comprovativo_pagamento']
 

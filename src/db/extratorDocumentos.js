@@ -294,6 +294,7 @@ export const nomesPreenchidos = campos => Object.keys(campos).map(k => NOMES_CAM
 // ── Faturas e comprovativos das despesas (auditoria D3) ──────────
 export function contextoDespesa() {
   return `Contexto: documento anexado a uma despesa da Somnium Properties (fatura, fatura-recibo, recibo ou comprovativo de pagamento).
+O cliente correcto é Somnium Properties (pode aparecer como Somnium Properties Lda ou abreviado), NIF 519478738. Só é CRÍTICO se o NIF do cliente for outro ou se a fatura estiver passada a outra entidade. Num comprovativo de pagamento não há cliente: não o assinales como CRÍTICO por isso.
 
 Em "campos_plataforma" usa exatamente estas chaves (null quando não constam do documento):
 {
