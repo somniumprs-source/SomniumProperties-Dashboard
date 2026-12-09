@@ -59,7 +59,7 @@ import {
 } from './chamadasInvestidor.js'
 import { ensureLabels, organizeMessage, organizeBatch, autoOrganize, isConfigured as gmailConfigured } from './gmailSync.js'
 import { exportDepartment } from './excelExport.js'
-import { listarFaturas, exportarZip, marcarEnviadas } from './contabilidade.js'
+import { listarFaturas, exportarZip, marcarEnviadas, validarDocumento } from './contabilidade.js'
 import { scrapePhotosFromLink } from './linkScraper.js'
 import { generateDocx, getAvailableTypes } from './docxGenerator.js'
 import { TIPO_FILA_LOCALIZACAO, registarEstudo, lerAnaliseLocalizacao, guardarPesquisa, atualizarDecisoes, construirPedidoAnalise, marcarAnalisePedida, aplicarAnaliseLocalizacao, aplicarAFicha } from '../../supabase/functions/_shared/analiseLocalizacaoIA.js'
@@ -4149,6 +4149,14 @@ router.post('/contabilidade/marcar-enviadas', async (req, res) => {
     const { despesaIds, documentoIds } = req.body || {}
     const lista = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string') : [])
     res.json(await marcarEnviadas({ despesaIds: lista(despesaIds), documentoIds: lista(documentoIds) }))
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+router.post('/contabilidade/validar', async (req, res) => {
+  try {
+    const { id, incluir } = req.body || {}
+    if (typeof id !== 'string' || typeof incluir !== 'boolean') return res.status(400).json({ error: 'id e incluir obrigatórios' })
+    res.json(await validarDocumento({ id, incluir }))
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 

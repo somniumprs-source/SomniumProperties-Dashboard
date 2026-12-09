@@ -119,7 +119,7 @@ import { generateRelatorioSemanalPDF } from "../_shared/pdfRelatorioSemanal.ts";
 import { generateRelatorioExpansaoGaia } from "../_shared/pdfRelatorioExpansaoGaia.ts";
 import { DADOS_EXPANSAO_GAIA } from "../_shared/expansaoGaiaData.ts";
 import { exportDepartment } from "../_shared/excelExport.ts";
-import { listarFaturas, exportarZip, marcarEnviadas } from "../_shared/contabilidade.ts";
+import { listarFaturas, exportarZip, marcarEnviadas, validarDocumento } from "../_shared/contabilidade.ts";
 import { generateDocx, getAvailableTypes } from "../_shared/docxGenerator.ts";
 import { carregarChecklist, gravarManual } from "../_shared/checklistImovel.ts";
 import { agendarPassoImovel, sincronizarTarefaVisita } from "../_shared/agendaEngine.ts";
@@ -5108,6 +5108,14 @@ app.post("/contabilidade/marcar-enviadas", async (c: any) => {
     const { despesaIds, documentoIds } = await c.req.json().catch(() => ({}));
     const lista = (v: any) => (Array.isArray(v) ? v.filter((x: any) => typeof x === "string") : []);
     return c.json(await marcarEnviadas({ despesaIds: lista(despesaIds), documentoIds: lista(documentoIds) }));
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+
+app.post("/contabilidade/validar", async (c: any) => {
+  try {
+    const { id, incluir } = await c.req.json().catch(() => ({}));
+    if (typeof id !== "string" || typeof incluir !== "boolean") return c.json({ error: "id e incluir obrigatórios" }, 400);
+    return c.json(await validarDocumento({ id, incluir }));
   } catch (e) { return c.json({ error: (e as Error).message }, 500); }
 });
 

@@ -853,6 +853,22 @@ function ContabilidadeTab() {
   const porEnviar = faturas.filter(f => !f.enviada_em).length
   const porDocumentar = dados?.porDocumentar ?? []
   const porLer = dados?.porLer ?? []
+  const aValidar = dados?.aValidar ?? []
+  const semFatura = dados?.semFatura ?? []
+  const [validando, setValidando] = useState(null)
+
+  async function validar(id, incluir) {
+    setValidando(id)
+    try {
+      const r = await apiFetch('/api/crm/contabilidade/validar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, incluir }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error || 'Falha ao validar')
+      await carregar()
+    } catch (e) { toast(friendlyError(e.message), 'error') }
+    setValidando(null)
+  }
 
   async function exportar() {
     setExportando(true); setAviso(null)
@@ -936,6 +952,56 @@ function ContabilidadeTab() {
 
       {erro && <ErrorState compact title="Não foi possível carregar as faturas" error={erro} onRetry={carregar} />}
       {aviso && <div className="p-4 bg-warning/10 border border-warning/30 text-warning rounded-xl text-sm">{aviso}</div>}
+
+      {aValidar.length > 0 && (
+        <div className="p-4 bg-danger/5 border border-danger/30 rounded-xl text-sm">
+          <p className="font-semibold text-danger mb-2">
+            {aValidar.length} documento(s) a validar — não entram no ZIP até decidires
+          </p>
+          <ul className="space-y-3 text-ink">
+            {aValidar.map(d => (
+              <li key={d.id} className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                <div className="min-w-0">
+                  <a href={d.url} target="_blank" rel="noreferrer" className="font-medium hover:underline truncate block">
+                    {d.data} · {d.descricao}{d.projeto ? ` · ${d.projeto}` : ''}{d.valor != null ? ` · ${EUR2(d.valor)}` : ''}
+                  </a>
+                  <ul className="text-xs text-ink-muted list-disc ml-4">
+                    {d.motivos.map((m, i) => <li key={i}>{m}</li>)}
+                  </ul>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <button disabled={validando === d.id} onClick={() => validar(d.id, true)}
+                    className="px-3 py-1 rounded-lg bg-success/10 text-success border border-success/30 text-xs font-medium disabled:opacity-50">Incluir</button>
+                  <button disabled={validando === d.id} onClick={() => validar(d.id, false)}
+                    className="px-3 py-1 rounded-lg bg-danger/10 text-danger border border-danger/30 text-xs font-medium disabled:opacity-50">Excluir</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-ink-muted">Abre o documento, confirma e decide. A decisão fica guardada no anexo.</p>
+        </div>
+      )}
+
+      {semFatura.length > 0 && (
+        <div className="p-4 bg-warning/10 border border-warning/30 rounded-xl text-sm">
+          <p className="font-semibold text-warning mb-2">
+            {semFatura.length} despesa(s) com anexos mas sem fatura válida para a empresa — pedir fatura correcta ao fornecedor
+          </p>
+          <ul className="space-y-2 text-ink">
+            {semFatura.map(d => (
+              <li key={d.id}>
+                <div className="flex justify-between gap-3">
+                  <span className="truncate">{d.data} · {d.descricao}{d.projeto ? ` · ${d.projeto}` : ''}</span>
+                  <span className="num shrink-0">{EUR2(d.valor)}</span>
+                </div>
+                <ul className="text-xs text-ink-muted list-disc ml-4">
+                  {d.motivos.map((m, i) => <li key={i}>{m}</li>)}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {porLer.length > 0 && (
         <div className="p-4 bg-warning/10 border border-warning/30 rounded-xl text-sm">
