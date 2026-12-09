@@ -124,8 +124,16 @@ export function compactarTranscricao(texto) {
 // retomado quando o limite repõe (antes ficava em 'erro' e perdia-se).
 export const RE_LIMITE_PLANO = /out of (extra )?usage|usage limit|rate limit|limit reached|resets? (at )?\d/i
 
+// Worker numa máquina sem Claude Code (ex.: CLAUDE_BIN errado): o pedido não
+// falhou, volta à fila e é apanhado por outro worker que esteja ligado.
+export const RE_WORKER_SEM_CLAUDE = /spawn \S*claude\S* (ENOENT|EACCES)|command not found: claude/i
+
 export async function falharIA(pool, id, erro) {
   const msg = String(erro || 'Falha na IA').slice(0, 500)
+  if (RE_WORKER_SEM_CLAUDE.test(msg)) {
+    await pool.query(`UPDATE ia_fila SET estado = 'aguarda', erro = $2, updated_at = $3 WHERE id = $1`, [id, `Worker sem Claude: ${msg}`, agora()])
+    return
+  }
   if (RE_LIMITE_PLANO.test(msg)) {
     await pool.query(`UPDATE ia_fila SET estado = 'aguarda', erro = $2, updated_at = $3 WHERE id = $1`, [id, `Adiado: ${msg}`, agora()])
     return
