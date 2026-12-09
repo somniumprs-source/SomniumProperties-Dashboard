@@ -13,16 +13,18 @@ O texto integral do SOP 11 não está no repositório. Este documento junta as a
 | 3 | Abertura com o resumo do que o investidor disse na discovery. | Decisor não apurado em 76% e dados críticos pouco claros. Confirma que nada mudou antes de mostrar o negócio. |
 | 4 | Antes do negócio novo, mostrar um projecto já concluído. | Confiança no CAEP foi objecção em 11 chamadas. Carteira com só 3 investidores com capital entregue em 55. |
 | 5 | Opcional: 15 minutos de conversa com um investidor que já entrou num projecto, se ele aceitar. | Mesma razão do ponto 4. |
-| 6 | Fecho com "O que nos impede de avançar?" e saída com decisão ou próxima data no calendário. | Próximo passo sem dia e hora em cerca de 40 das 45 chamadas. |
-| 7 | Retirado qualquer mínimo de capital. | Não há montante mínimo. |
-| 8 | Quem entra e estados alinhados com o SOP 23 v3.1: entra quem está em Aguardar Oportunidades; Parceria só após transferência de capital. | Ver SOP 23 v3.1, alteração 2. |
+| 6 | Duração fixa de 40 minutos, com agenda por blocos. | Os blocos da v3.0 (35 min) mais o resumo da discovery e o projecto concluído não cabiam em 30 minutos. |
+| 7 | Fecho com "O que nos impede de avançar?" e saída com decisão ou próxima data no calendário. | Próximo passo sem dia e hora em cerca de 40 das 45 chamadas. |
+| 8 | Retirado qualquer mínimo de capital. | Não há montante mínimo. |
+| 9 | Quem entra e estados alinhados com o SOP 23 v3.1: entra quem está em Aguardar Oportunidades; Parceria só após transferência de capital. | Ver SOP 23 v3.1, alteração 2. |
 
 ## Alterações por secção
 
 | Secção | Alteração |
 |---|---|
 | Nome da reunião | Close Call (mantém-se da v3.0). |
-| Formato | Sempre por videochamada, com câmara ligada. Marcada na chamada de oportunidade (SOP 23 v3.1, secção 8), no máximo a 48h. |
+| Formato | Sempre por videochamada, com câmara ligada, 40 minutos. Marcada na chamada de oportunidade (SOP 23 v3.1, secção 8), no máximo a 48h. |
+| Agenda (40 min) | Abertura e resumo da discovery 2 min; quem somos e projecto concluído 8 min; dor 8 min; oportunidade com o dossiê no ecrã 15 min; fecho e próximo passo 7 min. |
 | Quem entra | Investidores em **Aguardar Oportunidades** cujos critérios encaixam no negócio, contactados no próprio dia. Investidores em Follow Up só se o negócio encaixar e cumprirem antes o teste de compromisso. |
 | Pré-requisitos | Outro decisor presente. Via passiva e co-investidor: NDA já assinado. |
 | Abertura | "Na nossa conversa disse-me que procurava [X], em [prazo], porque [motivo]. Mantém-se?" Se algo mudou, actualizar antes de avançar. |

@@ -9,7 +9,7 @@ Responsáveis e quem liga: Alexandre Mendes e João Abreu
 |---|---|---|
 | 1 | Retirados todos os mínimos de capital. Intervalos só para registo: até 25 mil, 25 a 50, 50 a 200, 200 a 300, mais de 300. | Não há montante mínimo. Montantes de 7 a 50 mil são frequentes e o intervalo de baixo precisava de ser dividido. |
 | 2 | Novos estados no CRM: Aguardar Oportunidades (teste de compromisso cumprido) e Parceria só para quem transferiu capital. | Carteira com 55 investidores e só 3 com capital entregue. "Parceria" deixava de distinguir quem aceitou de quem investiu. |
-| 3 | Funil de 3 momentos: cold call com discovery, chamada de oportunidade, Close Call. Avisar e marcar a Close Call na mesma chamada. | Só houve 1 discovery em 45 chamadas: na prática a primeira chamada já é a discovery. |
+| 3 | Funil de 3 momentos: cold call obrigatória por telefone com discovery, chamada de oportunidade, Close Call. Avisar e marcar a Close Call na mesma chamada. | Só houve 1 discovery em 45 chamadas: na prática a primeira chamada já é a discovery. |
 | 4 | Abertura de 20 segundos, sem apresentar a empresa. | Quem ligou falou mais de 50% em 80% das chamadas. Números, projectos ou retornos antes da apresentação em 62%. |
 | 5 | Descrição da empresa em 30 segundos, só no Bloco 3 ou quando o investidor pergunta. | Dar confiança sem repetir a causa do ponto 4. Confiança no CAEP foi objecção em 11 chamadas. |
 | 6 | Secção própria para contactos de diretório ou lista. | São pessoas que não pediram contacto. A abertura "preencheu o formulário" não serve. |
@@ -28,7 +28,7 @@ Responsáveis e quem liga: Alexandre Mendes e João Abreu
 
 ```
  MOMENTO 1                         MOMENTO 2                          MOMENTO 3
- WhatsApp + cold call      ──►     Chamada de oportunidade    ──►     Close Call
+ Cold call obrigatória     ──►     Chamada de oportunidade    ──►     Close Call
  com discovery incluída            (2 a 5 min)                        por videochamada
  (15 a 20 min)                     no próprio dia do negócio          (SOP 11)
  Fecha com teste de                Avisa sem números e MARCA          Dossiê no ecrã
@@ -72,11 +72,11 @@ Horários: rodar entre 8h30-10h, hora de almoço e 17h-19h30. Nunca duas tentati
 
 | Origem | Primeiro contacto |
 |---|---|
-| Formulário | No próprio dia. Se não atender: WhatsApp e segunda chamada no mesmo dia |
+| Formulário | Chamada no próprio dia. Se não atender: segunda chamada no mesmo dia, noutro bloco horário |
 | Referência e outros canais | Até 3 dias úteis |
 | Diretório / lista | Secção 4 |
 
-Formulário e referência (da v3.0): D+3 outro canal e outro ângulo; D+7 telefone; D+12 último contacto noutro canal; D+15 sem resposta, Follow Up de 6 meses. Nunca mais de 3 tentativas no mesmo canal nem o mesmo texto duas vezes. O WhatsApp serve para marcar, nunca para qualificar por escrito.
+Formulário e referência (da v3.0): D+3 outro canal e outro ângulo; D+7 telefone; D+12 último contacto noutro canal; D+15 sem resposta, Follow Up de 6 meses. Nunca mais de 3 tentativas no mesmo canal nem o mesmo texto duas vezes. O primeiro contacto é sempre uma chamada. Mensagens escritas só servem para confirmar uma hora já combinada em chamada, nunca para qualificar.
 
 ## 4. Origem: diretório / lista
 
@@ -84,11 +84,8 @@ Exemplo: diretório do grupo Skool do João Gonçalves.
 
 - São pessoas que não pediram contacto. Nunca dizer "preencheu o nosso formulário".
 - Antes de usar uma lista: confirmar com os administradores as regras de uso e pedir que avisem no grupo que a Somnium vai contactar os registados. Tratamento de dados pessoais: [A VALIDAR COM JURISTA].
-- Mensagem antes da chamada, sem nome da empresa nem projectos:
-  "Olá [nome], vi que está registado como investidor no diretório do grupo [nome do grupo]. Quando lhe posso ligar? São 2 minutos."
-- Se responde: liga-se à hora indicada. Se não responde: liga-se 1 a 2 horas depois na mesma.
+- Primeiro contacto sempre por chamada (cold call). Sem mensagem antes.
 - Abertura: "Vi o seu registo como investidor no diretório do grupo [nome do grupo]."
-- Teste nos primeiros 25 contactos: metade com mensagem antes, metade só com chamada. Comparar % que atende e % que marca.
 - Blocos de 20 a 25 contactos por dia.
 - 3 a 5 tentativas em blocos horários diferentes (8h30-10h, almoço, 17h-19h30) antes de passar a Follow Up. Nunca o mesmo texto duas vezes.
 - Os registados como "passivos" confirmam a via na chamada. Não se assume.
@@ -177,7 +174,7 @@ Regista-se. Não se responde com a nossa divisão nem com números nossos. Se pe
 
 - "De 0 a 10, quanto lhe faz sentido receber negócios dentro disto?"
 - "Porquê [nota]? O que faltava para ser 10?"
-- "Quando tiver um negócio que encaixe, mostro-lho numa videochamada de 30 minutos, com os números no ecrã. Se nessa altura o negócio estiver dentro do que me disse, o que o impediria de avançar?"
+- "Quando tiver um negócio que encaixe, mostro-lho numa videochamada de 40 minutos, com os números no ecrã. Se nessa altura o negócio estiver dentro do que me disse, o que o impediria de avançar?"
 
 Teste de compromisso:
 - Passivo / co-investidor: "Envio-lhe hoje o acordo de confidencialidade. Consegue assinar até [dia]?"
@@ -196,7 +193,7 @@ Próximo passo obrigatório com dia e hora, antes de desligar: "Ligo-lhe [dia] �
 ## 7. Ponte para a Close Call
 
 O que se pode dizer sem mostrar negócio:
-- O formato: "Quando houver um negócio dentro disto, mostro-lho em 30 minutos por videochamada: compra, obra, venda prevista e como entra o seu capital. Se não servir, diz-me logo."
+- O formato: "Quando houver um negócio dentro disto, mostro-lho em 40 minutos por videochamada: compra, obra, venda prevista e como entra o seu capital. Se não servir, diz-me logo."
 - O processo: o acordo de confidencialidade, quem decide e quanto tempo demora.
 - Prova social verdadeira e sem números de negócios vivos: "[n.º] projectos concluídos em [zona], desde [ano]."
 - O que ele disse que precisa de ver (Ramo A): "Na reunião vou mostrar-lhe exactamente [o que ele pediu]."
@@ -208,7 +205,7 @@ Nunca se envia o dossiê antes da reunião. É mostrado no ecrã e enviado por e
 
 No próprio dia em que surge o negócio, a todos os que estão em Aguardar Oportunidades e encaixam nos critérios, sem esperar pela data do Follow Up.
 
-"Olá [nome], é o [Alexandre / João], da Somnium. Tenho um negócio dentro do que me disse: [tipologia] em [zona]. Mostro-lho em 30 minutos, por videochamada, com os números no ecrã. Amanhã às [hora] ou [dia] às [hora]?"
+"Olá [nome], é o [Alexandre / João], da Somnium. Tenho um negócio dentro do que me disse: [tipologia] em [zona]. Mostro-lho em 40 minutos, por videochamada, com os números no ecrã. Amanhã às [hora] ou [dia] às [hora]?"
 
 - Avisar e marcar a Close Call na mesma chamada.
 - Close Call no máximo a 48 horas.
@@ -300,7 +297,6 @@ Execução:
 - N.º de chamadas com números, retornos ou dossiê antes da Close Call (alvo 0)
 - % de chamadas que terminam com dia e hora (alvo 100%)
 - Nota média de execução
-- Teste do diretório: % que atende e % que marca, com e sem mensagem antes
 
 Resultado:
 - Discoveries feitas
