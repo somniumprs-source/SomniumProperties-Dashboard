@@ -852,6 +852,7 @@ function ContabilidadeTab() {
   const total = Object.values(Object.fromEntries(faturas.map(f => [`${f.fonte}:${f.registo_id}`, Number(f.valor) || 0]))).reduce((a, b) => a + b, 0)
   const porEnviar = faturas.filter(f => !f.enviada_em).length
   const porDocumentar = dados?.porDocumentar ?? []
+  const porLer = dados?.porLer ?? []
 
   async function exportar() {
     setExportando(true); setAviso(null)
@@ -935,6 +936,23 @@ function ContabilidadeTab() {
 
       {erro && <ErrorState compact title="Não foi possível carregar as faturas" error={erro} onRetry={carregar} />}
       {aviso && <div className="p-4 bg-warning/10 border border-warning/30 text-warning rounded-xl text-sm">{aviso}</div>}
+
+      {porLer.length > 0 && (
+        <div className="p-4 bg-warning/10 border border-warning/30 rounded-xl text-sm">
+          <p className="font-semibold text-warning mb-2">
+            {porLer.length} anexo(s) ainda por ler pela IA (NIF desconhecido) — não entram no ZIP até serem lidos
+          </p>
+          <ul className="space-y-1 text-ink">
+            {porLer.map(d => (
+              <li key={d.id} className="flex justify-between gap-3">
+                <span className="truncate">{d.data} · {d.descricao}{d.projeto ? ` · ${d.projeto}` : ''}</span>
+                <span className="num shrink-0">{EUR2(d.valor)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-ink-muted">A leitura corre na fila IA. Se não avançar, confirma que o worker está activo.</p>
+        </div>
+      )}
 
       {porDocumentar.length > 0 && (
         <div className="p-4 bg-warning/10 border border-warning/30 rounded-xl text-sm">

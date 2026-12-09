@@ -47,6 +47,9 @@ function parseDocs(raw) {
 export async function listarFaturas({ de, ate, pendentes = false }) {
   await ensureColunas()
   const faturas = []
+  // Anexos ainda sem leitura da IA: não se sabe o NIF, por isso não entram no
+  // ZIP, mas aparecem como aviso para não se perderem.
+  const porLer = []
 
   const { rows: despesas } = await pool.query(
     `SELECT d.id, d.movimento, d.categoria, d.data, d.custo_mensal, d.custo_anual, d.timing,
@@ -78,6 +81,7 @@ export async function listarFaturas({ de, ate, pendentes = false }) {
     }
     const docs = parseDocs(d.documentos)
     for (const doc of docs) {
+      if (!doc?.leitura) { porLer.push({ id: `d:${d.id}:${doc.id}`, data: base.data, descricao: d.movimento, projeto: base.projeto, valor: base.valor, ficheiro: doc.name }); continue }
       // Só faturas emitidas à empresa (NIF lido pela IA).
       if (String(doc?.leitura?.cliente_nif || "").replace(/\D/g, "") !== "519478738") continue
       faturas.push({ ...base, id: `d:${d.id}:${doc.id}`, ficheiro: doc.name, url: doc.path, mime: doc.type || null })
@@ -142,7 +146,7 @@ export async function listarFaturas({ de, ate, pendentes = false }) {
     projeto: d.imovel_nome || d.negocio_nome || null,
     valor: valorDespesa(d),
   }))
-  return { faturas, porDocumentar }
+  return { faturas, porDocumentar, porLer }
 }
 
 /**
