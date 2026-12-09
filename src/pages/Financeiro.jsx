@@ -91,6 +91,16 @@ export function Financeiro() {
       return { despesas: d, crmDespesas: ds?.data ?? [] }
     },
   })
+  // Estado contabilístico por despesa: a mesma classificação da aba Contabilidade.
+  const estadoContabQuery = useQuery({
+    queryKey: ['financeiro-estado-contab'],
+    enabled: tab === 'Despesas',
+    queryFn: async () => {
+      const r = await apiFetch(`/api/crm/contabilidade/faturas?de=${PERIODO_TODAS.de}&ate=${PERIODO_TODAS.ate}`)
+      return r.ok ? mapaEstadoContab(await r.json()) : {}
+    },
+  })
+  const estadoContab = estadoContabQuery.data ?? {}
   const agingQuery = useQuery({
     queryKey: ['financeiro-aging'],
     enabled: tab === 'Tesouraria',
@@ -115,7 +125,7 @@ export function Financeiro() {
   const kpis = coreQuery.data?.kpis ?? null
   const cashflow = coreQuery.data?.cashflow ?? null
   const analises = analisesQuery.data ?? null
-  function refetchDespesas() { despesasFresh.current = Date.now(); return despesasQuery.refetch() }
+  function refetchDespesas() { despesasFresh.current = Date.now(); estadoContabQuery.refetch(); return despesasQuery.refetch() }
   // Projectos para associar despesas pagas com o capital dos investidores.
   const negociosQuery = useQuery({
     queryKey: ['financeiro-negocios'],
@@ -495,7 +505,7 @@ export function Financeiro() {
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h2 className="text-sm font-semibold text-ink">Todas as Despesas</h2>
                 <div className="flex gap-1.5" role="group" aria-label="Filtrar despesas">
-                  {[['todas', 'Todas'], ['empresa', 'Empresa'], ['projectos', 'Projectos (investidores)']].map(([k, l]) => (
+                  {[['todas', 'Todas'], ['empresa', 'Empresa'], ['projectos', 'Projectos (investidores)'], ['tratar', `Falta tratar (${Object.values(estadoContab).filter(e => ESTADOS_TRATAR.has(e.estado)).length})`]].map(([k, l]) => (
                     <button key={k} type="button" aria-pressed={despFiltro === k} onClick={() => setDespFiltro(k)}
                       className={`px-3 py-1 text-xs rounded-full border transition-colors ${despFiltro === k ? 'border-accent bg-accent/15 text-ink font-semibold' : 'border-line text-ink-muted hover:text-ink'}`}>
                       {l}
@@ -521,7 +531,9 @@ export function Financeiro() {
                     {(despesas?.todas ?? [])
                       // Modelos de subscrição vivem no separador Subscrições; aqui só pagamentos.
                       .filter(d => d.timing !== 'Mensalmente' && d.timing !== 'Anual')
-                      .filter(d => despFiltro === 'todas' || (despFiltro === 'projectos' ? d.negocioId : !d.negocioId))
+                      .filter(d => despFiltro === 'todas'
+                        || (despFiltro === 'tratar' ? ESTADOS_TRATAR.has(estadoContab[d.id]?.estado)
+                        : despFiltro === 'projectos' ? d.negocioId : !d.negocioId))
                       .sort((a, b) => (b.data || '0').localeCompare(a.data || '0'))
                       .map(d => (
                       <tr key={d.id}
@@ -562,7 +574,7 @@ export function Financeiro() {
                             {d.timing}
                           </span>
                         </td>
-                        <EstadoColunas d={crmDespesas.find(x => x.id === d.id) || d} onEnviada={marcarEnviada} />
+                        <EstadoColunas d={crmDespesas.find(x => x.id === d.id) || d} contab={estadoContab[d.id]} onEnviada={marcarEnviada} />
                         <td className={`py-2 px-3 text-right num font-semibold ${d.negocioId ? 'text-blue-700 dark:text-blue-300' : 'text-danger'}`}>{EUR(d.custoMensal || d.custoAnual)}{(() => {
                           const c = crmDespesas.find(x => x.id === d.id)
                           return c?.moeda && c.moeda !== 'EUR' && c.valor_moeda ? <div className="text-[11px] font-normal text-ink-muted">{fmtMoeda(c.valor_moeda, c.moeda)}</div> : null
@@ -1462,7 +1474,35 @@ function EmptyState() {
 
 // ── Estado documental (auditoria D3) ─────────────────────────
 // Fatura e envio à contabilidade em colunas separadas.
-function EstadoColunas({ d, onEnviada }) {
+// Estados contabilísticos, por ordem de prioridade (o melhor documento da despesa ganha).
+const ESTADO_CONTAB = {
+  valida:    { label: 'Válida',    cls: 'bg-success/15 text-success' },
+  a_validar: { label: 'A validar', cls: 'bg-warning/15 text-warning' },
+  por_ler:   { label: 'Em leitura', cls: 'bg-surface-muted text-ink-muted' },
+  invalida:  { label: 'Inválida',  cls: 'bg-danger/10 text-danger' },
+  em_falta:  { label: 'Em falta',  cls: 'bg-danger/10 text-danger' },
+}
+const ORDEM_CONTAB = Object.keys(ESTADO_CONTAB)
+const ESTADOS_TRATAR = new Set(['a_validar', 'invalida', 'em_falta'])
+
+function mapaEstadoContab(j) {
+  const m = {}
+  const marcar = (id, estado, motivos = []) => {
+    if (!id) return
+    const atual = m[id]
+    if (atual && ORDEM_CONTAB.indexOf(atual.estado) <= ORDEM_CONTAB.indexOf(estado)) return
+    m[id] = { estado, motivos }
+  }
+  const despesaDe = id => String(id || '').startsWith('d:') ? String(id).split(':')[1] : null
+  for (const f of j.faturas || []) if (f.fonte === 'despesa') marcar(f.registo_id, 'valida')
+  for (const a of j.aValidar || []) marcar(despesaDe(a.id), 'a_validar', a.motivos)
+  for (const p of j.porLer || []) marcar(despesaDe(p.id), 'por_ler')
+  for (const s of j.semFatura || []) marcar(s.id, 'invalida', s.motivos)
+  for (const p of j.porDocumentar || []) marcar(p.id, 'em_falta', ['Sem fatura nem comprovativo anexado'])
+  return m
+}
+
+function EstadoColunas({ d, contab, onEnviada }) {
   // A fatura mostra-se sempre que existe; "Em falta" só para despesas abrangidas
   // pela regra dos documentos (registadas desde 19/10/2026).
   const td = 'py-2 px-3 whitespace-nowrap'
@@ -1472,7 +1512,12 @@ function EstadoColunas({ d, onEnviada }) {
   const pill = 'px-2 py-0.5 rounded-full text-xs font-medium'
   return (
     <>
-      <td className={td}>{!e ? <span className="text-xs text-ink-muted">—</span> : e === 'por_documentar'
+      <td className={td}>{contab ? (
+        <span className={`${pill} ${ESTADO_CONTAB[contab.estado].cls}`} title={(contab.motivos || []).join('\n') || undefined}>
+          {ESTADO_CONTAB[contab.estado].label}
+          {contab.motivos?.length > 0 && contab.estado !== 'em_falta' && <span className="ml-1 font-normal opacity-80">· {String(contab.motivos[0]).replace(/^[^:]*:\s*/, '').slice(0, 40)}</span>}
+        </span>
+      ) : !e ? <span className="text-xs text-ink-muted">—</span> : e === 'por_documentar'
         ? <span className={`${pill} bg-danger/10 text-danger`}>Em falta</span>
         : <span className={`${pill} bg-success/15 text-success`}>Anexada</span>}</td>
       <td className={td} onClick={e => e.stopPropagation()}>
