@@ -188,6 +188,10 @@ export async function listarFaturas({ de, ate, pendentes = false }) {
         ...base, id, data, pasta: c.pasta, numero: l.numero || null,
         fornecedor: l.fornecedor || base.fornecedor,
         validado_manual: l.validado_contabilidade === true,
+        tipo_doc: l.tipo || null,
+        fornecedor_nif: l.fornecedor_nif || null,
+        total_doc: (!l.moeda || l.moeda === 'EUR') && Number(l.total) > 0 ? Number(l.total) : null,
+        sem_iva: (!l.moeda || l.moeda === 'EUR') && Number(l.sem_iva) > 0 ? Number(l.sem_iva) : null,
         ficheiro: doc.name, url: doc.path, mime: doc.type || null,
       })
     }
@@ -319,88 +323,219 @@ function valorNome(v) {
   return v == null ? '' : `_${Number(v).toFixed(2).replace('.', ',')}EUR`
 }
 
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+const pastaMes = (ym) => `${ym} ${MESES[Number(ym.slice(5, 7)) - 1] || ''}`.trim()
+const TIPO_DOC = { fatura: 'Fatura', fatura_recibo: 'Fatura-recibo', recibo: 'Recibo', comprovativo_pagamento: 'Comprovativo' }
+
 /**
- * Gera o ZIP: <AAAA-MM>/<data>_<descricao>_<valor>.ext + Resumo.xlsx.
+ * Gera o ZIP organizado por mês:
+ *   <AAAA-MM Mês>/Resumo_<AAAA-MM>.xlsx
+ *   <AAAA-MM Mês>/Faturas/<NNN>_<data>_<descricao>_<valor>.ext
+ *   <AAAA-MM Mês>/Impostos/<NNN>_...
+ *   Resumo_Geral.xlsx (só com mais de um mês)
+ * O NNN é o mesmo número da coluna "Nº" do Excel do mês.
  * @returns {{buffer: Uint8Array, fileName: string, total: number, emFalta: number}}
  */
 export async function exportarZip({ de, ate, pendentes = false }) {
-  const { faturas } = await listarFaturas({ de, ate, pendentes })
+  const lista = await listarFaturas({ de, ate, pendentes })
   const entradas = {}
   const usados = new Set()
   const porHash = new Map() // mesmo ficheiro anexado em dois sítios → entra uma vez
+  const contador = new Map() // AAAA-MM → último Nº
   const linhas = []
 
-  // Despesas primeiro: em duplicados fica o nome com valor.
-  const ordem = [...faturas].sort((a, b) => (a.fonte === 'despesa' ? 0 : 1) - (b.fonte === 'despesa' ? 0 : 1))
+  // Cronológico; no mesmo dia, despesas primeiro (em duplicados fica o nome com valor).
+  const ordem = [...lista.faturas].sort((a, b) => a.data.localeCompare(b.data)
+    || (a.fonte === 'despesa' ? 0 : 1) - (b.fonte === 'despesa' ? 0 : 1)
+    || String(a.descricao).localeCompare(String(b.descricao)))
   for (const f of ordem) {
-    const pasta = f.pasta === 'Impostos' ? `${f.data.slice(0, 7)}/Impostos` : f.data.slice(0, 7)
-    const base = `${pasta}/${f.data}_${limparNome(f.descricao)}${valorNome(f.valor)}`
-    let nome = `${base}.${extensao(f)}`
-    for (let n = 2; usados.has(nome); n++) nome = `${base}_${n}.${extensao(f)}`
+    const ym = f.data.slice(0, 7)
+    const sub = f.pasta === 'Impostos' ? 'Impostos' : 'Faturas'
     let erro = null
     let duplicado = null
+    let bytes = null
     try {
-      const bytes = await lerFicheiro(f.url)
+      bytes = await lerFicheiro(f.url)
       const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', bytes)))
         .map(b => b.toString(16).padStart(2, '0')).join('')
       duplicado = porHash.get(hash) || null
+      if (!duplicado) porHash.set(hash, '')
+      else duplicado = duplicado.nome
       if (!duplicado) {
-        entradas[nome] = [bytes, { level: 0 }]
-        usados.add(nome)
-        porHash.set(hash, nome)
+        const n = (contador.get(ym) || 0) + 1
+        contador.set(ym, n)
+        const nn = String(n).padStart(3, '0')
+        const base = `${sub}/${nn}_${f.data}_${limparNome(f.descricao)}${valorNome(f.valor)}`
+        let rel = `${base}.${extensao(f)}`
+        for (let k = 2; usados.has(`${ym}/${rel}`); k++) rel = `${base}_${k}.${extensao(f)}`
+        usados.add(`${ym}/${rel}`)
+        entradas[`${pastaMes(ym)}/${rel}`] = [bytes, { level: 0 }]
+        porHash.set(hash, { nome: `${pastaMes(ym)}/${rel}` })
+        linhas.push({ ...f, ym, n, ficheiro_rel: rel, erro: null, duplicado: false })
+        continue
       }
     } catch (e) {
       erro = e.message
     }
-    linhas.push({ ...f, ficheiro_zip: erro ? '' : (duplicado || nome), erro, duplicado: !!duplicado })
+    linhas.push({ ...f, ym, n: null, ficheiro_rel: erro ? '' : duplicado, erro, duplicado: !!duplicado })
   }
 
-  linhas.sort((a, b) => a.data.localeCompare(b.data) || String(a.descricao).localeCompare(String(b.descricao)))
-  // Período real das faturas (a opção "Todas" usa limites largos).
+  const meses = [...new Set(linhas.map(l => l.ym))].sort()
+  const pend = pendentesPorMes(lista)
+  for (const ym of meses) {
+    const doMes = linhas.filter(l => l.ym === ym)
+    entradas[`${pastaMes(ym)}/Resumo_${ym}.xlsx`] =
+      new Uint8Array(await gerarResumoMes({ ym, linhas: doMes, pendentes: pend.filter(p => p.data.slice(0, 7) === ym) }))
+  }
   const dMin = linhas[0]?.data || de
   const dMax = linhas[linhas.length - 1]?.data || ate
-  entradas['Resumo.xlsx'] = new Uint8Array(await gerarResumo({ de: dMin, ate: dMax, linhas }))
+  if (meses.length > 1) {
+    entradas['Resumo_Geral.xlsx'] = new Uint8Array(await gerarResumoGeral({ meses, linhas }))
+  }
   const buffer = zipSync(entradas)
+  const periodo = meses.length === 1 ? meses[0] : `${meses[0] || dMin.slice(0, 7)}_a_${meses[meses.length - 1] || dMax.slice(0, 7)}`
   return {
     buffer,
-    fileName: `Faturas_Somnium_${dMin}_a_${dMax}.zip`,
+    fileName: `Somnium_Contabilidade_${periodo}.zip`,
     total: linhas.filter(l => !l.erro && !l.duplicado).length,
     emFalta: linhas.filter(l => l.erro).length,
   }
 }
 
-async function gerarResumo({ de, ate, linhas }) {
+function pendentesPorMes(lista) {
+  const out = []
+  for (const p of lista.aValidar || []) out.push({ data: p.data, descricao: p.descricao, projeto: p.projeto, valor: p.valor, situacao: 'A validar', motivo: (p.motivos || []).join('; ') })
+  for (const p of lista.semFatura || []) out.push({ data: p.data, descricao: p.descricao, projeto: p.projeto, valor: p.valor, situacao: 'Sem fatura válida', motivo: (p.motivos || []).join('; ') })
+  for (const p of lista.porLer || []) out.push({ data: p.data, descricao: p.descricao, projeto: p.projeto, valor: p.valor, situacao: 'Por ler', motivo: 'Anexo ainda não lido' })
+  for (const p of lista.porDocumentar || []) out.push({ data: p.data, descricao: p.descricao, projeto: p.projeto, valor: p.valor, situacao: 'Sem documento', motivo: 'Fatura em falta' })
+  return out.sort((a, b) => a.data.localeCompare(b.data))
+}
+
+/** Valores contabilísticos da linha, a partir da leitura do documento. */
+function valoresLinha(l) {
+  const pago = Number(l.valor) || 0
+  const total = l.total_doc != null ? Number(l.total_doc) : (pago || null)
+  const base = l.sem_iva != null ? Number(l.sem_iva) : null
+  const iva = total != null && base != null ? Math.round((total - base) * 100) / 100 : null
+  const retencao = total != null && pago > 0 && total - pago > 1 ? Math.round((total - pago) * 100) / 100 : null
+  return { base, iva, total, retencao, pago: pago || null }
+}
+
+const COLUNAS_FATURAS = [
+  { header: 'Nº', key: 'n', width: 6 },
+  { header: 'Data', key: 'data', width: 12 },
+  { header: 'Tipo', key: 'tipo', width: 14 },
+  { header: 'Nº documento', key: 'numero', width: 22 },
+  { header: 'Fornecedor', key: 'fornecedor', width: 26 },
+  { header: 'NIF fornecedor', key: 'fornecedor_nif', width: 14 },
+  { header: 'Descrição', key: 'descricao', width: 36 },
+  { header: 'Categoria', key: 'categoria', width: 16 },
+  { header: 'Centro de custo', key: 'centro', width: 26 },
+  { header: 'Base (€)', key: 'base', width: 12 },
+  { header: 'IVA (€)', key: 'iva', width: 11 },
+  { header: 'Total documento (€)', key: 'total', width: 14 },
+  { header: 'Retenção (€)', key: 'retencao', width: 12 },
+  { header: 'Valor pago (€)', key: 'pago', width: 13 },
+  { header: 'Ficheiro', key: 'ficheiro', width: 46 },
+  { header: 'Observações', key: 'obs', width: 30 },
+]
+const COLS_VALOR = ['base', 'iva', 'total', 'retencao', 'pago']
+
+function cabecalho(ws) {
+  const r = ws.getRow(1)
+  r.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+  r.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D0D0D' } }
+  ws.views = [{ state: 'frozen', ySplit: 1 }]
+}
+
+/** Preenche uma folha de faturas; prefixo = caminho do Excel até à pasta do mês. */
+function folhaFaturas(ws, linhas, prefixo) {
+  ws.columns = COLUNAS_FATURAS
+  const ord = [...linhas].sort((a, b) => (a.n ?? 9999) - (b.n ?? 9999) || a.data.localeCompare(b.data))
+  for (const l of ord) {
+    // Duplicado: fica visível mas sem valores, para não somar duas vezes.
+    const v = l.duplicado ? {} : valoresLinha(l)
+    const row = ws.addRow({
+      n: l.n,
+      data: l.data,
+      tipo: l.pasta === 'Impostos' ? 'Imposto' : (TIPO_DOC[l.tipo_doc] || 'Fatura'),
+      numero: l.numero,
+      fornecedor: l.fornecedor,
+      fornecedor_nif: l.fornecedor_nif,
+      descricao: l.descricao,
+      categoria: l.categoria,
+      centro: l.projeto ? `Projecto · ${l.projeto}` : 'Empresa',
+      ...v,
+      ficheiro: l.duplicado ? '' : (l.ficheiro_rel || ''),
+      obs: l.erro ? `Ficheiro não incluído (${l.erro})` : (l.duplicado ? `Duplicado de ${l.ficheiro_rel} (não somado)` : (v.retencao ? 'Retenção na fonte' : '')),
+    })
+    if (l.ficheiro_rel && !l.erro && !l.duplicado) {
+      row.getCell('ficheiro').value = { text: l.ficheiro_rel, hyperlink: `${prefixo}${l.ficheiro_rel}` }
+      row.getCell('ficheiro').font = { color: { argb: 'FF0563C1' }, underline: true }
+    }
+  }
+  for (const k of COLS_VALOR) ws.getColumn(k).numFmt = '#,##0.00'
+  cabecalho(ws)
+  const ult = ws.rowCount
+  if (ult > 1) {
+    const tot = { descricao: 'TOTAL' }
+    for (const k of COLS_VALOR) {
+      const col = ws.getColumn(k).letter
+      tot[k] = { formula: `SUM(${col}2:${col}${ult})` }
+    }
+    ws.addRow(tot).font = { bold: true }
+  }
+}
+
+async function gerarResumoMes({ ym, linhas, pendentes }) {
   const wb = new ExcelJS.Workbook()
   wb.creator = 'Somnium Properties CRM'
-
-  const ws = wb.addWorksheet('Faturas')
-  ws.columns = [
+  folhaFaturas(wb.addWorksheet(`Faturas ${ym}`), linhas, '')
+  const wp = wb.addWorksheet('Pendentes')
+  wp.columns = [
     { header: 'Data', key: 'data', width: 12 },
-    { header: 'Tipo', key: 'pasta', width: 10 },
-    { header: 'Nº documento', key: 'numero', width: 20 },
     { header: 'Descrição', key: 'descricao', width: 40 },
-    { header: 'Fornecedor', key: 'fornecedor', width: 24 },
-    { header: 'Categoria', key: 'categoria', width: 16 },
-    { header: 'Projecto / Imóvel', key: 'projeto', width: 28 },
-    { header: 'Origem', key: 'origem', width: 20 },
+    { header: 'Centro de custo', key: 'centro', width: 26 },
     { header: 'Valor (€)', key: 'valor', width: 12 },
-    { header: 'Pago', key: 'pago', width: 8 },
-    { header: 'Ficheiro no ZIP', key: 'ficheiro_zip', width: 50 },
-    { header: 'Observações', key: 'erro', width: 30 },
+    { header: 'Situação', key: 'situacao', width: 18 },
+    { header: 'Motivo', key: 'motivo', width: 60 },
   ]
-  for (const l of linhas) {
-    ws.addRow({
-      ...l,
-      pago: l.pago == null ? '' : (l.pago ? 'Sim' : 'Não'),
-      erro: l.erro ? `Ficheiro não incluído (${l.erro})` : (l.duplicado ? 'Mesmo ficheiro anexado noutro registo' : ''),
-    })
-  }
-  ws.getColumn('valor').numFmt = '#,##0.00'
-  ws.getRow(1).font = { bold: true }
-  ws.views = [{ state: 'frozen', ySplit: 1 }]
-  const total = linhas.reduce((s, l) => s + (Number(l.valor) || 0), 0)
-  const rTotal = ws.addRow({ descricao: `Total (${de} a ${ate})`, valor: total })
-  rTotal.font = { bold: true }
+  for (const p of pendentes) wp.addRow({ ...p, centro: p.projeto ? `Projecto · ${p.projeto}` : 'Empresa' })
+  if (!pendentes.length) wp.addRow({ descricao: 'Sem pendentes neste mês' })
+  wp.getColumn('valor').numFmt = '#,##0.00'
+  cabecalho(wp)
+  return wb.xlsx.writeBuffer()
+}
 
+async function gerarResumoGeral({ meses, linhas }) {
+  const wb = new ExcelJS.Workbook()
+  wb.creator = 'Somnium Properties CRM'
+  const wt = wb.addWorksheet('Totais')
+  wt.columns = [
+    { header: 'Mês', key: 'mes', width: 18 },
+    { header: 'Documentos', key: 'docs', width: 12 },
+    { header: 'Base (€)', key: 'base', width: 13 },
+    { header: 'IVA (€)', key: 'iva', width: 12 },
+    { header: 'Total documento (€)', key: 'total', width: 15 },
+    { header: 'Retenção (€)', key: 'retencao', width: 13 },
+    { header: 'Valor pago (€)', key: 'pago', width: 14 },
+  ]
+  for (const ym of meses) {
+    const doMes = linhas.filter(l => l.ym === ym && !l.duplicado)
+    const soma = { base: 0, iva: 0, total: 0, retencao: 0, pago: 0 }
+    for (const l of doMes) {
+      const v = valoresLinha(l)
+      for (const k of COLS_VALOR) soma[k] += Number(v[k]) || 0
+    }
+    for (const k of COLS_VALOR) soma[k] = Math.round(soma[k] * 100) / 100
+    wt.addRow({ mes: pastaMes(ym), docs: doMes.length, ...soma })
+  }
+  for (const k of COLS_VALOR) wt.getColumn(k).numFmt = '#,##0.00'
+  cabecalho(wt)
+  const ult = wt.rowCount
+  const tot = { mes: 'TOTAL', docs: { formula: `SUM(B2:B${ult})` } }
+  for (const k of COLS_VALOR) { const c = wt.getColumn(k).letter; tot[k] = { formula: `SUM(${c}2:${c}${ult})` } }
+  wt.addRow(tot).font = { bold: true }
+  for (const ym of meses) folhaFaturas(wb.addWorksheet(pastaMes(ym)), linhas.filter(l => l.ym === ym), `${pastaMes(ym)}/`)
   return wb.xlsx.writeBuffer()
 }
