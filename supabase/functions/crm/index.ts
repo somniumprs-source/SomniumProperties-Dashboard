@@ -4744,9 +4744,9 @@ async function aplicarFaturaDespesa(pedido: any, texto: string) {
   const docs = documentosDe(d).map((x: any) => (x.id === doc_id ? { ...x, leitura } : x));
   const campos: any = camposDaDespesa(leitura, d);
   // Fatura em moeda estrangeira: regista na moeda e converte para EUR ao câmbio do dia.
-  if (leitura.moeda && leitura.moeda !== "EUR" && leitura.total > 0 && !(Number(d.valor_moeda) > 0) && !(valorDespesa(d) > 0)) {
+  if (leitura.moeda && leitura.moeda !== "EUR" && leitura.total != null && leitura.total > 0 && !(Number(d.valor_moeda) > 0) && !(valorDespesa(d) > 0)) {
     try {
-      const m = await camposMoeda(leitura.moeda, leitura.total, d.data || leitura.data);
+      const m = await camposMoeda(leitura.moeda, leitura.total as number, d.data || leitura.data);
       Object.assign(campos, m);
     } catch (e) { leitura.avisos.push(`Câmbio ${leitura.moeda} indisponível: ${(e as Error).message}`); }
   }
