@@ -46,6 +46,8 @@ function parseDocs(raw) {
 // comprovativos de impostos pagos à AT. Orçamentos, comprovativos bancários e
 // faturas a outro NIF ficam de fora. Casos duvidosos não entram sem validação.
 export const NIF_EMPRESA = '519478738'
+// Taxas de retenção na fonte de IRS (categoria B) mais comuns.
+const TAXAS_RETENCAO = [0.25, 0.23, 0.2, 0.115]
 const TIPOS_FISCAIS = ['fatura', 'fatura_recibo', 'recibo']
 const RE_IMPOSTO = /\b(IMT|IS|IMI|AIMI|IUC)\b|[Ii]mposto|[Ss]elo|[Ff]inan[cç]as|[Aa]utoridade [Tt]ribut[aá]ria/
 const RE_ORCAMENTO = /or[çc]amento|pro-?forma|pr[oó]-forma/i
@@ -75,7 +77,12 @@ export function classificarDocumento(l, d, doc, valorCrm) {
   if (!numero.trim()) motivos.push('Sem número de documento')
   if (l?.confianca === 'baixa') motivos.push('Leitura da IA com confiança baixa')
   const total = Number(l?.total)
-  if (l?.moeda === 'EUR' && total > 0 && valorCrm > 0 && Math.abs(total - valorCrm) > 1) {
+  // Valor no CRM = valor pago: com retenção na fonte (honorários) é o total menos
+  // a retenção sobre a base sem IVA, e não conta como diferença.
+  const semIva = Number(l?.sem_iva)
+  const bate = (v) => Math.abs(v - valorCrm) <= 1
+  const comRetencao = semIva > 0 && TAXAS_RETENCAO.some(t => bate(total - semIva * t))
+  if (l?.moeda === 'EUR' && total > 0 && valorCrm > 0 && !bate(total) && !comRetencao) {
     motivos.push(`Total do documento ${total.toFixed(2)} € diferente do valor no CRM ${Number(valorCrm).toFixed(2)} €`)
   }
   return { pasta: 'Faturas', motivos }
