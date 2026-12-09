@@ -119,7 +119,7 @@ import { generateRelatorioSemanalPDF } from "../_shared/pdfRelatorioSemanal.ts";
 import { generateRelatorioExpansaoGaia } from "../_shared/pdfRelatorioExpansaoGaia.ts";
 import { DADOS_EXPANSAO_GAIA } from "../_shared/expansaoGaiaData.ts";
 import { exportDepartment } from "../_shared/excelExport.ts";
-import { listarFaturas, exportarZip, marcarEnviadas, validarDocumento } from "../_shared/contabilidade.ts";
+import { listarFaturas, exportarZip, marcarEnviadas, validarDocumento, reabrirMes } from "../_shared/contabilidade.ts";
 import { generateDocx, getAvailableTypes } from "../_shared/docxGenerator.ts";
 import { carregarChecklist, gravarManual } from "../_shared/checklistImovel.ts";
 import { agendarPassoImovel, sincronizarTarefaVisita } from "../_shared/agendaEngine.ts";
@@ -5105,10 +5105,17 @@ app.get("/contabilidade/export", async (c: any) => {
 
 app.post("/contabilidade/marcar-enviadas", async (c: any) => {
   try {
-    const { despesaIds, documentoIds } = await c.req.json().catch(() => ({}));
+    const { despesaIds, documentoIds, fecharMeses, porMes } = await c.req.json().catch(() => ({}));
     const lista = (v: any) => (Array.isArray(v) ? v.filter((x: any) => typeof x === "string") : []);
-    return c.json(await marcarEnviadas({ despesaIds: lista(despesaIds), documentoIds: lista(documentoIds) }));
+    return c.json(await marcarEnviadas({ despesaIds: lista(despesaIds), documentoIds: lista(documentoIds), fecharMeses: lista(fecharMeses), porMes: porMes && typeof porMes === "object" ? porMes : {} }));
   } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+
+app.post("/contabilidade/reabrir", async (c: any) => {
+  try {
+    const { mes } = await c.req.json().catch(() => ({}));
+    return c.json(await reabrirMes(mes));
+  } catch (e) { return c.json({ error: (e as Error).message }, 400); }
 });
 
 app.post("/contabilidade/validar", async (c: any) => {

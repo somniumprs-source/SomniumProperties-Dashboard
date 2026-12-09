@@ -59,7 +59,7 @@ import {
 } from './chamadasInvestidor.js'
 import { ensureLabels, organizeMessage, organizeBatch, autoOrganize, isConfigured as gmailConfigured } from './gmailSync.js'
 import { exportDepartment } from './excelExport.js'
-import { listarFaturas, exportarZip, marcarEnviadas, validarDocumento } from './contabilidade.js'
+import { listarFaturas, exportarZip, marcarEnviadas, validarDocumento, reabrirMes } from './contabilidade.js'
 import { scrapePhotosFromLink } from './linkScraper.js'
 import { generateDocx, getAvailableTypes } from './docxGenerator.js'
 import { TIPO_FILA_LOCALIZACAO, registarEstudo, lerAnaliseLocalizacao, guardarPesquisa, atualizarDecisoes, construirPedidoAnalise, marcarAnalisePedida, aplicarAnaliseLocalizacao, aplicarAFicha } from '../../supabase/functions/_shared/analiseLocalizacaoIA.js'
@@ -4146,10 +4146,16 @@ router.get('/contabilidade/export', async (req, res) => {
 
 router.post('/contabilidade/marcar-enviadas', async (req, res) => {
   try {
-    const { despesaIds, documentoIds } = req.body || {}
+    const { despesaIds, documentoIds, fecharMeses, porMes } = req.body || {}
     const lista = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string') : [])
-    res.json(await marcarEnviadas({ despesaIds: lista(despesaIds), documentoIds: lista(documentoIds) }))
+    res.json(await marcarEnviadas({ despesaIds: lista(despesaIds), documentoIds: lista(documentoIds), fecharMeses: lista(fecharMeses), porMes: porMes && typeof porMes === 'object' ? porMes : {} }))
   } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+router.post('/contabilidade/reabrir', async (req, res) => {
+  try {
+    res.json(await reabrirMes(req.body?.mes))
+  } catch (e) { res.status(400).json({ error: e.message }) }
 })
 
 router.post('/contabilidade/validar', async (req, res) => {

@@ -825,6 +825,8 @@ function periodoMeses(inicioOffset, fimOffset) {
   return { de: isoDia(de), ate: isoDia(ate) }
 }
 const PERIODO_TODAS = { de: '2000-01-01', ate: '2100-12-31' }
+const MESES_PT = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+const rotuloMesContab = ym => `${MESES_PT[Number(String(ym).slice(5, 7)) - 1] || ym} ${String(ym).slice(0, 4)}`
 const PERIODOS_RAPIDOS = [
   { label: 'Todas', get: () => PERIODO_TODAS },
   { label: 'Mês anterior', get: () => periodoMeses(-1, -1) },
@@ -868,6 +870,22 @@ function ContabilidadeTab() {
   const aValidar = dados?.aValidar ?? []
   const semFatura = dados?.semFatura ?? []
   const [validando, setValidando] = useState(null)
+  const fechos = dados?.fechos ?? []
+  const mesesFechados = new Set(fechos.map(f => f.mes))
+  // Faturas de meses já fechados que ainda não seguiram: envio complementar.
+  const complementar = faturas.filter(f => !f.enviada_em && mesesFechados.has(f.data.slice(0, 7)))
+
+  async function reabrir(mes) {
+    if (!await confirmar(`Reabrir ${rotuloMesContab(mes)}? As faturas já enviadas continuam marcadas como enviadas.`)) return
+    try {
+      const r = await apiFetch('/api/crm/contabilidade/reabrir', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mes }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error || 'Falha ao reabrir')
+      await carregar()
+    } catch (e) { toast(friendlyError(e.message), 'error') }
+  }
 
   async function validar(id, incluir) {
     setValidando(id)
@@ -903,16 +921,21 @@ function ContabilidadeTab() {
       const emFalta = Number(r.headers.get('X-Faturas-Em-Falta') || 0)
       if (emFalta) setAviso(`${emFalta} ficheiro(s) não foram incluídos no ZIP. Ver a coluna "Observações" no Resumo.xlsx.`)
 
-      if (faturas.length && await confirmar('ZIP descarregado. Marcar estas faturas como enviadas à contabilidade?')) {
+      // Fecho do mês: marca as faturas exportadas como enviadas e fecha os meses incluídos.
+      const porMes = {}
+      for (const f of faturas) if (!f.enviada_em) porMes[f.data.slice(0, 7)] = (porMes[f.data.slice(0, 7)] || 0) + 1
+      const meses = [...new Set(faturas.map(f => f.data.slice(0, 7)))].sort()
+      const nomes = meses.map(rotuloMesContab).join(', ')
+      if (faturas.length && await confirmar(`ZIP descarregado. Marcar as ${faturas.length} faturas como enviadas e fechar ${meses.length > 1 ? 'os meses' : 'o mês'} ${nomes}? O que entrar depois nesses meses aparece como envio complementar.`)) {
         const despesaIds = [...new Set(faturas.filter(f => f.fonte === 'despesa').map(f => f.registo_id))]
         const documentoIds = [...new Set(faturas.filter(f => f.fonte === 'projeto_documento').map(f => f.registo_id))]
         const m = await apiFetch('/api/crm/contabilidade/marcar-enviadas', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ despesaIds, documentoIds }),
+          body: JSON.stringify({ despesaIds, documentoIds, fecharMeses: meses, porMes }),
         })
         if (!m.ok) throw new Error('ZIP descarregado, mas falhou marcar como enviadas.')
-        toast('Faturas marcadas como enviadas.', 'success')
+        toast(`Faturas enviadas. ${meses.length > 1 ? 'Meses fechados' : 'Mês fechado'}: ${nomes}.`, 'success')
         await carregar()
       }
     } catch (e) { toast(friendlyError(e.message), 'error') }
@@ -964,6 +987,34 @@ function ContabilidadeTab() {
 
       {erro && <ErrorState compact title="Não foi possível carregar as faturas" error={erro} onRetry={carregar} />}
       {aviso && <div className="p-4 bg-warning/10 border border-warning/30 text-warning rounded-xl text-sm">{aviso}</div>}
+
+      {complementar.length > 0 && (
+        <div className="p-4 bg-warning/10 border border-warning/30 rounded-xl text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <p className="font-semibold text-warning">Envio complementar: {complementar.length} fatura(s) de meses já fechados</p>
+            <p className="text-xs text-ink-muted mt-0.5">
+              {[...new Set(complementar.map(f => f.data.slice(0, 7)))].sort().map(rotuloMesContab).join(', ')}. Entraram depois do envio e ainda não seguiram para a contabilidade.
+            </p>
+          </div>
+          <button onClick={() => { setPendentes(true); setPeriodo(PERIODO_TODAS) }}
+            className="shrink-0 px-3 py-1.5 rounded-lg border border-warning/40 text-xs font-medium text-ink hover:bg-warning/15">
+            Ver só por enviar
+          </button>
+        </div>
+      )}
+
+      {fechos.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-ink-muted">Meses fechados:</span>
+          {fechos.slice(0, 12).map(f => (
+            <span key={f.mes} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-success/15 text-success font-medium"
+              title={`Fechado a ${new Date(f.fechado_em).toLocaleDateString('pt-PT')} · ${f.faturas} fatura(s)`}>
+              <Check className="w-3 h-3" /> {rotuloMesContab(f.mes)}
+              <button onClick={() => reabrir(f.mes)} className="ml-0.5 font-normal text-ink-muted hover:text-ink underline">reabrir</button>
+            </span>
+          ))}
+        </div>
+      )}
 
       {aValidar.length > 0 && (
         <div className="p-4 bg-danger/5 border border-danger/30 rounded-xl text-sm">

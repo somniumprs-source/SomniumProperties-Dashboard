@@ -29,6 +29,11 @@ async function ensureColunas() {
     ALTER TABLE despesas ADD COLUMN IF NOT EXISTS enviada_contabilidade_em TIMESTAMPTZ;
     ALTER TABLE projeto_documentos ADD COLUMN IF NOT EXISTS enviada_contabilidade_em TIMESTAMPTZ;
     ALTER TABLE projeto_documentos ADD COLUMN IF NOT EXISTS validado_contabilidade BOOLEAN;
+    CREATE TABLE IF NOT EXISTS contabilidade_fechos (
+      mes TEXT PRIMARY KEY,
+      fechado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      faturas INTEGER NOT NULL DEFAULT 0
+    );
   `)
   colunasOk = true
 }
@@ -271,24 +276,43 @@ export async function listarFaturas({ de, ate, pendentes = false }) {
     projeto: d.imovel_nome || d.negocio_nome || null,
     valor: valorDespesa(d),
   }))
-  return { faturas, porDocumentar, porLer, aValidar, semFatura }
+  const { rows: fechos } = await pool.query(`SELECT mes, fechado_em, faturas FROM contabilidade_fechos ORDER BY mes DESC`)
+  return { faturas, porDocumentar, porLer, aValidar, semFatura, fechos }
 }
 
 /**
- * Marca registos como entregues à contabilidade.
- * @param {{despesaIds?: string[], documentoIds?: string[]}} ids
+ * Marca registos como entregues à contabilidade e, opcionalmente, fecha os meses enviados.
+ * @param {{despesaIds?: string[], documentoIds?: string[], fecharMeses?: string[], porMes?: Object}} ids
  */
 export async function marcarEnviadas(ids) {
   const despesaIds = ids.despesaIds || []
   const documentoIds = ids.documentoIds || []
+  // Meses enviados ficam fechados: o que entrar depois aparece como envio complementar.
+  const fecharMeses = (ids.fecharMeses || []).filter(m => /^\d{4}-\d{2}$/.test(m))
   await ensureColunas()
+  for (const m of fecharMeses) {
+    const n = (ids.porMes && Number(ids.porMes[m])) || 0
+    await pool.query(
+      `INSERT INTO contabilidade_fechos (mes, fechado_em, faturas) VALUES ($1, NOW(), $2)
+       ON CONFLICT (mes) DO UPDATE SET fechado_em = NOW(), faturas = contabilidade_fechos.faturas + EXCLUDED.faturas`,
+      [m, n],
+    )
+  }
   if (despesaIds.length) {
     await pool.query(`UPDATE despesas SET enviada_contabilidade_em = NOW() WHERE id = ANY($1::text[])`, [despesaIds])
   }
   if (documentoIds.length) {
     await pool.query(`UPDATE projeto_documentos SET enviada_contabilidade_em = NOW() WHERE id = ANY($1::text[])`, [documentoIds])
   }
-  return { despesas: despesaIds.length, documentos: documentoIds.length }
+  return { despesas: despesaIds.length, documentos: documentoIds.length, fechados: fecharMeses }
+}
+
+/** Reabre um mês fechado (engano no fecho). */
+export async function reabrirMes(mes) {
+  if (!/^\d{4}-\d{2}$/.test(String(mes))) throw new Error('Mês inválido (AAAA-MM)')
+  await ensureColunas()
+  await pool.query(`DELETE FROM contabilidade_fechos WHERE mes = $1`, [mes])
+  return { reaberto: mes }
 }
 
 // Só ficheiros guardados pelo próprio CRM: Supabase Storage ou /uploads local (dev).
