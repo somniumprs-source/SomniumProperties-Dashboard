@@ -982,6 +982,7 @@ function ContabilidadeTab() {
                   </ul>
                 </div>
                 <div className="flex gap-2 shrink-0">
+                  {d.id.startsWith('d:') && <AnexarFatura despesaId={d.id.split(':')[1]} onFeito={carregar} />}
                   <button disabled={validando === d.id} onClick={() => validar(d.id, true)}
                     className="px-3 py-1 rounded-lg bg-success/10 text-success border border-success/30 text-xs font-medium disabled:opacity-50">Incluir</button>
                   <button disabled={validando === d.id} onClick={() => validar(d.id, false)}
@@ -1002,9 +1003,12 @@ function ContabilidadeTab() {
           <ul className="space-y-2 text-ink">
             {semFatura.map(d => (
               <li key={d.id}>
-                <div className="flex justify-between gap-3">
+                <div className="flex items-center justify-between gap-3">
                   <span className="truncate">{d.data} · {d.descricao}{d.projeto ? ` · ${d.projeto}` : ''}</span>
-                  <span className="num shrink-0">{EUR2(d.valor)}</span>
+                  <span className="flex items-center gap-3 shrink-0">
+                    <span className="num">{EUR2(d.valor)}</span>
+                    <AnexarFatura despesaId={d.id} onFeito={carregar} />
+                  </span>
                 </div>
                 <ul className="text-xs text-ink-muted list-disc ml-4">
                   {d.motivos.map((m, i) => <li key={i}>{m}</li>)}
@@ -1039,13 +1043,16 @@ function ContabilidadeTab() {
           </p>
           <ul className="space-y-1 text-ink">
             {porDocumentar.map(d => (
-              <li key={d.id} className="flex justify-between gap-3">
+              <li key={d.id} className="flex items-center justify-between gap-3">
                 <span className="truncate">{d.data} · {d.descricao}{d.projeto ? ` · ${d.projeto}` : ''}</span>
-                <span className="num shrink-0">{EUR2(d.valor)}</span>
+                <span className="flex items-center gap-3 shrink-0">
+                  <span className="num">{EUR2(d.valor)}</span>
+                  <AnexarFatura despesaId={d.id} onFeito={carregar} />
+                </span>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-ink-muted">Anexa o documento em Despesas (ou na aba Faturas do projeto).</p>
+          <p className="mt-2 text-xs text-ink-muted">Anexa aqui a fatura: a IA lê-a e, se tiver o NIF da empresa, passa para Faturas.</p>
         </div>
       )}
 
@@ -1104,6 +1111,35 @@ function ContabilidadeTab() {
         </ScrollableTable>
       </div>
     </>
+  )
+}
+
+// Anexa um documento à despesa sem sair da aba Contabilidade; a IA lê-o e a lista recarrega.
+function AnexarFatura({ despesaId, onFeito }) {
+  const toast = useToast()
+  const [aEnviar, setAEnviar] = useState(false)
+  async function enviar(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !despesaId) return
+    setAEnviar(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const r = await apiFetch(`/api/crm/despesas/${despesaId}/upload`, { method: 'POST', body: fd })
+      const d = await r.json()
+      if (!r.ok || d.error) throw new Error(d.error || 'Não foi possível enviar o ficheiro.')
+      avisarLeitura(toast, d)
+      toast('Fatura anexada. A lista foi actualizada.', 'success')
+      onFeito?.()
+    } catch (err) { toast(friendlyError(err.message || 'Não foi possível enviar o ficheiro.'), 'error') }
+    finally { setAEnviar(false) }
+  }
+  return (
+    <label className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-line text-xs font-medium cursor-pointer ${aEnviar ? 'opacity-50 pointer-events-none' : 'hover:bg-surface-muted'}`}>
+      <Upload className="w-3.5 h-3.5" /> {aEnviar ? 'A ler fatura…' : 'Anexar fatura'}
+      <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic" className="hidden" onChange={enviar} disabled={aEnviar} />
+    </label>
   )
 }
 
