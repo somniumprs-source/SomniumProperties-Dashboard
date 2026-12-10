@@ -6,23 +6,14 @@ import { EASE, DURATION, pageVariants as variants } from '../../lib/motion.js'
 
 export const EASE_OUT = EASE.entry
 
-// Secções com abas próprias por rota (ex.: /administracao/agenda) animam só o
-// conteúdo da aba; a página-mãe (cabeçalho + abas) fica fixa.
-const SECCOES_COM_ABAS = ['/administracao']
-
 // Nome mostrado no carregamento, pela secção do endereço.
 const NOMES = {
   '': 'Dashboard', crm: 'Departamento Comercial', projectos: 'Departamento de Obras',
   financeiro: 'Departamento Financeiro', marketing: 'Departamento de Marketing',
-  administracao: 'Administração', alertas: 'Alertas', admin: 'Administração', metricas: 'Métricas',
+  administracao: 'Administração', alertas: 'Alertas', admin: 'Administração',
 }
 export function nomeDaSeccao(pathname) {
   return NOMES[pathname.split('/')[1] || ''] || 'A carregar'
-}
-
-function chaveDaPagina(pathname) {
-  const sec = SECCOES_COM_ABAS.find(p => pathname === p || pathname.startsWith(p + '/'))
-  return sec || pathname
 }
 
 /**
@@ -31,7 +22,7 @@ function chaveDaPagina(pathname) {
  */
 export function PageTransition() {
   const location = useLocation()
-  const key = chaveDaPagina(location.pathname)
+  const key = location.pathname
   return (
     <>
       <AnimatePresence mode="wait" initial={false}>

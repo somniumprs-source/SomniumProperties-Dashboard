@@ -24,8 +24,6 @@ function RedirectComQuery({ to }) {
 const Financeiro  = lazy(() => import('./pages/Financeiro.jsx').then(m => ({ default: m.Financeiro })))
 const Alertas     = lazy(() => import('./pages/Alertas.jsx').then(m => ({ default: m.Alertas })))
 const CRM         = lazy(() => import('./pages/CRM.jsx').then(m => ({ default: m.CRM })))
-const Operacoes   = lazy(() => import('./pages/Operacoes.jsx').then(m => ({ default: m.Operacoes })))
-const Metricas    = lazy(() => import('./pages/Metricas.jsx').then(m => ({ default: m.Metricas })))
 const Projectos   = lazy(() => import('./pages/Projectos.jsx').then(m => ({ default: m.Projectos })))
 const ProjectoDetalhe = lazy(() => import('./pages/ProjectoDetalhe.jsx').then(m => ({ default: m.ProjectoDetalhe })))
 const ProjectosCalendario = lazy(() => import('./pages/ProjectosCalendario.jsx').then(m => ({ default: m.ProjectosCalendario })))
@@ -131,14 +129,14 @@ function AppRoutes() {
             <Route path="/projectos/calendario" element={<ErrorBoundary><ProjectosCalendario /></ErrorBoundary>} />
             <Route path="/projectos/:id" element={<ErrorBoundary><ProjectoDetalhe /></ErrorBoundary>} />
             <Route path="/financeiro" element={<ErrorBoundary><Financeiro /></ErrorBoundary>} />
-            <Route path="/operacoes" element={<RedirectComQuery to="/administracao/operacoes" />} />
+            <Route path="/operacoes" element={<Navigate to="/administracao/agenda" replace />} />
             <Route path="/agenda" element={<RedirectComQuery to="/administracao/agenda" />} />
             <Route path="/marketing" element={<ErrorBoundary><Marketing /></ErrorBoundary>} />
-            <Route path="/metricas" element={<ErrorBoundary><Metricas /></ErrorBoundary>} />
+            <Route path="/metricas" element={<Navigate to="/" replace />} />
             <Route path="/alertas" element={<ErrorBoundary><Alertas /></ErrorBoundary>} />
             <Route path="/administracao" element={<ErrorBoundary><Administracao /></ErrorBoundary>}>
               <Route index element={<Navigate to="sop" replace />} />
-              <Route path="operacoes" element={<Operacoes embutido />} />
+              <Route path="operacoes" element={<Navigate to="/administracao/agenda" replace />} />
               <Route path="agenda" element={<Agenda embutido />} />
               <Route path="relatorios" element={<RelatoriosAdmin />} />
               <Route path="sop" element={<AdministracaoSOP />} />

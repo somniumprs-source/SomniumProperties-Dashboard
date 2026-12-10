@@ -227,6 +227,8 @@ export function Agenda({ embutido = false }) {
           </div>
         </div>
 
+        {!loading && tab !== 'preparacao' && <HorasSemana tarefas={daAgenda} />}
+
         {!loading && porAprovar.length > 0 && tab !== 'preparacao' && (
           <PorAprovar lista={porAprovar} agenda={daAgenda} aprovar={aprovar} eliminar={eliminar} eliminarVarias={eliminarVarias} accao={accao} abrir={setModal} />
         )}
@@ -256,6 +258,34 @@ function linkFicha(investidorId, dia) {
   if (investidorId) p.set('detail', investidorId)
   return `/crm?${p}`
 }
+// Horas da semana corrente por pessoa (substitui a antiga aba Operações,
+// retirada a 10/12/2026). As horas são as da duração de cada tarefa; uma
+// tarefa partilhada conta por inteiro para cada um, como fazia a Operações.
+function HorasSemana({ tarefas }) {
+  const ini = isoDia(segunda(new Date())), fim = isoDia(maisDias(segunda(new Date()), 6))
+  const porPessoa = FUNCIONARIOS.map(nome => {
+    const daSemana = tarefas.filter(t => {
+      const d = diaDaTarefa(t), h = Number(t.tempo_horas)
+      return d && d >= ini && d <= fim && h > 0 && h <= 24 && (t.funcionario || '').includes(nome)
+    })
+    const total = daSemana.reduce((s, t) => s + Number(t.tempo_horas), 0)
+    const feitas = daSemana.filter(concluida).reduce((s, t) => s + Number(t.tempo_horas), 0)
+    return { nome, total, feitas }
+  })
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-line bg-surface-raised px-4 py-3">
+      <p className="text-overline uppercase text-ink-muted">Horas desta semana</p>
+      {porPessoa.map(p => (
+        <p key={p.nome} className="text-sm text-ink">
+          <span className="font-semibold">{p.nome.split(' ')[0]}</span>{' '}
+          <span className="tabular-nums">{HRS(p.total)}</span>
+          <span className="text-ink-muted"> agendadas, <span className="tabular-nums">{HRS(p.feitas)}</span> concluídas</span>
+        </p>
+      ))}
+    </div>
+  )
+}
+
 // Dia local da tarefa (o início vem em UTC).
 function diaDaTarefa(t) {
   const s = String(t?.inicio || '')

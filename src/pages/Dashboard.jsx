@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { BookOpen, Construction, Megaphone, Handshake, Wallet } from 'lucide-react'
+import { BookOpen, Construction, Handshake, Wallet } from 'lucide-react'
 import { Header } from '../components/layout/Header.jsx'
 import { ErrorState } from '../components/ui/ErrorState.jsx'
 import { ComercialDashboard } from '../components/dashboard/ComercialDashboard.jsx'
@@ -18,7 +18,6 @@ const DEPT_TABS = [
   { key: 'comercial',  label: 'Departamento Comercial',    icon: Handshake },
   { key: 'obras',      label: 'Departamento de Obras',     icon: Construction },
   { key: 'financeiro', label: 'Departamento Financeiro',   icon: Wallet },
-  { key: 'marketing',  label: 'Departamento de Marketing', icon: Megaphone },
 ]
 
 const REFRESH_INTERVAL_MS = 30_000
@@ -177,15 +176,6 @@ export function Dashboard() {
         {dept === 'financeiro' && <FinanceiroDashboard data={dashData} finKpis={finKpis} analises={analises} periodo={periodo} onPeriodo={setPeriodo} />}
         {dept === 'glossario' && <Glossario />}
 
-        {dept === 'marketing' && (
-          <div className="flex flex-col items-center justify-center text-center py-16 rounded-2xl border border-dashed border-line  bg-surface-raised ">
-            <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-3 bg-surface-muted">
-              <Megaphone className="w-6 h-6 text-ink-muted" />
-            </div>
-            <p className="text-sm font-semibold text-ink ">Departamento de Marketing em espera</p>
-            <p className="text-xs text-ink-muted mt-1 max-w-sm">Por decisão de 3 de novembro, não há indicadores ativos. As origens dos contactos continuam a ser guardadas.</p>
-          </div>
-        )}
       </div>
     </FichaProvider>
   )
