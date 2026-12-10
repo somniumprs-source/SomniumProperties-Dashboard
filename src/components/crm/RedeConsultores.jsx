@@ -1,18 +1,20 @@
 /**
- * Rede de consultores (Administração > Chamadas): painel da classificação de
- * consultores — consultores por classe, oportunidades enviadas e qualificadas
- * por mês, progressão até negócio, contribuição para o objetivo anual e a
- * lista "a rever" (sugestões da plataforma, que o associado decide). Também
- * os parâmetros do modelo (versionados: cada gravação cria uma versão nova).
+ * Rede de consultores (classificação de consultores), em dois sítios:
+ * - PainelRedeConsultores: indicadores da rede (classes, oportunidades por mês,
+ *   progressão até negócio, objetivo anual), em Dashboard › Comercial › Consultores.
+ * - ClassificacaoConsultores: a lista "a rever" (sugestões da plataforma, que o
+ *   associado decide) e os parâmetros do modelo (versionados), em Departamento
+ *   Comercial › Consultores › Classificação.
+ * Até 10/12/2026 vivia em Administração › Avaliação de calls.
  */
 import { useState, useEffect } from 'react'
 import { Loader2, Save, AlertCircle } from 'lucide-react'
-import { apiFetch } from '../lib/api.js'
-import { useToast } from '../components/ui/Toast.jsx'
-import { friendlyError } from '../lib/friendlyError.js'
-import { KpiCard } from '../components/ui/KpiCard.jsx'
-import { inputClass } from '../components/crm/RegistoManualFieldset.jsx'
-import { CRITERIOS, comPadrao } from '../db/classificacaoConsultorCalc.js'
+import { apiFetch } from '../../lib/api.js'
+import { useToast } from '../ui/Toast.jsx'
+import { friendlyError } from '../../lib/friendlyError.js'
+import { KpiCard } from '../ui/KpiCard.jsx'
+import { inputClass } from './RegistoManualFieldset.jsx'
+import { CRITERIOS, comPadrao } from '../../db/classificacaoConsultorCalc.js'
 
 const ORDEM_CLASSES = ['A', 'B', 'C', 'D', 'Pendente', 'Sem avaliação']
 const TIPO_SUGESTAO = {
@@ -29,7 +31,7 @@ function Painel({ p }) {
         <KpiCard label={`Fix and Flip ${p.objetivo.ano}`} value={`${p.objetivo.fix_flip.feitos} / ${p.objetivo.fix_flip.meta}`} sub={`${p.objetivo.fix_flip.da_rede} vindos da rede`} />
         <KpiCard label={`Wholesaling ${p.objetivo.ano}`} value={`${p.objetivo.wholesaling.feitos} / ${p.objetivo.wholesaling.meta}`} sub={`${p.objetivo.wholesaling.da_rede} vindos da rede`} />
         <KpiCard label="Oportunidades da rede" value={p.progressao.enviadas} sub={`${p.progressao.proposta} chegaram a proposta`} />
-        <KpiCard label="Consultores a rever" value={p.a_rever.length} sub="sugestões por decidir" />
+        <KpiCard label="Consultores a rever" value={p.a_rever.length} sub="decidir em Comercial › Consultores" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -72,23 +74,28 @@ function Painel({ p }) {
         <p className="text-[11px] text-ink-muted mt-1">Com poucos casos não se tiram taxas de conversão: os números são contagens.</p>
       </div>
 
-      <div className="rounded-xl border border-line bg-surface-raised p-4">
-        <h4 className="text-sm font-semibold text-ink mb-2">A rever</h4>
-        {p.a_rever.length === 0
-          ? <p className="text-xs text-ink-muted">Nada a rever.</p>
-          : (
-            <ul className="divide-y divide-line">
-              {p.a_rever.map((s, i) => (
-                <li key={i} className="py-1.5 flex items-center gap-2 text-xs">
-                  <span className="px-1.5 py-0.5 rounded bg-surface-muted text-ink-muted shrink-0">{TIPO_SUGESTAO[s.tipo] || s.tipo}</span>
-                  <span className="font-semibold text-ink shrink-0">{s.nome}</span>
-                  <span className="text-ink-muted">{s.texto}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        <p className="text-[11px] text-ink-muted mt-2">A plataforma sugere; quem decide é o associado. As sugestões também entram na Agenda como "Por aprovar".</p>
-      </div>
+    </div>
+  )
+}
+
+function ARever({ lista }) {
+  return (
+    <div className="rounded-xl border border-line bg-surface-raised p-4">
+      <h4 className="text-sm font-semibold text-ink mb-2">A rever</h4>
+      {lista.length === 0
+        ? <p className="text-xs text-ink-muted">Nada a rever.</p>
+        : (
+          <ul className="divide-y divide-line">
+            {lista.map((s, i) => (
+              <li key={i} className="py-1.5 flex items-center gap-2 text-xs">
+                <span className="px-1.5 py-0.5 rounded bg-surface-muted text-ink-muted shrink-0">{TIPO_SUGESTAO[s.tipo] || s.tipo}</span>
+                <span className="font-semibold text-ink shrink-0">{s.nome}</span>
+                <span className="text-ink-muted">{s.texto}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      <p className="text-[11px] text-ink-muted mt-2">A plataforma sugere; quem decide é o associado. As sugestões também entram na Agenda como "Por aprovar".</p>
     </div>
   )
 }
@@ -163,12 +170,10 @@ function Parametros({ inicial, versao, onSaved }) {
   )
 }
 
-export function AdministracaoRedeConsultores() {
-  const [vista, setVista] = useState('painel')
+function useRede() {
   const [painel, setPainel] = useState(null)
   const [params, setParams] = useState(null)
   const [erro, setErro] = useState('')
-
   async function carregar() {
     try {
       const [rp, rq] = await Promise.all([apiFetch('/api/crm/rede-consultores'), apiFetch('/api/crm/parametros-classificacao')])
@@ -178,18 +183,33 @@ export function AdministracaoRedeConsultores() {
     } catch (e) { setErro(friendlyError(e.message)) }
   }
   useEffect(() => { carregar() }, [])
+  return { painel, params, erro, carregar }
+}
 
+function Estado({ erro, carregando }) {
+  if (erro) return <p className="text-sm text-danger flex items-center gap-1.5"><AlertCircle className="w-4 h-4" />{erro}</p>
+  if (carregando) return <div className="py-10 text-center text-ink-muted"><Loader2 className="w-5 h-5 animate-spin inline" /></div>
+  return null
+}
+
+export function PainelRedeConsultores() {
+  const { painel, erro } = useRede()
+  return painel ? <Painel p={painel} /> : <Estado erro={erro} carregando />
+}
+
+export function ClassificacaoConsultores() {
+  const [vista, setVista] = useState('arever')
+  const { painel, params, erro, carregar } = useRede()
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        {[['painel', 'Painel da rede'], ['parametros', 'Parâmetros']].map(([k, l]) => (
+        {[['arever', 'A rever'], ['parametros', 'Parâmetros']].map(([k, l]) => (
           <button key={k} type="button" onClick={() => setVista(k)}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg border ${vista === k ? 'bg-surface-raised border-ink text-ink' : 'border-line text-ink-muted hover:text-ink'}`}>{l}</button>
         ))}
       </div>
-      {erro && <p className="text-sm text-danger flex items-center gap-1.5"><AlertCircle className="w-4 h-4" />{erro}</p>}
-      {!painel && !erro && <div className="py-10 text-center text-ink-muted"><Loader2 className="w-5 h-5 animate-spin inline" /></div>}
-      {painel && vista === 'painel' && <Painel p={painel} />}
+      <Estado erro={erro} carregando={!painel} />
+      {painel && vista === 'arever' && <ARever lista={painel.a_rever} />}
       {params && vista === 'parametros' && <Parametros inicial={params.valores} versao={params.versao} onSaved={carregar} />}
     </div>
   )

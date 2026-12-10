@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Building2, Users, Handshake } from 'lucide-react'
 import { EUR } from '../../constants.js'
 import { POR_MEDIR } from '../../lib/catalogoMetricas.js'
+import { PainelRedeConsultores } from '../crm/RedeConsultores.jsx'
 import { Subdivisoes, Bloco, Numeros, PrecisaAcao, RankList, fmtNum, pctOuNulo, numOuNulo } from './_shared.jsx'
 import { Indicador, PorMedir } from './Indicador.jsx'
 import { PeriodSelector } from './PeriodSelector.jsx'
@@ -139,6 +140,9 @@ export function ComercialDashboard({ data: d, comKpis, alertas, periodo, onPerio
             <RankList rows={co.premium} valueFmt={(v) => (v ? EUR(v) : '—')} />
           </Bloco>
         )}
+        <Bloco titulo="Rede de consultores" nota="classificação de consultores">
+          <PainelRedeConsultores />
+        </Bloco>
       </>}
 
       <PorMedir ids={POR_MEDIR.comercial[sub]} />

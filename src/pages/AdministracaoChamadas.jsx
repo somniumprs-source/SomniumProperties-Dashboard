@@ -4,8 +4,8 @@
  * de todas as chamadas (Cold/Discovery/Close/Pivot) no período seleccionado.
  * O preenchimento de cada chamada acontece na ficha do consultor
  * (FollowUpsSection/GravacaoCard) — esta aba é só leitura.
- * A vista "Investidores" (SOP 4) vive em AdministracaoChamadasInvestidores.jsx e a
- * "Rede de consultores" (classificação de consultores) em AdministracaoRedeConsultores.jsx.
+ * A vista "Investidores" (SOP 23) vive em AdministracaoChamadasInvestidores.jsx. A
+ * "Rede de consultores" saiu daqui a 10/12/2026 (components/crm/RedeConsultores.jsx).
  */
 import { useState, useEffect, useMemo } from 'react'
 import { Phone, TrendingUp, Target, Award, Clock, Handshake, AlertCircle } from 'lucide-react'
@@ -16,7 +16,6 @@ import { TIPO_CHAMADA_LABEL, TIPO_CHAMADA_COLOR, bandaScorecard, fmtDate, result
 import { dotClass } from '../lib/statusTone.js'
 import { useUrlState } from '../hooks/useUrlState.js'
 import { AdministracaoChamadasInvestidores } from './AdministracaoChamadasInvestidores.jsx'
-import { AdministracaoRedeConsultores } from './AdministracaoRedeConsultores.jsx'
 
 const hoje = () => new Date().toISOString().slice(0, 10)
 const diasAtras = n => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
@@ -191,10 +190,11 @@ function AvaliacaoConsultores() {
   )
 }
 
-const AREAS = ['Consultores', 'Investidores', 'Rede de consultores']
+const AREAS = ['Consultores', 'Investidores']
 
 export function AdministracaoChamadas() {
-  const [area, setArea] = useUrlState('area', 'Consultores')
+  const [areaUrl, setArea] = useUrlState('area', 'Consultores')
+  const area = AREAS.includes(areaUrl) ? areaUrl : 'Consultores'
   return (
     <div className="space-y-4">
       <div className="inline-flex rounded-lg border border-line bg-surface-raised p-0.5">
@@ -205,9 +205,7 @@ export function AdministracaoChamadas() {
           </button>
         ))}
       </div>
-      {area === 'Investidores' ? <AdministracaoChamadasInvestidores />
-        : area === 'Rede de consultores' ? <AdministracaoRedeConsultores />
-        : <AvaliacaoConsultores />}
+      {area === 'Investidores' ? <AdministracaoChamadasInvestidores /> : <AvaliacaoConsultores />}
     </div>
   )
 }

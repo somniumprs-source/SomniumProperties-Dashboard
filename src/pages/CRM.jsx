@@ -16,6 +16,7 @@ import { EmptyState } from '../components/ui/EmptyState.jsx'
 import { ErrorState } from '../components/ui/ErrorState.jsx'
 import { Building2, UserCheck, HardHat, ChevronLeft, ChevronRight, Phone, MessageCircle, Wallet, AlertTriangle, Clock as Clock3, Plus, RefreshCw, HandCoins, Radar, Handshake, CalendarClock } from 'lucide-react'
 import { OportunidadesPanel } from '../components/crm/OportunidadesPanel.jsx'
+import { ClassificacaoConsultores } from '../components/crm/RedeConsultores.jsx'
 import { ContactosDoDia, hojeLocal } from '../components/crm/ContactosDoDia.jsx'
 import { Tabs } from '../components/ui/Tabs.jsx'
 import { Button } from '../components/ui/Button.jsx'
@@ -1183,7 +1184,7 @@ export function CRM() {
             setEditing(null)
             if (key !== tab) setFilters({})
             const relatorioOnlyCertasTabs = view === 'relatorio' && key !== 'Consultores' && key !== 'Investidores'
-            if (relatorioOnlyCertasTabs) setView('kanban')
+            if (relatorioOnlyCertasTabs || (view === 'classificacao' && key !== 'Consultores')) setView('kanban')
           }}
         />
 
@@ -1246,6 +1247,12 @@ export function CRM() {
                       Relatório
                     </button>
                   )}
+                  {tab === 'Consultores' && (
+                    <button onClick={() => setView('classificacao')}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${view === 'classificacao' ? 'bg-surface-raised text-ink shadow-sm' : 'text-ink-muted'}`}>
+                      Classificação
+                    </button>
+                  )}
                 </div>
               )}
               <Button onClick={() => setEditing({})} icon={Plus}>Novo</Button>
@@ -1306,6 +1313,7 @@ export function CRM() {
           ) : (<>
 
             {/* Relatório View */}
+            {!loading && editing === null && view === 'classificacao' && tab === 'Consultores' && <ClassificacaoConsultores />}
             {!loading && editing === null && view === 'relatorio' && tab === 'Consultores' && (
               <RelatorioConsultores />
             )}
