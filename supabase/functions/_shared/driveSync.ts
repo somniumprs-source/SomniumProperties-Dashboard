@@ -18,27 +18,38 @@ import { Buffer } from "node:buffer";
 import pool from "./pg.ts";
 import { getGoogleAuth, isGoogleConfigured } from "./googleAuth.ts";
 
-const PIPELINE_FOLDER_ID = Deno.env.get("DRIVE_PIPELINE_FOLDER_ID") || "1FT6uIpAad7R_XnGO1rHU1uLTsR-xOtFK";
+// Estrutura da Drive reorganizada a 2026-12-10 (scripts/drive-reorg-*). IDs fixos:
+// pasta de cada imovel vive numa das 6 fases de "Somnium Properties/01 Imoveis".
+const FASE_EM_ANALISE   = '1QSbFaNEK8Somef_6OykcVi4M_0sDtBN4'
+const FASE_EM_NEGOCIACAO = '10KW4E2WsIdZ_ogLi_-9_Jv03iyxNWRVm'
+const FASE_EM_EXECUCAO  = '1QSPpRVEFK7xRRbBS-HTDV493Twyb4Yw_'
+const FASE_DESCARTADOS  = '1_M-Xy8lbHuk2Fo7AfZ1zfp74HSu5pOmI'
+const PIPELINE_FOLDER_ID = '1v21YvIPNxJZTmKEj6Gzx8Pv4UucuIshg'         // 01 Imoveis
+const INVESTIDORES_FOLDER_ID = '1m4-aLrJrS2ILELYRdOOu-BP7R3IT_rQf'     // 02 Investidores
+const EMPRESA_LEGAL_FOLDER_ID = '1fYoToMapBGIsAzZ1X01sQBRjrmrFCKDY'    // 04 Empresa/Legal
+const EMPRESA_FINANCEIRO_FOLDER_ID = '13BrA20ru8Cr4lFQIy-zohKGrGbsKP3WH' // 04 Empresa/Financeiro
+const ARQUIVO_MORTO_FOLDER_ID = '1L059765qXo4rDMf5Sxj4VbEQEomMDNkV'    // 99 Arquivo Morto
 
-// Mapeamento estado CRM → ID da pasta no Drive
+// Mapeamento estado CRM -> pasta de fase no Drive
 const ESTADO_FOLDER_MAP = {
-  'Adicionado':                     '1JeSnIFus-ZOEzkqS-wXeYx6a50MRle5K',
-  'Chamada Não Atendida':           '1y19JbJHojeQJUsrGAJdYy8WRO5li_Eur',
-  'Pendentes':                      '1aeeCXWU6Wm1RAwDPK5egzKpyrqJnDCl8',
-  'Necessidade de Visita':          '1Oh4dU1eUku-PTMgdytos0gYHt8ajmWy6',
-  'Visita Marcada':                 '1rnnguah42TZUAfKcMqFxlC2q_uTP_WqD',
-  'Estudo de VVR':                  '1dU2wxAx9c0qYynPitFYPd7SsKr-go16-',
-  'Criar Proposta ao Proprietário': '13nKzAWyGCZSqbOJc77yM7rTm1iFdvGq3',
-  'Enviar proposta ao Proprietário':'1NQO9nb69Jm5FmWcJNgBbxScLACdi2L_t',
-  'Em negociação':                  '1hsaQF7FGIRzZVTPXP2s4l0WG7XAs85sl',
-  'Proposta aceite':                '1lEAKei9viJ44LZyi7Ob5QXnvJqigVuj2',
-  'Enviar proposta ao investidor':  '1v79KPdvTF0HorZWMfYVdVWkDYviCfiF0',
-  'Follow Up após proposta':        '16EqJfhbTp26iXG7YN6r1Ro2yR6BQY_EC',
-  'Follow UP':                      '10iwPgF6ULwllONutkMGXxsEW-ouAOofR',
-  'Wholesaling':                    '1jRaZXia5LAIwImN4SlDdDfszDlI86jI5',
-  'CAEP':                           '1hPJDDwB_0lGI7QeVbouitD9r6ydXtCWB',
-  'Fix and Flip':                   '1gtjKXT9zGJpTW9c0KV1uh4OSb1vcPAEN',
-  'Não interessa':                  '13CobsbcEv8x33TDgzcdzv4c4Nn95IX9Q',
+  'Pré-aprovação':                  FASE_EM_ANALISE,
+  'Adicionado':                     FASE_EM_ANALISE,
+  'Chamada Não Atendida':           FASE_EM_ANALISE,
+  'Pendentes':                      FASE_EM_ANALISE,
+  'Necessidade de Visita':          FASE_EM_ANALISE,
+  'Visita Marcada':                 FASE_EM_ANALISE,
+  'Estudo de VVR':                  FASE_EM_ANALISE,
+  'Criar Proposta ao Proprietário': FASE_EM_NEGOCIACAO,
+  'Enviar proposta ao Proprietário':FASE_EM_NEGOCIACAO,
+  'Em negociação':                  FASE_EM_NEGOCIACAO,
+  'Proposta aceite':                FASE_EM_NEGOCIACAO,
+  'Enviar proposta ao investidor':  FASE_EM_NEGOCIACAO,
+  'Follow Up após proposta':        FASE_EM_NEGOCIACAO,
+  'Wholesaling':                    FASE_EM_EXECUCAO,
+  'CAEP':                           FASE_EM_EXECUCAO,
+  'Fix and Flip':                   FASE_EM_EXECUCAO,
+  'Follow UP':                      FASE_DESCARTADOS,
+  'Não interessa':                  FASE_DESCARTADOS,
 }
 
 function getDrive() {
@@ -96,7 +107,7 @@ const DOC_SUBFOLDER_MAP = {
 }
 
 // Pasta de topo para comprovativos de despesas sem imóvel associado.
-let financeiroGeralFolderId = Deno.env.get("DRIVE_FINANCEIRO_FOLDER_ID") || null
+let financeiroGeralFolderId = EMPRESA_FINANCEIRO_FOLDER_ID
 
 function escapeQ(s) {
   return String(s).replace(/'/g, "\\'")
@@ -176,7 +187,7 @@ async function ensureFinanceiroGeralFolder(drive) {
 let elementosApagadosFolderId: string | null = null
 async function ensureElementosApagadosFolder(drive) {
   if (elementosApagadosFolderId) return elementosApagadosFolderId
-  elementosApagadosFolderId = await ensureSubfolder(drive, PIPELINE_FOLDER_ID, 'Elementos apagados do CRM')
+  elementosApagadosFolderId = await ensureSubfolder(drive, ARQUIVO_MORTO_FOLDER_ID, 'Elementos apagados do CRM')
   return elementosApagadosFolderId
 }
 
@@ -209,7 +220,7 @@ export async function moverParaElementosApagados(fileId: string | null): Promise
 // Pasta de topo para os investidores. DRIVE_INVESTIDORES_FOLDER_ID é opcional —
 // sem ela, cria/usa uma subpasta "Investidores" dentro do pipeline (mesmo
 // padrão de ensureFinanceiroGeralFolder).
-let investidoresRootFolderId = Deno.env.get("DRIVE_INVESTIDORES_FOLDER_ID") || null
+let investidoresRootFolderId = INVESTIDORES_FOLDER_ID
 async function ensureInvestidoresRootFolder(drive) {
   if (investidoresRootFolderId) return investidoresRootFolderId
   investidoresRootFolderId = await ensureSubfolder(drive, PIPELINE_FOLDER_ID, 'Investidores')
@@ -328,7 +339,7 @@ export async function uploadDocumentoEmpresa(categoria, bytes, fileName, mimeTyp
   const drive = getDrive()
   if (!drive) return null
   try {
-    if (!documentacaoEmpresaFolderId) documentacaoEmpresaFolderId = await ensureSubfolder(drive, PIPELINE_FOLDER_ID, 'Documentação Empresa')
+    if (!documentacaoEmpresaFolderId) documentacaoEmpresaFolderId = EMPRESA_LEGAL_FOLDER_ID
     const folderId = await ensureSubfolder(drive, documentacaoEmpresaFolderId, categoria || 'Outros')
     return await uploadBytesToFolder(drive, folderId, bytes, fileName, mimeType || 'application/octet-stream', { dedup: false })
   } catch (e) {
