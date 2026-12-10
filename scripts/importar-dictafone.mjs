@@ -3,7 +3,7 @@
 //
 //   node importar-dictafone.mjs copiar   -> copia as gravações novas cujo título é o
 //                                           nome de um investidor do CRM para
-//                                           ~/Desktop/gravações Somnium Properties/Investidores
+//                                           ~/Documents/Somnium Properties/Gravacoes/Investidores
 //   node importar-dictafone.mjs semana   -> (sexta) envia para o CRM os áudios da semana
 //                                           (segunda a sexta), ligados à call agendada com
 //                                           o investidor. Transcrição e análise SOP 23 ficam
@@ -21,7 +21,7 @@ import { execFileSync } from 'node:child_process'
 const HOME = os.homedir()
 const VM_DIR = path.join(HOME, 'Library/Group Containers/group.com.apple.VoiceMemos.shared/Recordings')
 const VM_DB = path.join(VM_DIR, 'CloudRecordings.db')
-const DESTINO = process.env.DESTINO_DIR || path.join(HOME, 'Desktop/gravações Somnium Properties/Investidores')
+const DESTINO = process.env.DESTINO_DIR || path.join(HOME, 'Documents/Somnium Properties/Gravacoes/Investidores')
 const ESTADO = process.env.ESTADO_FILE || path.join(HOME, '.somnium-dictafone-estado.json')
 const API = (process.env.SOMNIUM_API_BASE || 'https://mjgusjuougzoeiyavsor.supabase.co/functions/v1').replace(/\/$/, '') + '/crm'
 const KEY = process.env.INTERNAL_API_KEY || ''
