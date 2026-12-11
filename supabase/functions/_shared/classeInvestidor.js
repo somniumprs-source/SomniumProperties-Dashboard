@@ -1,4 +1,4 @@
-// Classificação A–D de investidores (SOP 4 e SOP 23 v2.1, secções 4.10 e 4.11).
+// Classificação A–D de investidores (SOP 23 v3.1, secção 4.4).
 //
 // Fonte única da regra: scorecard de qualificação (6 critérios de 0 a 2,
 // total de 0 a 12), conversão total → classe, elegibilidade para apresentação
@@ -14,14 +14,26 @@
 //
 // NÃO repetir limiares noutros ficheiros: importar daqui.
 
+// Scorecard de qualificação do SOP 23 v3.1 (4.4): 6 critérios de 0 a 2. A
+// experiência passou a campo e deixou de pontuar. As chaves `capital` e
+// `decisor` mantêm-se da v2.1 (mesmo sentido); as restantes são novas.
+export const VERSAO_SCORECARD = '3.1'
 export const CRITERIOS_DISCOVERY = [
-  { chave: 'capital', label: 'Tem o dinheiro?', niveis: ['Não, depende de algo', 'Em breve, com data', 'Sim, já'] },
-  { chave: 'via', label: 'Sabe como quer investir?', niveis: ['Não sabe', 'Tem ideia, mas pouco clara', 'Sim, sabe exactamente'] },
-  { chave: 'objetivo', label: 'Sabe o que quer ganhar?', niveis: ['Não', 'Sim, sem prazo', 'Sim, com prazo'] },
-  { chave: 'urgencia', label: 'Tem pressa?', niveis: ['Não', 'Alguma', 'Sim, com motivo concreto'] },
-  { chave: 'experiencia', label: 'Já investiu antes?', niveis: ['Nunca, e desconfia', 'Pouco, mas está aberto', 'Sim, ou confia em nós'] },
-  { chave: 'decisor', label: 'Decide sozinho?', niveis: ['Não, e quem decide não falou connosco', 'Decide com alguém que não esteve', 'Sim, ou o outro decisor esteve presente'] },
+  { chave: 'capital', label: 'Capital', niveis: ['Depende de algo sem data', 'Disponível com data', 'Disponível hoje'] },
+  { chave: 'objetivo_urgencia', label: 'Objetivo e urgência', niveis: ['Vago', 'Concreto, sem gatilho', 'Concreto, com gatilho'] },
+  { chave: 'perfil', label: 'Perfil coerente', niveis: ['Indefinido', 'Escolhido, sinais não batem', 'Claro e coerente com os sinais'] },
+  { chave: 'expectativa', label: 'Expectativa', niveis: ['Incompatível com a gama interna', 'Por apurar ou próxima', 'Dentro da gama interna'] },
+  { chave: 'decisor', label: 'Decisor', niveis: ['Ausente e sem acesso', 'Partilhado, vem à Close Call', 'Decide sozinho'] },
+  { chave: 'compromisso', label: 'Compromisso', niveis: ['Recusou o teste', 'Aceitou, por cumprir', 'Cumprido'] },
 ]
+// Gama interna de retorno e de divisão de lucro: pendente no SOP 23 v3.1 (4.4).
+// Até estar definida por escrito, a Expectativa vale 1 ("por apurar"), decisão
+// de 10/12/2026. Quando existir, passar a true e a nota passa a ser avaliada.
+export const GAMA_INTERNA_DEFINIDA = false
+export const NOTA_EXPECTATIVA_SEM_GAMA = 1
+// Scorecard gravado com outra versão (chaves da v2.1): a classe atual mantém-se
+// até ser repontuado (decisão de 10/12/2026).
+export const scorecardDesatualizado = (sc) => !!sc && typeof sc === 'object' && Object.keys(sc).length > 0 && sc.versao !== VERSAO_SCORECARD
 export const CHAVES_DISCOVERY = CRITERIOS_DISCOVERY.map((c) => c.chave)
 export const PONTUACAO_MAX_DISCOVERY = CRITERIOS_DISCOVERY.length * 2
 
@@ -69,6 +81,26 @@ export function aplicarPrazoFollowUp(body, inv, diaContactoAgendado = null) {
 }
 export const DIAS_FOLLOW_UP_C = [30, 60, 90]
 
+// ── Aguardar Oportunidades (SOP 23 v3.1, secção 2) ────────────
+// Só entra quem cumpriu o teste de compromisso: NDA assinado (passivo ou
+// co-investidor) ou critérios confirmados por email (ativo). Os que já lá
+// estavam a 10/12/2026 ficaram marcados 'por_confirmar'.
+export const ESTADO_AGUARDAR = 'Aguardar Oportunidades'
+export const TESTE_COMPROMISSO = {
+  por_confirmar: 'Por confirmar',
+  pendente: 'Aceitou, por cumprir',
+  nda_assinado: 'NDA assinado',
+  criterios_confirmados: 'Critérios confirmados por email',
+  recusado: 'Recusou o teste',
+}
+export const testeCumprido = (inv) => ['nda_assinado', 'criterios_confirmados'].includes(inv?.teste_compromisso) || Number(inv?.nda_assinado) === 1
+// Lança ErroClassificacao se a edição põe o investidor em Aguardar Oportunidades sem o teste cumprido.
+export function validarEntradaAguardar(body, inv) {
+  if (!body || body.status !== ESTADO_AGUARDAR || inv?.status === ESTADO_AGUARDAR) return
+  if (testeCumprido({ ...inv, ...body })) return
+  throw new ErroClassificacao('Aguardar Oportunidades exige o teste de compromisso cumprido: NDA assinado ou critérios confirmados por email (SOP 23, 3.11). Sem isso, fica em Follow Up a 3 dias.')
+}
+
 export const ORIGEM_LEGADO = 'legado'
 export const ORIGEM_DISCOVERY = 'discovery'
 export const AVISO_LEGADO = 'Classe anterior ao SOP 23 – reclassificar'
@@ -98,7 +130,8 @@ export function calcularClasseDiscovery(notas = {}) {
   for (const k of CHAVES_DISCOVERY) {
     const bruto = notas?.[k]
     const valor = bruto && typeof bruto === 'object' ? bruto.nota : bruto
-    const n = normalizarNota(valor, k)
+    let n = normalizarNota(valor, k)
+    if (n === null && k === 'expectativa' && !GAMA_INTERNA_DEFINIDA) n = NOTA_EXPECTATIVA_SEM_GAMA
     limpas[k] = n
     if (n === null) emFalta.push(k)
   }

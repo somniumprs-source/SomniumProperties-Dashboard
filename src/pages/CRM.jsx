@@ -109,13 +109,13 @@ function ClassBadge({ cls }) {
 // 4 quadros calculados a partir do `data` já filtrado pelo sub-tab:
 //   - Investidores A         → count(classificacao = 'A')
 //   - Investidores B         → count(classificacao = 'B')
-//   - Capital Angariado      → Σ capital_max  WHERE status IN ('Aguarda Oportunidade', 'Parceria')
+//   - Capital Angariado      → Σ capital_max  WHERE status IN ('Aguardar Oportunidades', 'Parceria')
 //   - Capital Investido      → Σ montante_investido WHERE status = 'Parceria'
 function InvestidoresKPICards({ data }) {
   const stats = data.reduce((a, inv) => {
     if (inv.classificacao === 'A') a.classA += 1
     if (inv.classificacao === 'B') a.classB += 1
-    if (inv.status === 'Aguarda Oportunidade' || inv.status === 'Parceria') {
+    if (inv.status === 'Aguardar Oportunidades' || inv.status === 'Parceria') {
       a.capAngariado += Number(inv.capital_max || 0)
     }
     if (inv.status === 'Parceria') a.capInvestido += Number(inv.montante_investido || 0)

@@ -44,7 +44,7 @@ const PESSOAS = {
     tabela: 'investidores', interacoes: 'investidor_interacoes', fk: 'investidor_id', origem: 'investidor_interacao',
     espelho: 'data_proxima_acao', fase: 'status', fasesFollowUp: ['Follow Up'],
     tipoPorFase: { 'Por contactar': 'discovery_call' },
-    categorias: { cold_call: 'Cold Call a Investidores', discovery_call: 'Discovery Call a Investidores', follow_up: 'Follow-up de Investidores' },
+    categorias: { cold_call: 'Cold Call a Investidores', discovery_call: 'Cold Call a Investidores', follow_up: 'Follow-up de Investidores' },
   },
   parceiro: {
     tabela: 'parceiros', interacoes: 'parceiro_interacoes', fk: 'parceiro_id', origem: 'parceiro_interacao',

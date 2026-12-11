@@ -60,7 +60,7 @@ export const PASSOS_INV = {
     { chave: 'montante', label: 'Pré-qualificar o montante', guia: 'Usa a frase da via: passiva "a partir de 50 mil euros", ativa "a partir de 200 mil euros, entre compra e obra". "Está dentro do que pensou, ou fora?"' },
     { chave: 'confirmacao', label: 'Confirmar antes de terminar', guia: 'Recapitula 4.9: "quer [objetivo], porque [motivo real], e o que o trava é [desafio]. A via que faz mais sentido é [ativa/passiva]. Há algo que me esteja a escapar?"' },
     { chave: 'regra_70_30', label: 'Regra 70/30 e sem retornos', guia: 'Quem liga fala 30% do tempo ou menos. Não apresenta oportunidades concretas nem números de retorno na discovery.' },
-    { chave: 'fecho', label: 'Fecho', guia: 'Fecho: pontua o scorecard antes de desligar. Pergunta se aceita receber oportunidades dentro dos critérios: se sim e tem capital, Aguarda Oportunidade. Se não, Follow Up com o prazo da classe (A 1 mês, B 3 meses, C ou D 6 meses) e o que falta registado. Sem interesse ou abaixo do mínimo sem perspetiva: Descartado com motivo. Oportunidade nova que encaixe nos critérios: contacto imediato para a Close Call, sem esperar pelo prazo.' },
+    { chave: 'fecho', label: 'Fecho', guia: 'Fecho: pontua o scorecard antes de desligar. Pergunta se aceita receber oportunidades dentro dos critérios: se sim e tem capital, Aguardar Oportunidades. Se não, Follow Up com o prazo da classe (A 1 mês, B 3 meses, C ou D 6 meses) e o que falta registado. Sem interesse ou abaixo do mínimo sem perspetiva: Descartado com motivo. Oportunidade nova que encaixe nos critérios: contacto imediato para a Close Call, sem esperar pelo prazo.' },
   ],
 }
 
@@ -226,6 +226,8 @@ export async function ensureInvestidorGravacoesTable(pool) {
     CREATE INDEX IF NOT EXISTS idx_inv_gravacoes_estado ON investidor_gravacoes(estado);
     CREATE INDEX IF NOT EXISTS idx_inv_gravacoes_data ON investidor_gravacoes(data_chamada);
     ALTER TABLE investidor_gravacoes ADD COLUMN IF NOT EXISTS interacao_id TEXT;
+    ALTER TABLE investidor_gravacoes ADD COLUMN IF NOT EXISTS repontuacao_estado TEXT;
+    ALTER TABLE investidor_gravacoes ADD COLUMN IF NOT EXISTS repontuacao JSONB;
     CREATE TABLE IF NOT EXISTS investidor_chamadas_sinteses (
       id TEXT PRIMARY KEY,
       desde TEXT NOT NULL,
@@ -307,7 +309,7 @@ REGRAS DO SOP 23
 - Sinais de descartar ou adiar (3.8): montante abaixo de 50 mil, capital dependente de uma venda sem data, "estou só a ver como funciona", recusa em trazer o outro decisor. Não se descarta de vez: Follow Up com temperatura (quente 30 dias, intermédio 60, frio 90) e data de reativação.
 - Regra 70/30 na discovery: quem liga fala 30% do tempo ou menos.
 - Objeções (secção 5): uma tentativa por objeção. "Agora não tenho tempo" => marcar dia e hora. "Mande informação por email" => email curto a confirmar a hora, negócios só em reunião. "Quanto rende?" => depende da via e do projeto, mostra-se na apresentação. "Tenho de falar com [outro]" => marcar com os dois. "Rende mais no banco" => "Comparado com quê? Quanto lhe rendeu no último ano?". "Vou pensar" => "É o montante, o prazo ou a confiança em nós?".
-- Próximos passos: "entrevista_marcada" significa Close Call marcada para uma oportunidade concreta (Aguarda Oportunidade). "follow_up_agendado" = Follow Up com prazo de 1, 3 ou 6 meses. "enviar_forms" = Discovery Call marcada para outro dia (Por contactar). "sem_interesse" = Descartado com motivo. "nao_elegivel" = classe D ou abaixo do mínimo sem perspetiva.
+- Próximos passos: "entrevista_marcada" significa Close Call marcada para uma oportunidade concreta (Aguardar Oportunidades). "follow_up_agendado" = Follow Up com prazo de 1, 3 ou 6 meses. "enviar_forms" = Discovery Call marcada para outro dia (Por contactar). "sem_interesse" = Descartado com motivo. "nao_elegivel" = classe D ou abaixo do mínimo sem perspetiva.
 
 PASSOS A AVALIAR (0 = não feito, 1 = superficial, 2 = bem feito com detalhe concreto; null só se o passo não se aplica a esta conversa)
 ${passosTxt}
@@ -421,7 +423,8 @@ export async function investidorGravacoesPorAnalisar(pool) {
   const { rows } = await pool.query(
     `SELECT id, tipo_chamada FROM investidor_gravacoes
       WHERE COALESCE(btrim(transcricao), '') <> ''
-        AND (estado = 'aguarda_analise' OR (estado = 'a_analisar' AND updated_at < $1))
+        AND (estado = 'aguarda_analise' OR (estado = 'a_analisar' AND updated_at < $1)
+          OR repontuacao_estado = 'aguarda' OR (repontuacao_estado = 'a_correr' AND updated_at < $1))
       ORDER BY created_at ASC LIMIT 5`, [limiteObsoleto()])
   return rows
 }
@@ -430,6 +433,7 @@ export async function passoAnaliseInvestidor(pool, id, resposta) {
   const { rows: [g] } = await pool.query('SELECT * FROM investidor_gravacoes WHERE id = $1', [id])
   if (!g) throw new Error('Gravacao nao encontrada')
   if (!g.transcricao?.trim()) throw new Error('Sem transcricao para analisar')
+  if (emRepontuacao(g)) return passoRepontuacao(pool, g, resposta)
   if (resposta == null) {
     // Reserva atómica: com dois Macs a correr o worker, só um fica com a chamada.
     const { rowCount } = await pool.query(
@@ -463,6 +467,13 @@ export async function passoAnaliseInvestidor(pool, id, resposta) {
 // Em erro repõe 'transcrito' para se poder tentar de novo. Limite do plano
 // Claude não é falha: volta à fila e é retomada quando o limite repõe.
 export async function falhaAnaliseInvestidor(pool, id, erro) {
+  const { rows: [g] } = await pool.query('SELECT estado, repontuacao_estado FROM investidor_gravacoes WHERE id = $1', [id])
+  if (emRepontuacao(g)) {
+    const limite = RE_LIMITE_PLANO.test(String(erro || ''))
+    await pool.query(`UPDATE investidor_gravacoes SET repontuacao_estado = $2, erro = $3, updated_at = $4 WHERE id = $1`,
+      [id, limite ? 'aguarda' : 'erro', `Repontuação v3.1${limite ? ' adiada (limite do plano)' : ''}: ${String(erro || 'falhou').slice(0, 300)}`, agora()])
+    return
+  }
   if (RE_LIMITE_PLANO.test(String(erro || ''))) {
     await pool.query(`UPDATE investidor_gravacoes SET estado = 'aguarda_analise', erro = $2, updated_at = $3 WHERE id = $1`,
       [id, `Adiado (limite do plano): ${String(erro).slice(0, 300)}`, agora()])
@@ -470,6 +481,69 @@ export async function falhaAnaliseInvestidor(pool, id, erro) {
   }
   await pool.query(`UPDATE investidor_gravacoes SET estado = 'transcrito', erro = $2, updated_at = $3 WHERE id = $1`,
     [id, `Analise: ${String(erro || 'falhou').slice(0, 480)}`, agora()])
+}
+
+// ── Repontuação com o scorecard do SOP 23 v3.1 (decisão de 10/12/2026) ──
+// Pedido leve, só o scorecard: as notas ficam como sugestões "por confirmar"
+// no separador Avaliação do investidor (botão "Usar") e a classe atual só muda
+// quando alguém grava o scorecard. Não mexe na análise nem no registo da call.
+export const emRepontuacao = (g) => ['aguarda', 'a_correr'].includes(g?.repontuacao_estado) && !['aguarda_analise', 'a_analisar'].includes(g?.estado)
+
+function promptRepontuacao(g, inv) {
+  const criterios = CRITERIOS_DISCOVERY.map(c => `- ${c.chave} (${c.label}): 0 = ${c.niveis[0]}; 1 = ${c.niveis[1]}; 2 = ${c.niveis[2]}`).join('\n')
+  const json = CRITERIOS_DISCOVERY.map(c => `  "${c.chave}": { "nota": 0-2 ou null, "evidencia": "frase do investidor, por palavras tuas, ou null", "minuto": "mm:ss ou null" }`).join(',\n')
+  return `Pontua o investidor ${inv?.nome || ''} com o scorecard de qualificação do SOP 23 v3.1 (secção 4.4) da Somnium Properties, a partir desta chamada gravada (feita com uma versão anterior do SOP). Não avalias quem ligou: só o que o investidor revelou.
+
+CRITÉRIOS (0 a 2):
+${criterios}
+
+REGRAS:
+- Dá nota só quando a conversa traz prova. Sem prova, "nota": null (é o que se pergunta no próximo recontacto).
+- Capital: "disponível hoje" = 2; disponível numa data concreta = 1; depende de algo sem data = 0. Não há montante mínimo.
+- Objetivo e urgência: objetivo concreto com um gatilho (reforma, venda de empresa, herança, capital parado com data) = 2; concreto sem gatilho = 1; vago = 0.
+- Perfil coerente: passivo (só capital), co-investidor (capital e acompanhar decisões) ou ativo (compra e gere a obra). 2 se o perfil escolhido bate com os sinais (tempo, experiência em obra, vontade de controlo, dor principal); 1 se escolheu mas os sinais não batem; 0 se indefinido.
+- Expectativa: a gama interna ainda não está definida, por isso a nota é sempre 1.
+- Decisor: decide sozinho = 2; decisão partilhada com alguém que pode vir à Close Call = 1; quem decide está ausente e sem acesso = 0.
+- Compromisso: nestas chamadas ainda não havia teste de compromisso. 2 só se a ficha indicar NDA assinado (${Number(inv?.nda_assinado) === 1 ? 'a ficha indica NDA assinado' : 'a ficha não indica NDA assinado'}); 1 se aceitou receber oportunidades, o NDA ou enviar critérios; 0 se recusou; null se não se falou disso.
+- A experiência deixou de pontuar.
+
+Responde APENAS com JSON:
+{
+${json}
+}
+
+--- TRANSCRICAO (linhas numeradas) ---
+${numerarLinhas(g.transcricao)}`
+}
+
+async function passoRepontuacao(pool, g, resposta) {
+  if (resposta == null) {
+    const { rowCount } = await pool.query(
+      `UPDATE investidor_gravacoes SET repontuacao_estado = 'a_correr', updated_at = $2
+        WHERE id = $1 AND (repontuacao_estado = 'aguarda' OR (repontuacao_estado = 'a_correr' AND updated_at < $3))`, [g.id, agora(), limiteObsoleto()])
+    if (!rowCount) return { ocupado: true }
+    const { rows: [inv] } = await pool.query('SELECT id, nome, nda_assinado FROM investidores WHERE id = $1', [g.investidor_id])
+    return { pedido: { passo: 'repontuacao', modelo: MODELO_IA_INV, prompt: promptRepontuacao(g, inv) } }
+  }
+  const r = parseJson(resposta) || {}
+  const dataCall = String(g.data_chamada || g.created_at || '').slice(0, 10) || null
+  const notas = {}
+  for (const c of CRITERIOS_DISCOVERY) {
+    const s = r[c.chave]
+    const n = Number(s?.nota)
+    if (s && s.nota !== null && Number.isInteger(n) && n >= 0 && n <= 2) notas[c.chave] = { nota: n, evidencia: s.evidencia || null, minuto: s.minuto || null }
+  }
+  await pool.query(`DELETE FROM investidor_campos_ia WHERE origem_tipo = 'gravacao' AND origem_id = $1 AND campo LIKE 'scorecard_discovery.%' AND estado = 'pendente'`, [g.id])
+  for (const [chave, s] of Object.entries(notas)) {
+    await pool.query(
+      `INSERT INTO investidor_campos_ia (id, investidor_id, campo, valor, valor_anterior, confianca, evidencia, minuto, origem_tipo, origem_id, origem_data, modo, estado, motivo, created_at)
+       VALUES ($1,$2,$3,$4,'null','media',$5,$6,'gravacao',$7,$8,'auto','pendente','repontuacao_v3.1',$9)`,
+      [crypto.randomUUID(), g.investidor_id, `scorecard_discovery.${chave}`, JSON.stringify({ nota: s.nota }), s.evidencia, s.minuto, g.id, dataCall, agora()])
+  }
+  const { rows: [final] } = await pool.query(
+    `UPDATE investidor_gravacoes SET repontuacao_estado = 'feito', repontuacao = $2, updated_at = $3 WHERE id = $1 RETURNING id`,
+    [g.id, JSON.stringify({ versao: '3.1', notas, em: agora() }), agora()])
+  return { concluido: true, gravacao: final }
 }
 
 const media = (arr) => (arr.length ? Math.round(arr.reduce((s, n) => s + n, 0) / arr.length * 10) / 10 : null)

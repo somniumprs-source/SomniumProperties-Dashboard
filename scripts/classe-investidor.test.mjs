@@ -1,10 +1,10 @@
-// Testes da regra de classificação A–D de investidores (SOP 23, secção 4.10).
+// Testes da regra de classificação A–D de investidores (SOP 23 v3.1, secção 4.4).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   calcularClasseDiscovery, classeDoTotal, podeSerApresentado, validarDecisao, validacaoAtrasada,
   temApresentacaoMarcada, precisaDesmarcarApresentacao, ErroClassificacao, CHAVES_DISCOVERY, STATUS_APOS_VALIDACAO,
-  fundirScorecard,
+  fundirScorecard, validarEntradaAguardar, testeCumprido, scorecardDesatualizado, VERSAO_SCORECARD,
 } from '../supabase/functions/_shared/classeInvestidor.js'
 
 // Constrói notas com o total pedido (enche critérios a 2 pela ordem).
@@ -27,8 +27,8 @@ test('limites da conversão 0–12 → A–D', () => {
 
 test('critério com valor 3 é rejeitado', () => {
   assert.throws(() => calcularClasseDiscovery({ ...notasComTotal(10), capital: 3 }), ErroClassificacao)
-  assert.throws(() => calcularClasseDiscovery({ ...notasComTotal(10), via: -1 }), ErroClassificacao)
-  assert.throws(() => calcularClasseDiscovery({ ...notasComTotal(10), via: 1.5 }), ErroClassificacao)
+  assert.throws(() => calcularClasseDiscovery({ ...notasComTotal(10), perfil: -1 }), ErroClassificacao)
+  assert.throws(() => calcularClasseDiscovery({ ...notasComTotal(10), perfil: 1.5 }), ErroClassificacao)
 })
 
 test('critério em falta: sem classe', () => {
@@ -38,7 +38,7 @@ test('critério em falta: sem classe', () => {
   assert.equal(r.classe, null)
   assert.equal(r.total, null)
   assert.deepEqual(r.em_falta, ['decisor'])
-  assert.equal(calcularClasseDiscovery({ ...notasComTotal(12), urgencia: '' }).classe, null)
+  assert.equal(calcularClasseDiscovery({ ...notasComTotal(12), objetivo_urgencia: '' }).classe, null)
 })
 
 test('aceita notas em texto e no formato { nota }', () => {
@@ -63,7 +63,7 @@ test('validação: basta o outro CEO; quem propôs não valida', () => {
   const e = validarDecisao({ proposta: 'B', propostaPor: 'Alexandre Mendes', decisao: { por: 'João Abreu' }, ceos: CEOS })
   assert.equal(e.classe, 'B')
   assert.equal(e.alterada, false)
-  assert.equal(STATUS_APOS_VALIDACAO.B, 'Investidor Qualificado em Carteira')
+  assert.equal(STATUS_APOS_VALIDACAO.B, 'Follow Up')
   assert.throws(() => validarDecisao({ proposta: 'B', propostaPor: 'Comercial', decisao: { por: 'Outra Pessoa' }, ceos: CEOS }), /CEO/)
   // Proposta feita por quem não é CEO: qualquer CEO valida.
   assert.equal(validarDecisao({ proposta: 'A', propostaPor: 'Comercial', decisao: { por: 'Alexandre Mendes' }, ceos: CEOS }).classe, 'A')
@@ -102,15 +102,15 @@ test('apresentação marcada: campo da ficha ou tarefa aberta com o nome', () =>
 })
 
 test('fundirScorecard: só muda critérios com prova e não recua no tempo', () => {
-  const a = fundirScorecard({}, { capital: { nota: 2, evidencia: 'tenho hoje' }, via: null }, { data: '2026-11-10', tipo: 'gravacao', id: 'g1' })
+  const a = fundirScorecard({}, { capital: { nota: 2, evidencia: 'tenho hoje' }, perfil: null }, { data: '2026-11-10', tipo: 'gravacao', id: 'g1' })
   assert.deepEqual(a.alterados, ['capital'])
   assert.equal(a.scorecard.capital.nota, 2)
-  assert.equal(a.scorecard.via, undefined)
-  // contacto seguinte baixa o capital e define a via
-  const b = fundirScorecard(a.scorecard, { capital: 0, via: { nota: 2 } }, { data: '2026-11-15', tipo: 'reuniao', id: 'r1' })
+  assert.equal(a.scorecard.perfil, undefined)
+  // contacto seguinte baixa o capital e define o perfil
+  const b = fundirScorecard(a.scorecard, { capital: 0, perfil: { nota: 2 } }, { data: '2026-11-15', tipo: 'reuniao', id: 'r1' })
   assert.equal(b.scorecard.capital.nota, 0)
-  assert.equal(b.scorecard.via.nota, 2)
-  assert.deepEqual(b.alterados.sort(), ['capital', 'via'])
+  assert.equal(b.scorecard.perfil.nota, 2)
+  assert.deepEqual(b.alterados.sort(), ['capital', 'perfil'])
   // contacto mais antigo processado depois não sobrepõe
   const c = fundirScorecard(b.scorecard, { capital: 2 }, { data: '2026-11-12', tipo: 'gravacao', id: 'g0' })
   assert.equal(c.scorecard.capital.nota, 0)
@@ -124,7 +124,40 @@ test('fundirScorecard + calcular: classe muda entre contactos (A depois C)', () 
   const todos2 = Object.fromEntries(CHAVES_DISCOVERY.map(k => [k, 2]))
   const um = fundirScorecard({}, todos2, { data: '2026-11-10' })
   assert.equal(calcularClasseDiscovery(um.scorecard).classe, 'A')
-  const dois = fundirScorecard(um.scorecard, { capital: 0, urgencia: 0, decisor: 1 }, { data: '2026-11-17' })
+  const dois = fundirScorecard(um.scorecard, { capital: 0, objetivo_urgencia: 0, decisor: 1 }, { data: '2026-11-17' })
   assert.equal(calcularClasseDiscovery(dois.scorecard).total, 7)
   assert.equal(calcularClasseDiscovery(dois.scorecard).classe, 'C')
+})
+
+test('v3.1: Expectativa vale 1 enquanto não há gama interna', () => {
+  const notas = { capital: 2, objetivo_urgencia: 2, perfil: 2, decisor: 2, compromisso: 2 }
+  const r = calcularClasseDiscovery(notas)
+  assert.equal(r.total, 11)
+  assert.equal(r.classe, 'A')
+  assert.equal(r.notas.expectativa, 1)
+})
+
+test('v3.1: a experiência deixou de pontuar', () => {
+  assert.ok(!CHAVES_DISCOVERY.includes('experiencia'))
+  assert.deepEqual(CHAVES_DISCOVERY, ['capital', 'objetivo_urgencia', 'perfil', 'expectativa', 'decisor', 'compromisso'])
+})
+
+test('v3.1: scorecard com chaves antigas fica por repontuar', () => {
+  assert.equal(scorecardDesatualizado({ capital: { nota: 2 }, via: { nota: 1 } }), true)
+  assert.equal(scorecardDesatualizado({ versao: VERSAO_SCORECARD, capital: { nota: 2 } }), false)
+  assert.equal(scorecardDesatualizado({}), false)
+  assert.equal(scorecardDesatualizado(null), false)
+})
+
+test('v3.1: Aguardar Oportunidades só com o teste de compromisso cumprido', () => {
+  const body = { status: 'Aguardar Oportunidades' }
+  assert.throws(() => validarEntradaAguardar(body, { status: 'Follow Up', teste_compromisso: 'pendente' }), ErroClassificacao)
+  assert.throws(() => validarEntradaAguardar(body, { status: 'Follow Up' }), /teste de compromisso/)
+  assert.doesNotThrow(() => validarEntradaAguardar(body, { status: 'Follow Up', teste_compromisso: 'criterios_confirmados' }))
+  assert.doesNotThrow(() => validarEntradaAguardar(body, { status: 'Follow Up', nda_assinado: 1 }))
+  // o teste pode vir na mesma edição
+  assert.doesNotThrow(() => validarEntradaAguardar({ ...body, teste_compromisso: 'nda_assinado' }, { status: 'Follow Up' }))
+  // quem já lá está não é bloqueado ao editar outros campos
+  assert.doesNotThrow(() => validarEntradaAguardar(body, { status: 'Aguardar Oportunidades', teste_compromisso: 'por_confirmar' }))
+  assert.equal(testeCumprido({ teste_compromisso: 'por_confirmar' }), false)
 })

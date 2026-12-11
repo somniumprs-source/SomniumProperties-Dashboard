@@ -82,9 +82,9 @@ export const IMOVEL_ESTADO_COLOR = Object.fromEntries(
 
 // ── Investidores — Status ────────────────────────────────────
 // Pipeline único (desde 04/12/2026): Discovery Call -> Follow Up com prazo (sem
-// capital agora) ou Aguarda Oportunidade (tem capital, espera negócio) -> Close
+// capital agora) ou Aguardar Oportunidades (tem capital, espera negócio) -> Close
 // Call na oportunidade -> Parceria (capital já transferido). Activo/Passivo é só o tipo.
-export const INV_STATUS = ['Por contactar', 'Follow Up', 'Aguarda Oportunidade', 'Parceria', 'Descartado']
+export const INV_STATUS = ['Por contactar', 'Follow Up', 'Aguardar Oportunidades', 'Parceria', 'Descartado']
 export const INV_STATUS_PASSIVO = INV_STATUS
 export const INV_STATUS_ATIVO = INV_STATUS
 export const INV_STATUS_TERMINAIS = ['Descartado']
@@ -99,7 +99,7 @@ export function invStatusFor() { return INV_STATUS }
 export const INV_STATUS_COLOR = {
   'Por contactar': 'bg-yellow-100 text-yellow-700',
   'Follow Up':     'bg-orange-100 text-orange-700',
-  'Aguarda Oportunidade': 'bg-indigo-100 text-indigo-700',
+  'Aguardar Oportunidades': 'bg-indigo-100 text-indigo-700',
   'Parceria':      'bg-green-100 text-green-700',
   'Descartado':    'bg-red-100 text-red-700',
 }

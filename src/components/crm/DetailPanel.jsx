@@ -3,6 +3,7 @@
  * Mostra: campos editáveis + relações. Tarefas, histórico e reuniões têm sítio próprio
  * (Tarefas, Auditoria, aba Reuniões): a ficha não os repete.
  */
+import { TESTE_COMPROMISSO } from '../../../supabase/functions/_shared/classeInvestidor.js'
 import { useState, useEffect, useCallback, useMemo, useRef, memo, lazy, Suspense } from 'react'
 import { FileDown, ChevronDown, ChevronUp, ClipboardList, Home, Euro, Repeat, BarChart3, Lightbulb, Phone, FileText, Pencil, Save, X, ArrowLeft, Link2, Check, PhoneCall, Mail, MessageCircle, Calendar, CheckCircle2, TrendingUp, Wallet, Target, Hourglass, AlertTriangle, Users, MapPin, Eye, Trash2, ThumbsUp, TrendingDown, Shield, Building2, UserRound, FolderOpen, Calculator, Hammer, Scale, DoorOpen, FileBarChart, ListChecks, Building, CalendarCheck, Star, Gauge, History, Briefcase, ShieldCheck, Timer, NotebookPen, MessagesSquare } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -2653,7 +2654,7 @@ function InvestidorEditSections({ data, form, setField }) {
     identificacao: ['nome','ref_investidor','tipo_principal','status','classificacao','origem','data_primeiro_contacto'],
     capital:       ['capital_min','capital_max','estrategia','perfil_risco','roi_pretendido','roi_anualizado_pretendido','origem_capital','montante_investido','capital_confirmado','data_capital_confirmado'],
     preferencias:  ['tipo_imovel_preferido','localizacao_preferida','regioes_preferidas','experiencia_imobiliario','equipa_obras'],
-    contacto:      ['telemovel','email','preferencia_contacto','nda_assinado'],
+    contacto:      ['telemovel','email','preferencia_contacto','nda_assinado','teste_compromisso'],
     timeline:      ['data_primeiro_contacto','data_ultimo_contacto','data_proxima_acao'],
     bloqueios:     ['motivo_nao_aprovacao','motivo_inatividade'],
   }
@@ -2719,6 +2720,8 @@ function InvestidorEditSections({ data, form, setField }) {
       <EF label="Email" field="email" form={form} set={setField} />
       <EF label="Preferência de Contacto" field="preferencia_contacto" form={form} set={setField} type="select" options={INV_PREF_CONTACTO_OPTS} />
       <Toggle label="NDA Assinado" field="nda_assinado" form={form} set={setField} />
+      <EF label="Teste de compromisso (SOP 23, 3.11)" field="teste_compromisso" form={form} set={setField} type="select"
+        options={[{ v: '', l: 'Sem registo' }, ...Object.entries(TESTE_COMPROMISSO).map(([v, l]) => ({ v, l }))]} />
     </Section>
 
     {/* 5. Timeline */}
@@ -3308,7 +3311,7 @@ function ScorecardTab({ investidorId, investidorNome, tipoInvestidor, onUpdate }
                     <div className="space-y-1 text-xs text-success">
                       <p>1. Preencher o Scorecard com base nas respostas (botão abaixo)</p>
                       <p>2. Enviar resumo por email ao investidor dentro de 24h</p>
-                      <p>3. Atualizar status no CRM: "Aguarda Oportunidade" (tem capital e quer receber oportunidades) ou "Follow Up" com prazo (sem capital agora). "Parceria" só depois de transferir capital.</p>
+                      <p>3. Atualizar status no CRM: "Aguardar Oportunidades" (tem capital e quer receber oportunidades) ou "Follow Up" com prazo (sem capital agora). "Parceria" só depois de transferir capital.</p>
                       <p>4. Se Classe A/B: agendar apresentação de oportunidade</p>
                     </div>
                   </div>

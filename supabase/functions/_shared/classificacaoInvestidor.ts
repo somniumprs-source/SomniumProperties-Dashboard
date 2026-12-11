@@ -12,6 +12,7 @@
  */
 
 import {
+  VERSAO_SCORECARD, scorecardDesatualizado,
   CRITERIOS_DISCOVERY, CHAVES_DISCOVERY, calcularClasseDiscovery, validarDecisao, validacaoAtrasada,
   temApresentacaoMarcada, precisaDesmarcarApresentacao, ehTarefaApresentacao,
   STATUS_APOS_VALIDACAO, STATUS_CLASSE_PROPOSTA, ORIGEM_DISCOVERY, PRAZO_VALIDACAO_HORAS, ErroClassificacao, fundirScorecard,
@@ -91,6 +92,9 @@ export async function lerClassificacaoInvestidor(pool, investidorId) {
     pontuacao_antiga: inv.pontuacao ?? null,
     pontuacao_discovery: inv.pontuacao_discovery ?? null,
     scorecard: json(inv.scorecard_discovery) || {},
+    scorecard_desatualizado: scorecardDesatualizado(json(inv.scorecard_discovery)),
+    versao_scorecard: VERSAO_SCORECARD,
+    teste_compromisso: inv.teste_compromisso || null,
     sugestoes_ia: await sugestoesPendentes(pool, investidorId),
     apresentacao_marcada: temApresentacaoMarcada(inv, tarefas),
     data_apresentacao_negocio: inv.data_apresentacao_negocio || null,
@@ -160,7 +164,7 @@ export async function classificarAutomaticamente(pool, investidorId, notas, font
       }
       return { aplicado: !!calc.classe, classe: calc.classe, total: calc.total, alterados: [] }
     }
-    const meta = { ...scorecard, origem: 'ia', preenchido_por: fonte.descricao ? `IA (${fonte.descricao})` : 'IA', preenchido_em: agora(),
+    const meta = { ...scorecard, versao: VERSAO_SCORECARD, origem: 'ia', preenchido_por: fonte.descricao ? `IA (${fonte.descricao})` : 'IA', preenchido_em: agora(),
       ultima_fonte: { tipo: fonte.tipo || null, id: fonte.id || null, data: fonte.data || null, conduzida_por: fonte.conduzidaPor || null } }
     const r = await aplicarScorecard(pool, inv, meta, { por: fonte.conduzidaPor || null, origem: 'ia', descricao: fonte.descricao, fonteTipo: fonte.tipo, fonteId: fonte.id })
     return { aplicado: r.completo, classe: r.classe, total: r.total, em_falta: r.em_falta, alterados, alerta_apresentacao: r.alerta_apresentacao || null }
@@ -188,7 +192,7 @@ export async function guardarScorecardDiscovery(pool, investidorId, body, user) 
     const autor = autorDe(user)
     const now = agora()
     const hoje = now.slice(0, 10)
-    const scorecard = { observacoes: String(body?.observacoes || '').trim() || null, preenchido_por: autor, preenchido_em: now, origem: 'manual' }
+    const scorecard = { versao: VERSAO_SCORECARD, observacoes: String(body?.observacoes || '').trim() || null, preenchido_por: autor, preenchido_em: now, origem: 'manual' }
     for (const k of CHAVES_DISCOVERY) {
       const n = calc.notas[k]
       const ant = anterior[k]

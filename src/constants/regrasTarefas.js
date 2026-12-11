@@ -44,7 +44,7 @@ export function faltaNaTarefa(t) {
 // Call ou reunião com investidor só fica concluída com prova na ficha (25/11/2026):
 // a tarefa tem de estar ligada ao investidor e haver, desde 3 dias antes do
 // início, um contacto (sem ser nota), uma gravação ou uma reunião registados.
-export const CATEGORIAS_CONTACTO_INVESTIDOR = ['Cold Call a Investidores', 'Discovery Call a Investidores', 'Follow-up de Investidores', 'Follow Up Investidores', 'Reunião com Investidores', 'Reunião Investidores']
+export const CATEGORIAS_CONTACTO_INVESTIDOR = ['Cold Call a Investidores', 'Discovery Call a Investidores', 'Chamada de Oportunidade a Investidores', 'Follow-up de Investidores', 'Follow Up Investidores', 'Reunião com Investidores', 'Reunião Investidores']
 
 export async function faltaRegistoInvestidor(pool, atual, final) {
   if (!tarefaConcluida(final) || tarefaConcluida(atual)) return null

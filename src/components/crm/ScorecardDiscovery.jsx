@@ -1,5 +1,5 @@
 /**
- * Scorecard de qualificação (SOP 23, 4.10) na ficha do investidor. 6 critérios
+ * Scorecard de qualificação (SOP 23 v3.1, 4.4) na ficha do investidor. 6 critérios
  * de 0 a 2. Desde 17/11/2026 a classe é AUTOMÁTICA: cada contacto analisado
  * (call gravada ou reunião) atualiza os critérios com prova; com os 6 critérios
  * a classe fica definida logo, sem validação, e pode mudar no contacto
@@ -12,6 +12,7 @@ import { apiFetch } from '../../lib/api.js'
 import { useToast } from '../ui/Toast.jsx'
 import {
   CRITERIOS_DISCOVERY, CLASSES, AVISO_LEGADO, PONTUACAO_MAX_DISCOVERY, calcularClasseDiscovery,
+  GAMA_INTERNA_DEFINIDA, NOTA_EXPECTATIVA_SEM_GAMA, TESTE_COMPROMISSO,
 } from '../../../supabase/functions/_shared/classeInvestidor.js'
 
 const fmtData = (v) => (v ? new Date(v).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—')
@@ -45,7 +46,10 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
     const j = await r.json().catch(() => ({}))
     if (!r.ok) { toast(j.error || 'Não foi possível carregar a classificação', 'error'); return }
     setD(j)
-    setNotas(Object.fromEntries(CRITERIOS_DISCOVERY.map(c => [c.chave, j.scorecard?.[c.chave]?.nota ?? null])))
+    // Com o scorecard da v2.1 só se aproveitam as notas com o mesmo sentido (capital e decisor).
+    const sc = j.scorecard_desatualizado ? { capital: j.scorecard?.capital, decisor: j.scorecard?.decisor } : j.scorecard
+    setNotas(Object.fromEntries(CRITERIOS_DISCOVERY.map(c => [c.chave,
+      sc?.[c.chave]?.nota ?? (c.chave === 'expectativa' && !GAMA_INTERNA_DEFINIDA ? NOTA_EXPECTATIVA_SEM_GAMA : null)])))
     setObservacoes(j.scorecard?.observacoes || '')
   }, [investidorId, toast])
   useEffect(() => { carregar() }, [carregar])
@@ -75,6 +79,15 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
         </div>
       )}
       <AvisoLegado origem={d.classificacao_origem} />
+      {d.scorecard_desatualizado && (
+        <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-ink">
+          <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-px" />
+          <span>
+            Scorecard da versão anterior do SOP 23. A classe {d.classificacao || ''} mantém-se até gravares este scorecard com os critérios da v{d.versao_scorecard}.
+            As notas sugeridas pela reanálise da gravação aparecem em cada critério, com o botão «Usar». Capital e decisor mantêm a nota anterior.
+          </span>
+        </div>
+      )}
 
       {(alerta || d.desmarcar_apresentacao) && (
         <div className="flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-ink">
@@ -108,6 +121,7 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
         <div className="rounded-lg border border-line bg-surface-raised p-3">
           <p className="text-[11px] text-ink-muted">Status</p>
           <p className="text-sm font-medium text-ink mt-1">{d.status}</p>
+          <p className="text-[11px] text-ink-muted mt-1">Teste de compromisso: {TESTE_COMPROMISSO[d.teste_compromisso] || 'sem registo'}</p>
           {d.apresentacao_marcada && <p className="text-[11px] text-ink-muted mt-1">Apresentação de negócio marcada</p>}
         </div>
       </div>
@@ -118,7 +132,7 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
           <div>
             <h3 className="text-sm font-bold text-ink">Scorecard de qualificação</h3>
             <p className="text-xs text-ink-muted">
-              SOP 23, 4.10: 6 critérios de 0 a 2, acumulados entre contactos (calls gravadas e reuniões). Cada nota mostra de que contacto veio; podes corrigir à mão.
+              SOP 23 v3.1, 4.4: 6 critérios de 0 a 2, acumulados entre contactos (calls gravadas e reuniões). Cada nota mostra de que contacto veio; podes corrigir à mão. A Expectativa vale 1 enquanto a gama interna não estiver definida.
             </p>
           </div>
           <div className="text-right">

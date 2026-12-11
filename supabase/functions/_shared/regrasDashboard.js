@@ -6,7 +6,7 @@
 import { custoFinalPrevisto, erosaoLucro } from "./rubricasAnalise.js";
 
 const ESTADOS_PARCERIA = new Set(["Parceria", "Em Parceria", "Investidor em parceria"]);
-const ESTADOS_CAPACIDADE = new Set(["Parceria", "Aguarda Oportunidade", "Follow Up", "Investidor em parceria", "Investidor Qualificado em Carteira"]);
+const ESTADOS_CAPACIDADE = new Set(["Parceria", "Aguardar Oportunidades", "Follow Up", "Investidor em parceria", "Investidor Qualificado em Carteira"]);
 const ESTADOS_IMOVEL_FORA = new Set(["Descartado", "Nao interessa", "Não interessa", "Cancelado"]);
 const DIA_MS = 86400000;
 
