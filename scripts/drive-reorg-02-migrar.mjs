@@ -54,7 +54,7 @@ const PASTAS = {
   '1Ak-9Llu_PjaX_QKa9OorwXs2elQj624p': { conteudo: true, para: '04 Empresa/Legal' },          // Documentacao Empresa
   '1GstRHqxCcWB91LFwiWvQB9QvoeyBMX0P': { conteudo: true, para: '04 Empresa/Financeiro' },     // Departamento Financeiro
   '1o4VGdBWz3gXAA6WeDKuQWMK-CQ3Psbd3': { conteudo: true, para: '04 Empresa/Financeiro' },     // Whatsapp/Departamento Financeiro
-  '1cZ-Adu-8GTz-PptrzYLaX6K6O54AhfvG': { conteudo: true, para: '05 Operacoes/SOPs' },
+  '1cZ-Adu-8GTz-PptrzYLaX6K6O54AhfvG': { conteudo: true, para: '06 Gestao/SOPs' },
   '19x9zGU9FQQAyYRz0pdVGXqldCvAOCkXF': { para: '05 Operacoes/Templates' },                   // Scripts/Templates
   '1ow3lTx1u1_HY5-1zJe793vf2Z1Nj9E5T': { para: '05 Operacoes/Templates' },                   // Templates e Recursos
   '1GAbrVffxA5ZDa2tJN0RCea8ywloO4Hqz': { para: '05 Operacoes/Templates' },                   // Forms
