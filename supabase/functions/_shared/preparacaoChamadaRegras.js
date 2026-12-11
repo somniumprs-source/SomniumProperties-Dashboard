@@ -1,6 +1,6 @@
 // @ts-nocheck
 /**
- * Preparação de chamada por investidor (SOP 23 v2.1): regras puras, sem BD.
+ * Preparação de chamada por investidor (SOP 23 v3.1): regras puras, sem BD.
  * Usado pela Edge Function (preparacaoChamada.ts), pelo Express de dev
  * (src/db/preparacaoChamada.js) e pelos testes (scripts/preparacao-chamada.test.mjs).
  *
@@ -8,8 +8,8 @@
  */
 
 export const TIPO_FILA = 'preparacao_chamada'
-export const VERSAO_PROMPT = 'preparacao_chamada_v3.md'
-export const FICHEIRO_ANEXO_A = 'anexo_a_sop23_v2.1.md'
+export const VERSAO_PROMPT = 'preparacao_chamada_v4.md'
+export const FICHEIRO_ANEXO_A = 'anexo_a_sop23_v3.1.md'
 export const SEM_DADOS = 'sem dados'
 export const LINHA_FORA_SOP23 = 'Esta chamada não é do SOP 23. Usar o SOP 11.'
 export const ALERTA_RETORNO = 'Possível número de retorno: rever antes de usar'
@@ -17,16 +17,19 @@ export const ALERTA_INCOMPLETO = 'Documento incompleto'
 export const VALIDADE_HORAS = 24
 export const LIMITE_NOTAS = 20_000
 export const LIMITE_TRANSCRICAO = 4_000
-export const TIPOS = ['qualificacao', 'discovery', 'recontacto', 'fora_sop23']
+// v3.1: a Chamada 1 e a discovery passaram a uma só cold call ('discovery').
+// 'qualificacao' fica só no rótulo, para as preparações antigas guardadas.
+export const TIPOS = ['discovery', 'recontacto', 'oportunidade', 'fora_sop23']
 export const TIPO_LABEL = {
-  qualificacao: 'Chamada 1 – Qualificação',
-  discovery: 'Chamada 2 – Discovery',
-  recontacto: 'Recontacto (Follow Up)',
+  discovery: 'Cold call com discovery',
+  recontacto: 'Recontacto',
+  oportunidade: 'Chamada de oportunidade',
   fora_sop23: 'Fora do SOP 23',
+  qualificacao: 'Cold call com discovery',
 }
 const CRITERIOS = [
-  ['capital', 'Capital'], ['via', 'Via'], ['objetivo', 'Objetivo'], ['urgencia', 'Urgência'],
-  ['experiencia', 'Experiência e confiança'], ['decisor', 'Decisor'],
+  ['capital', 'Capital'], ['objetivo_urgencia', 'Objetivo e urgência'], ['perfil', 'Perfil coerente'],
+  ['expectativa', 'Expectativa'], ['decisor', 'Decisor'], ['compromisso', 'Compromisso'],
 ]
 
 // ── Utilitários ────────────────────────────────────────────────
@@ -65,11 +68,12 @@ export function fmtDataHora(v) {
 }
 const ordem = (v) => { const t = new Date(v || 0).getTime(); return Number.isNaN(t) ? 0 : t }
 
-// ── Montante (SOP 23, 3.7): um valor no limite conta no escalão de cima ──
+// ── Montante (SOP 23 v3.1, 4.5): sem mínimo; um valor no limite conta no escalão de baixo ──
 export function escalaoMontante(n) {
   if (!Number.isFinite(n) || n <= 0) return null
-  if (n < 50_000) return 'menos de 50 mil €'
-  if (n < 200_000) return '50 mil a menos de 200 mil €'
+  if (n <= 25_000) return 'até 25 mil €'
+  if (n <= 50_000) return '25 a 50 mil €'
+  if (n <= 200_000) return '50 a 200 mil €'
   if (n <= 300_000) return '200 a 300 mil €'
   return 'mais de 300 mil €'
 }
@@ -98,14 +102,14 @@ export function temConversa({ interacoes = [], gravacoes = [], reunioes = [] }) 
   return interacoes.some((i) => ['Chamada', 'Reunião', 'Reuniao'].includes(i.canal) && !RE_SEM_RESPOSTA.test(String(i.resultado || '')))
 }
 
-// Etapa => tipo. Lead do formulário sem conversa = Chamada 1, seja qual for a etapa
-// (o webhook cria-a em "Pendente de Aprovação").
+// Etapa => tipo. Lead do formulário sem conversa = cold call, seja qual for a etapa
+// (o webhook cria-a em "Pendente de Aprovação"). A chamada de oportunidade escolhe-se
+// à mão quando surge um negócio que encaixa (SOP 23 v3.1, 4.1).
 export function tipoChamada(dados) {
   const status = String(dados?.investidor?.status || '').trim()
-  // Pipeline de 4 estados: o 1.º contacto já é a Discovery Call.
   if (status === 'Por contactar') return 'discovery'
-  if (status === 'Follow Up') return 'recontacto'
-  if (dados?.investidor?.origem === 'Landing Page' && !temConversa(dados)) return 'qualificacao'
+  if (status === 'Follow Up' || status === 'Aguardar Oportunidades') return 'recontacto'
+  if (dados?.investidor?.origem === 'Landing Page' && !temConversa(dados)) return 'discovery'
   return 'fora_sop23'
 }
 
@@ -168,6 +172,8 @@ export function fichaInvestidor(dados) {
     ['Último contacto', fmtDataHora(inv.data_ultimo_contacto)],
     ['Scorecard da discovery', scorecardTexto(inv)],
     ['Pontuação (0 a 12)', inv.pontuacao_discovery],
+    ['Teste de compromisso', inv.teste_compromisso],
+    ['Capital disponível a partir de', fmtDataHora(inv.capital_disponivel_em)],
     ['Classe proposta', inv.classificacao_proposta ? `${inv.classificacao_proposta}${inv.classificacao_proposta_em ? ` (${fmtDataHora(inv.classificacao_proposta_em)})` : ''}` : null],
     ['Classe validada', inv.classificacao_estado === 'validada' ? `${inv.classificacao_proposta || inv.classificacao} por ${inv.classificacao_validada_por} em ${fmtDataHora(inv.classificacao_validada_em)}` : null],
     ['Apresentação marcada', fmtDataHora(inv.data_apresentacao_negocio)],
@@ -277,7 +283,7 @@ export function horaChamada(dados) {
 
 // Variáveis do prompt. Campo que não existe passa como "sem dados".
 // Tipos que se podem escolher à mão no painel (o fora_sop23 só vem da etapa).
-export const TIPOS_ESCOLHA = ['qualificacao', 'recontacto', 'discovery']
+export const TIPOS_ESCOLHA = ['discovery', 'recontacto', 'oportunidade']
 export const tipoValido = (t) => (TIPOS_ESCOLHA.includes(t) ? t : null)
 
 // tipoEscolhido (opcional) corrige o tipo calculado pela etapa.
@@ -288,11 +294,11 @@ export function montarEntradas(dados, { quemConduz, tipoEscolhido = null, agora 
   const tipo = escolhido || calculado
   const manual = !!escolhido && escolhido !== calculado
   const etapa = valor(dados.investidor?.status)
-  const etapaTxt = !manual && tipo === 'qualificacao' && !['Por contactar'].includes(dados.investidor?.status)
-    ? `${etapa} (lead do formulário sem conversa: tratar como "Marcar call", Chamada 1 – Qualificação)`
+  const etapaTxt = !manual && tipo === 'discovery' && !['Por contactar'].includes(dados.investidor?.status)
+    ? `${etapa} (lead do formulário sem conversa: tratar como primeiro contacto, cold call com discovery)`
     : etapa
   const tipoTxt = manual
-    ? `${TIPO_LABEL[tipo]} (tipo escolhido à mão; pela etapa seria ${TIPO_LABEL[calculado]}. Escrever no cabeçalho: "Tipo escolhido à mão: ${TIPO_LABEL[tipo]}. Etapa no CRM: ${etapa}." e, no ponto 7, lembrar de actualizar a etapa depois da chamada)`
+    ? `${TIPO_LABEL[tipo]} (tipo escolhido à mão; pela etapa seria ${TIPO_LABEL[calculado]}. Escrever no cabeçalho: "Tipo escolhido à mão: ${TIPO_LABEL[tipo]}. Etapa no CRM: ${etapa}." e, no ponto 7, lembrar de atualizar a etapa depois da chamada)`
     : `${TIPO_LABEL[tipo]} (pela etapa)`
   return {
     tipo,

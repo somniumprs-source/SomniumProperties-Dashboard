@@ -1,6 +1,6 @@
 // @ts-nocheck
 /**
- * Análise de reuniões com investidores pelo SOP 23 v2.1 (mesmo guião e scorecard
+ * Análise de reuniões com investidores pelo SOP 23 v3.1 (mesmo guião e scorecard
  * das calls gravadas; a classe A–D é automática).
  * Extrai informação da transcrição + gera sugestões de melhoria.
  * A análise pelo Claude corre no Mac do worker (fila IA, plano Claude, sem API
@@ -62,7 +62,7 @@ function promptReuniaoInvestidor(reuniao, investidor) {
   return `${base}
 
 ACRESCENTA AO MESMO OBJECTO JSON estas chaves (usadas no separador Reuniões e no PDF da reunião):
-  "tipo_contacto": "chamada1" | "recontacto" | "discovery" | "apresentacao" | "outro",
+  "tipo_contacto": "cold_call" | "recontacto" | "oportunidade" | "apresentacao" | "outro",
   "resumo_executivo": "2-3 frases sobre a reunião",
   "pontos_chave": ["pontos importantes ditos pelo investidor"],
   "proximos_passos": ["próximo passo com data, segundo o SOP 23"],

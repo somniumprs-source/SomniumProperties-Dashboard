@@ -1,11 +1,11 @@
 // @ts-nocheck
 /**
- * Preparação automática das calls com investidores (SOP 23 v2.1: Chamada 1,
- * Recontacto de Follow Up e Discovery; investidor já qualificado => SOP 11).
+ * Preparação automática das calls com investidores (SOP 23 v3.1: cold call com
+ * discovery, recontacto e chamada de oportunidade; investidor já qualificado => SOP 11).
  *
  * Sempre que há uma call com investidor na Agenda (tarefa com origem_tipo =
- * 'investidor' e categoria Cold Call / Follow-up / Discovery Call a
- * Investidores), junta-se todo o contexto do investidor e gera-se um documento
+ * 'investidor' e categoria Cold Call / Follow-up / Chamada de Oportunidade a
+ * Investidores; a antiga Discovery Call fica só para tarefas antigas), junta-se todo o contexto do investidor e gera-se um documento
  * de preparação:
  *   - o TIPO de call é calculado pelo histórico (nunca pelo que se escolheu ao
  *     agendar): houve conversa antes => follow-up; senão cold call. A Discovery
@@ -30,24 +30,29 @@ export const CATEGORIAS_CALL_INV: Record<string, string> = {
   'Cold Call a Investidores': 'cold_call',
   'Follow-up de Investidores': 'follow_up',
   'Discovery Call a Investidores': 'discovery_call',
+  'Chamada de Oportunidade a Investidores': 'oportunidade',
 }
-export const TIPO_CALL_LABEL = { cold_call: 'Cold Call', follow_up: 'Follow-up', discovery_call: 'Discovery Call (SOP 23 v3.0, 15 a 20 min, é o primeiro contacto). Abertura e permissão para gravar; capital (montante por intervalos e disponibilidade); experiência e decisor; objetivo e urgência; via ativa ou passiva com os sinais (horas por mês, obra, controlo, montante: passiva a partir de 50 mil, ativa a partir de 200 mil); critérios de compra na via ativa. Sem oportunidades concretas nem retornos: isso é a Close Call (SOP 11). Fecho: scorecard; aceita receber oportunidades e tem capital => Aguardar Oportunidades; senão Follow Up com prazo da classe (A 1M, B 3M, C/D 6M); sem interesse => Descartado. A classe é definida automaticamente pela análise da gravação.', a_confirmar: 'A confirmar' }
-export const TIPOS_CALL = ['cold_call', 'follow_up', 'discovery_call']
+export const TIPO_CALL_LABEL = { cold_call: 'Cold Call', follow_up: 'Follow-up', discovery_call: 'Discovery Call', oportunidade: 'Chamada de oportunidade', discovery: 'Discovery', a_confirmar: 'A confirmar' }
+export const TIPOS_CALL = ['cold_call', 'follow_up', 'oportunidade', 'discovery_call']
 export const TIPO_FILA_PREPARACAO = 'preparacao_call'
 export const TIPO_FILA_RESUMO = 'resumo_reuniao'
 // Preparações e resumos de reunião não precisam do Sonnet: o Haiku gasta bem menos do plano.
 export const MODELO_LEVE = 'haiku'
-const VERSAO_PROMPT = 'v4'
-// Objetivo de cada tipo de call segundo o SOP 23 v2.1.
+const VERSAO_PROMPT = 'v5' // v5: SOP 23 v3.1 (muda a impressão digital: as preparações abertas regeneram-se)
+// Objetivo de cada tipo de call segundo o SOP 23 v3.1. A antiga Discovery Call
+// é a mesma cold call com discovery.
+const OBJETIVO_COLD_CALL = 'Cold call com discovery (SOP 23 v3.1, secção 3, 15 a 20 min, obrigatória por telefone). Abertura de 20 segundos com a frase de origem e permissão para gravar (3.6); bloco 1, capital: experiência, montante por intervalos sem mínimo (até 25 mil, 25 a 50, 50 a 200, 200 a 300, mais de 300), disponibilidade e decisor; bloco 2, objetivo, urgência e dor, aprofundando até um motivo específico; bloco 3, triagem em três perfis (passivo, co-investidor, ativo) confirmada com os sinais; bloco 4, expectativa de retorno e divisão (só passivo e co-investidor), registada e nunca comentada; bloco 5, recapitulação em voz alta; bloco 6, nota de 0 a 10 e teste de compromisso (NDA para passivo e co-investidor, critérios por email para ativo). Sem números, retornos nem negócios concretos: isso é a Close Call (SOP 11). Critério de sucesso: teste de compromisso feito e próximo passo com dia e hora. Teste cumprido => Aguardar Oportunidades; teste pendente => Follow Up a 3 dias com dia e hora; falta capital, decisor ou timing => Follow Up com data, motivo e ângulo (A 1 mês, B 3 meses, C e D 6 meses); não => Descartado com motivo.'
 const OBJETIVO_SOP23 = {
-  cold_call: 'Chamada 1 – Qualificação (3.6 e 3.7, 5 a 10 min). Decidir se o investidor tem capital, disponibilidade e poder de decisão para uma discovery. Perguntas fechadas: experiência (nunca, 1-2, 3+), montante por intervalos (menos de 50 mil, 50 a 200 mil, 200 a 300 mil, mais de 300 mil), capital disponível hoje ou dependente de quê, decisor. Critério de sucesso: discovery marcada no máximo a 48 horas, com o decisor presente, presencial ou por videochamada, vendida com uma razão concreta e dois horários. Sinais de adiar (3.8: abaixo de 50 mil, capital dependente de venda sem data, "só a ver como funciona", recusa em trazer o outro decisor) => Follow Up com temperatura (quente 30, intermédio 60, frio 90) e data. Não interessado => Inactivo com motivo.',
-  follow_up: 'Recontacto de quem está em Follow Up (3.5). Antes de ligar, pontuar à mão o scorecard 4.10 com o que já se sabe; os critérios em branco são exatamente o que se pergunta. Abrir com o que faltava da última vez e perguntar se mudou. Se mudou: qualificar só o que faltava e marcar a discovery no máximo a 48 horas (se a discovery já foi feita e era o único ponto, atualizar o scorecard e propor a classe: só A ou B, 9 pontos ou mais, têm apresentação marcada para 1 a 2 dias; C fica em Follow Up quente ou intermédio com o que falta; D passa a Inactivo). Se não mudou: nova data de recontacto com a temperatura revista e um ângulo novo registado. Se nunca houve Chamada 1 de facto (só mensagens), fazer a Chamada 1 completa.',
-  discovery_call: 'Discovery Call (SOP 23 v3.0, 15 a 20 min, é o primeiro contacto). Abertura e permissão para gravar; capital (montante por intervalos e disponibilidade); experiência e decisor; objetivo e urgência; via ativa ou passiva com os sinais (horas por mês, obra, controlo, montante: passiva a partir de 50 mil, ativa a partir de 200 mil); critérios de compra na via ativa. Sem oportunidades concretas nem retornos: isso é a Close Call (SOP 11). Fecho: scorecard; aceita receber oportunidades e tem capital => Aguardar Oportunidades; senão Follow Up com prazo da classe (A 1M, B 3M, C/D 6M); sem interesse => Descartado. A classe é definida automaticamente pela análise da gravação.',
+  cold_call: OBJETIVO_COLD_CALL,
+  follow_up: 'Recontacto (SOP 23 v3.1, 3.12) de quem está em Follow Up ou em Aguardar Oportunidades. Antes de ligar, pontuar à mão o scorecard 4.4 com o que já se sabe; os critérios em branco são exatamente o que se pergunta. Follow Up: abrir com o que faltava da última vez e perguntar se mudou; se mudou, fazer só os blocos que faltam, recapitular e fazer o teste de compromisso; se não mudou, nova data com dia e hora e um ângulo novo registado. Capital preso com data: ramo capital preso (NDA já, contacto 30 dias antes da data). Aguardar Oportunidades: razão nova para ligar, confirmar os critérios e marcar o próximo recontacto com dia e hora. Nunca o mesmo texto duas vezes.',
+  oportunidade: 'Chamada de oportunidade (SOP 23 v3.1, 4.1, 2 a 5 min), no próprio dia em que surge um negócio que encaixa nos critérios. Avisar do negócio só com a tipologia e a zona, sem números, e marcar na mesma chamada a Close Call de 40 min por videochamada (SOP 11), no máximo a 48 horas. O outro decisor tem de estar presente; passivo e co-investidor com NDA já assinado. Se pedir números: objeção 3 e voltar a propor o dia.',
+  discovery_call: OBJETIVO_COLD_CALL,
 }
 const OBJETIVO_DEFAULT = {
-  cold_call: 'Chamada 1: marcar a discovery no máximo a 48 horas, com o decisor presente.',
-  follow_up: 'Recontacto: perceber se o que faltava mudou e marcar a discovery (ou nova data com temperatura).',
-  discovery_call: 'Discovery Call (SOP 23 v3.0, 15 a 20 min, é o primeiro contacto). Abertura e permissão para gravar; capital (montante por intervalos e disponibilidade); experiência e decisor; objetivo e urgência; via ativa ou passiva com os sinais (horas por mês, obra, controlo, montante: passiva a partir de 50 mil, ativa a partir de 200 mil); critérios de compra na via ativa. Sem oportunidades concretas nem retornos: isso é a Close Call (SOP 11). Fecho: scorecard; aceita receber oportunidades e tem capital => Aguardar Oportunidades; senão Follow Up com prazo da classe (A 1M, B 3M, C/D 6M); sem interesse => Descartado. A classe é definida automaticamente pela análise da gravação.',
+  cold_call: 'Cold call com discovery: teste de compromisso feito e próximo passo com dia e hora.',
+  follow_up: 'Recontacto: perceber se o que faltava mudou e fazer o teste de compromisso, ou nova data com ângulo novo.',
+  oportunidade: 'Chamada de oportunidade: Close Call de 40 min marcada no máximo a 48 horas.',
+  discovery_call: 'Cold call com discovery: teste de compromisso feito e próximo passo com dia e hora.',
 }
 const MIN_TRANSCRICAO_RESUMO = 1500
 const DIAS_JANELA = 14
@@ -417,57 +422,62 @@ export function guiaoSop23(tipo, ctx, cls = {}) {
   const fala = (x) => G.push({ t: 'fala', x })
   const nota = (x) => G.push({ t: 'nota', x })
   const titulo = (x) => G.push({ t: 'titulo', x })
+  const aguardar = /aguardar oportunidade/i.test(inv.status || '')
+  if (tipo === 'oportunidade') {
+    titulo('Chamada de oportunidade (SOP 23 v3.1, 4.1, 2 a 5 min)')
+    nota('No próprio dia do negócio. Só tipologia e zona, sem números. A Close Call marca-se nesta mesma chamada, no máximo a 48 horas, com o outro decisor presente. Passivo e co-investidor: NDA já assinado.')
+    fala(`Olá ${nome}, é o ${eu}, da Somnium. Tenho um negócio dentro do que me disse: [tipologia] em [zona]. Mostro-lho em 40 minutos, por videochamada, com os números no ecrã. Amanhã às [hora] ou [dia] às [hora]?`)
+    nota('Se pedir números por telefone: "Depende de cada negócio, e mostro-lhos com os números quando nos virmos." (objeção 3) e voltar a propor o dia.')
+    nota('Se houver outro decisor: "[Nome] pode estar na videochamada? Que hora lhes dá mais jeito aos dois?"')
+    return G
+  }
   if (tipo === 'follow_up') {
-    titulo('Recontacto de quem está em Follow Up (SOP 23, 3.5)')
-    nota('Antes de ligar: pontuar à mão o scorecard 4.10 (ver acima). Os critérios em branco são o que se pergunta.')
-    fala(`Olá ${nome}, é o ${eu} da Somnium. Da última vez disse-me que ${faltava}. Isso já mudou?`)
-    nota('Se mudou: qualificar só o que faltava e marcar a discovery no máximo a 48 horas, com o decisor presente.')
-    fala('Com que montante se sentiria confortável num primeiro negócio? Menos de 50 mil, de 50 a 200 mil, de 200 a 300 mil, ou mais de 300 mil?')
-    fala('Esse capital está disponível hoje, ou depende de vender ou resgatar alguma coisa?')
-    fala('Decide sozinho ou há mais alguém na decisão?')
-    fala('Nessa conversa quero perceber o que quer que este capital faça por si e mostrar-lhe as duas formas como trabalhamos com investidores. No fim sai a saber se faz sentido para si, mesmo que não avance connosco. Amanhã às [hora] ou [dia] às [hora]?')
+    titulo(aguardar ? 'Recontacto de quem está em Aguardar Oportunidades (SOP 23 v3.1, 3.12)' : 'Recontacto de quem está em Follow Up (SOP 23 v3.1, 3.12)')
+    nota('Antes de ligar: pontuar à mão o scorecard 4.4 (ver acima). Os critérios em branco são o que se pergunta.')
+    if (aguardar) {
+      fala(`Olá ${nome}, é o ${eu}, da Somnium. Ainda não tive um negócio dentro do que me disse, mas [razão nova: projeto concluído / zona nova]. Os seus critérios mantêm-se?`)
+      nota('Atualizar os critérios e marcar o próximo recontacto com dia e hora. Se surgir um negócio que encaixe, a chamada de oportunidade passa à frente de qualquer prazo.')
+      perguntasEmFalta(inv, nota, fala)
+      return G
+    }
+    fala(`Olá ${nome}, é o ${eu}, da Somnium. Da última vez disse-me que ${faltava}. Isso já mudou?`)
+    nota('Se mudou: fazer só os blocos que faltam, recapitular em voz alta e fazer o teste de compromisso (NDA para passivo e co-investidor, critérios por email para ativo). Terminar com dia e hora.')
+    nota('Se o capital está preso com data:')
+    fala('Disse-me que o capital fica livre em [mês] com [venda / resgate]. Mantém-se? Quando estiver livre, quer tê-lo a trabalhar logo ou prefere esperar?')
+    fala('Então proponho uma coisa. Assina já o acordo de confidencialidade, e 30 dias antes de [mês] ligo-lhe com o que tivermos dentro do que procura. Assim não fica com o dinheiro parado à espera. Pode ser?')
     nota('Se não mudou:')
-    fala(`Percebo. Volto a ligar-lhe em [mês]; nessa altura já devo ter [ângulo novo: um projeto concluído, um negócio na zona que procura]. Pode ser?`)
-    nota('Registar a temperatura revista (quente 30 dias, intermédio 60, frio 90) e o ângulo da próxima conversa. Não atende: mensagem escrita do Anexo C e nova tentativa por telefone dentro de uma semana.')
+    fala('Percebo. Ligo-lhe em [mês]. Que dia e a que horas lhe dão mais jeito?')
+    nota('Registar a data, o motivo e um ângulo novo para a próxima conversa. Não atende: nova tentativa em 7 dias, noutro bloco horário. Nunca o mesmo texto duas vezes.')
     perguntasEmFalta(inv, nota, fala)
     return G
   }
-  if (tipo === 'discovery_call') {
-    titulo('Discovery Call (SOP 23 v3.0, secção 4, 15 a 20 min)')
-    nota('Agenda: abertura e gravação 1 min · capital 4 · objetivo e urgência 5 · via 4 · critérios (via ativa) 3 · fecho 2. Regra 70/30. Sem oportunidades concretas nem retornos: isso é a Close Call (SOP 11).')
-    fala(`Bom dia, ${nome}, fala o ${eu} da Somnium Properties. ${origem.charAt(0).toUpperCase()}${origem.slice(1)}. Quero fazer-lhe umas perguntas para perceber se faz sentido trabalharmos juntos. Esta chamada fica gravada para não perder nada. Pode ser?`)
-    nota('Capital (4 min):')
-    fala('Com que montante se sentiria confortável a investir? Menos de 50 mil, de 50 a 200 mil, de 200 a 300 mil, ou mais de 300 mil?')
-    fala('Esse capital está disponível hoje, ou depende de alguma coisa?')
-    fala('Já investiu em imobiliário? E decide sozinho, ou há mais alguém na decisão?')
-    nota('Objetivo e urgência (5 min):')
-    fala('O que quer que este capital faça por si nos próximos 1 a 2 anos?')
-    fala('Porquê agora?')
-    fala('Onde está o capital hoje e quanto lhe rende?')
-    nota('Via (4 min):')
-    fala('Há duas formas de trabalhar connosco. Numa, o imóvel fica em seu nome: nós encontramos e negociamos o negócio e é o senhor que controla a obra e a venda. Na outra, entra só com capital num projeto concreto e nós tratamos de tudo. Pelo que me contou, qual encaixa melhor consigo?')
-    fala('Quantas horas por mês quer dedicar a isto? Já acompanhou alguma obra? Quer ter controlo sobre as decisões?')
-    nota('Confirmar o montante com os sinais: via passiva a partir de 50 mil euros, via ativa a partir de 200 mil euros (compra mais obra).')
-    nota('Critérios, só via ativa (3 min):')
-    fala('Que tipologia e que zona, uma ou duas de cada? Até que valor de compra mais obra? Se aparecer um negócio dentro disto, decide em quanto tempo?')
-    nota('Se o outro decisor não estiver, não se marca outra reunião: o critério Decisor fica a 1 e ele é chamado para a Close Call. A dor aprofunda-se na Close Call.')
-    nota('Fecho (2 min): Pergunta de Oportunidade.')
-    fala('Pelo que me disse, sempre que tivermos um negócio dentro de [critérios / montante / via], faz sentido apresentarmos-lho?')
-    nota('Sim e capital disponível: Aguardar Oportunidades (via passiva: NDA enviado no próprio dia). Sim mas falta um elemento, ou quer pensar: Follow Up com prazo da classe (A 1M, B 3M, C/D 6M) e o que falta. Não, ou abaixo do mínimo sem perspetiva: Descartado com motivo. Parceria só com capital transferido.')
-    perguntasEmFalta(inv, nota, fala)
-    return G
-  }
-  titulo('Chamada 1 – Qualificação (SOP 23, 3.6 e 3.7, 5 a 10 min)')
-  fala(`Bom dia, ${nome}, fala o ${eu} da Somnium Properties. ${origem.charAt(0).toUpperCase()}${origem.slice(1)}. Ligo para lhe fazer três ou quatro perguntas rápidas e ver se faz sentido marcarmos uma conversa com calma. Pode ser agora?`)
-  nota('Se não puder: "Sem problema. Ligo-lhe amanhã às [hora] ou prefere [dia] às [hora]?" Nunca abrir com "tem 2 minutos?".')
-  fala('Esta chamada fica gravada para eu não perder nada do que me disser. Pode ser?')
-  fala('Já investiu em imobiliário? Nunca, 1 a 2 imóveis, 3 ou mais?')
-  fala('Com que montante se sentiria confortável num primeiro negócio? Menos de 50 mil, de 50 a 200 mil, de 200 a 300 mil, ou mais de 300 mil?')
-  fala('Esse capital está disponível hoje, ou depende de vender ou resgatar alguma coisa?')
-  fala('Decide sozinho ou há mais alguém na decisão?')
-  nota('Se houver outro decisor, tem de estar na discovery. Abaixo de 50 mil, capital dependente de venda sem data, "só a ver como funciona" ou recusa em trazer o decisor: Follow Up com temperatura e data.')
-  fala('Nessa conversa quero perceber o que quer que este capital faça por si e mostrar-lhe as duas formas como trabalhamos com investidores. No fim sai a saber se faz sentido para si, mesmo que não avance connosco. Amanhã às [hora] ou [dia] às [hora]?')
-  nota('A discovery fica no calendário no máximo a 48 horas, com o decisor presente. Se perguntar quanto rende: os retornos estão no dossiê de cada projeto e mostram-se na apresentação.')
+  titulo('Cold call com discovery (SOP 23 v3.1, secção 3, 15 a 20 min)')
+  nota('Agenda: abertura e gravação · capital · objetivo, urgência e dor · perfil · expectativa · recapitulação · teste de compromisso. Regra 70/30. Sem números, retornos nem negócios concretos: isso é a Close Call (SOP 11).')
+  fala(`Bom dia, ${nome}. Fala o ${eu}, da Somnium Properties. ${origem.charAt(0).toUpperCase()}${origem.slice(1)}. Ligo para lhe fazer umas perguntas e perceber se faz sentido trabalharmos juntos. Pode ser agora?`)
+  nota('Se não puder: "Sem problema. Ligo-lhe hoje às [hora] ou amanhã às [hora]?" e desligar. Nunca abrir com "tem 2 minutos?".')
+  fala('A chamada fica gravada para eu não perder nada do que me disser. Pode ser?')
+  nota('Bloco 1, capital:')
+  fala('Já investiu em imobiliário? Nunca, 1 a 2 negócios, ou 3 ou mais?')
+  fala('Com que montante se sentiria confortável num primeiro negócio connosco? Até 25 mil, 25 a 50, 50 a 200, 200 a 300, ou mais de 300?')
+  fala('Esse capital está disponível hoje, ou depende de alguma coisa?')
+  fala('Decide sozinho ou com mais alguém?')
+  nota('Bloco 2, objetivo, urgência e dor (aprofundar com "E isso é importante porquê?" até um motivo específico):')
+  fala('O que quer que este capital faça por si nos próximos 1 a 2 anos? O que teria de acontecer para sentir que valeu a pena?')
+  fala('Porquê agora e não daqui a um ano? O que acontece se o dinheiro ficar onde está mais um ano?')
+  fala('Onde está esse capital hoje e quanto lhe rende? O que o impede hoje de investir mais em imobiliário?')
+  nota('Bloco 3, perfil:')
+  fala('Há três formas de investir connosco. Entrar só com capital num projeto e não se envolver; entrar com capital e acompanhar as decisões; ou ser o senhor a comprar e a gerir a obra, com o negócio que nós encontramos. Qual se parece mais consigo?')
+  nota('Bloco 4, expectativa (só passivo e co-investidor). Registar, nunca comentar:')
+  fala('Que retorno lhe faria sentido, e em que prazo? Como imagina a divisão do lucro?')
+  nota('Bloco 5, recapitulação em voz alta (os dados só pontuam se forem ditos aqui):')
+  fala('Deixe-me confirmar que percebi bem. Tem cerca de [intervalo], disponível [hoje / em data]. Decide [sozinho / com nome]. Quer [objetivo] porque [motivo]. A forma que encaixa é [perfil]. Está certo? Há algo importante que me esteja a escapar?')
+  nota('Bloco 6, fecho com teste de compromisso:')
+  fala('De 0 a 10, quanto lhe faz sentido receber negócios dentro disto? Porquê? O que faltava para ser 10?')
+  fala('Quando tiver um negócio que encaixe, mostro-lho numa videochamada de 40 minutos, com os números no ecrã. Se nessa altura o negócio estiver dentro do que me disse, o que o impediria de avançar?')
+  fala('Passivo / co-investidor: Envio-lhe hoje o acordo de confidencialidade. Consegue assinar até [dia]? Ativo: Envio-lhe hoje por email os critérios que me disse. Responde-me só a confirmar ou corrigir?')
+  fala('Ligo-lhe [dia] às [hora] para confirmar que ficou tudo tratado.')
+  nota('Teste cumprido: Aguardar Oportunidades. Teste pendente: Follow Up a 3 dias com dia e hora. Falta capital, decisor ou timing: Follow Up com data, motivo e ângulo. Não: Descartado com motivo. Parceria só com capital transferido.')
+  perguntasEmFalta(inv, nota, fala)
   return G
 }
 export function linhasGuiao(guiao) {
@@ -597,15 +607,13 @@ function promptPreparacao(ctx, base, transcricoesBrutas) {
   const tipo = base.cabecalho.tipo
   const objetivoPadrao = qualificado
     ? 'O investidor já está qualificado (classe validada): esta call segue o SOP 11 (apresentação de negócios). Não refaças a qualificação; confirma a data da apresentação ou a reativação com um negócio dentro dos critérios dele.'
-    : tipo === 'discovery_call' ? OBJETIVO_SOP23.discovery_call
-    : tipo === 'follow_up' ? OBJETIVO_SOP23.follow_up
-    : OBJETIVO_SOP23.cold_call
-  return `És o diretor comercial da Somnium Properties (investimento imobiliário em Coimbra, Gaia e Porto: via ativa por cessão da posição contratual, via passiva como associado num CAEP). Prepara a ${TIPO_CALL_LABEL[tipo] || 'call'} de ${fmtData(base.cabecalho.dia)}${base.cabecalho.hora ? ` às ${base.cabecalho.hora}` : ''} com o investidor ${inv.nome}, conduzida por ${base.cabecalho.responsavel}, segundo o SOP 23 v2.1 (Contacto e Qualificação de Investidores, que integrou o antigo SOP 9).
+    : OBJETIVO_SOP23[tipo] || OBJETIVO_SOP23.cold_call
+  return `És o diretor comercial da Somnium Properties (investimento imobiliário em Coimbra, Gaia e Porto: via ativa por cessão da posição contratual, via passiva como associado num CAEP). Prepara a ${TIPO_CALL_LABEL[tipo] || 'call'} de ${fmtData(base.cabecalho.dia)}${base.cabecalho.hora ? ` às ${base.cabecalho.hora}` : ''} com o investidor ${inv.nome}, conduzida por ${base.cabecalho.responsavel}, segundo o SOP 23 v3.1 (Contacto e Qualificação de Investidores, que integrou o antigo SOP 9).
 
 OBJETIVO DESTA CALL (SOP 23)
 ${objetivoPadrao}
 
-SCORECARD DE QUALIFICAÇÃO (SOP 23, 4.10): 0 a 2 por critério, total 0 a 12 (11-12 A, 9-10 B, 7-8 C, 0-6 D)
+SCORECARD DE QUALIFICAÇÃO (SOP 23 v3.1, 4.4): 0 a 2 por critério, total 0 a 12 (11-12 A, 9-10 B, 7-8 C, 0-6 D). A gama interna de retorno ainda não está definida: a expectativa vale 1 enquanto assim for.
 ${scorecardTxt}
 
 REGRAS OBRIGATÓRIAS
@@ -613,13 +621,13 @@ REGRAS OBRIGATÓRIAS
 - Os números (capital, ROI, datas) vêm do CRM, tal como estão.
 - Nunca menciones nomes nem montantes de outros investidores. Nunca prometas rentabilidades.
 - Citações só se estiverem literalmente nos resumos ou nas notas.
-- Neste SOP não se mostram oportunidades concretas nem se fala de retornos ou números de rentabilidade: nem na abertura, nem nas perguntas, nem no próximo passo. Os retornos só na apresentação (SOP 11). Nunca urgências inventadas.
-- Abertura na voz de quem conduz (primeiro nome do responsável). Nunca "tem 2 minutos?". Cold call: guião 3.7 ("Bom dia, [nome], fala o [nome] da Somnium Properties. [Recebi o seu contacto através de X / vi que preencheu o nosso formulário]. Ligo para lhe fazer três ou quatro perguntas rápidas e ver se faz sentido marcarmos uma conversa com calma. Pode ser agora?"); com lead quente refere o formulário/landing page e, se passou muito tempo, assume a demora. Follow-up: guião de recontacto 3.5 ("Olá [nome], é o [nome] da Somnium. Da última vez disse-me que [o que faltava]. Isso já mudou?"), com o que faltava concreto tirado do historial. Discovery: abertura 4.2.
-- Perguntas sempre fechadas e por intervalos. Montante: "Com que montante se sentiria confortável num primeiro negócio? Menos de 50 mil, de 50 a 200 mil, de 200 a 300 mil, ou mais de 300 mil?". Nunca "quanto dinheiro tem".
+- Neste SOP não se fala de números, retornos, margens nem divisão do lucro: nem na abertura, nem nas perguntas, nem no próximo passo. Na chamada de oportunidade só a tipologia e a zona do negócio. Os retornos só na Close Call (SOP 11). Nunca urgências inventadas. A expectativa do investidor regista-se e nunca se comenta.
+- Abertura na voz de quem conduz (primeiro nome do responsável). Nunca "tem 2 minutos?". Cold call: abertura de 20 segundos da 3.6 ("Bom dia, [nome]. Fala o [nome], da Somnium Properties." + uma frase de origem: formulário, diretório ou referência + "Ligo para lhe fazer umas perguntas e perceber se faz sentido trabalharmos juntos. Pode ser agora?"); com lead de formulário, se passou muito tempo, assume a demora. Recontacto: guião da 3.12 ("Olá [nome], é o [nome], da Somnium. Da última vez disse-me que [o que faltava]. Isso já mudou?"), com o que faltava concreto tirado do historial; em Aguardar Oportunidades, razão nova e confirmação dos critérios. Chamada de oportunidade: fala da 4.1, com a Close Call marcada na mesma chamada.
+- Perguntas sempre fechadas e por intervalos. Montante, sem mínimo: "Com que montante se sentiria confortável num primeiro negócio connosco? Até 25 mil, 25 a 50, 50 a 200, 200 a 300, ou mais de 300?". Nunca "quanto dinheiro tem". Montante pequeno nunca é motivo de descarte.
 - Follow-up estratégico, nunca repetitivo: traz um ângulo novo real (o que mudou na Somnium, sem números de retorno, ou uma mudança no que o investidor disse que faltava).
 - "scorecard_mao": pontua à mão os 6 critérios do scorecard com o que JÁ se sabe (ficha, chamadas, reuniões). Critério sem informação => nota null, e passa a ser uma pergunta em "perguntas". Nunca adivinhes. Numa cold call sem conversa anterior, todos null.
-- Se a via ainda não está definida, não a escolhas pelo investidor: a escolha é dele, na discovery (4.6).
-- Só as classes A e B (9 a 12 pontos) têm apresentação (4.11). Nunca proponhas apresentação a classe C ou D, nem antes de haver discovery feita.
+- Se o perfil (passivo, co-investidor, ativo) ainda não está definido, não o escolhas pelo investidor: a escolha é dele, na triagem (3.10).
+- A Close Call só se marca numa chamada de oportunidade, com um negócio concreto. Na cold call e no recontacto o próximo passo é o teste de compromisso e uma data com dia e hora.
 - "correcoes_crm": só valores errados ou incoerentes (ex.: ficha diz Coimbra, a pessoa vive na Maia; capital "30,0005 €") e reuniões sem notas. NÃO incluas campos vazios: esses já vão para "perguntas".
 - No "historial", o canal é o que está nos dados: o primeiro contacto usa a origem da ficha (Skool, Landing Page, Grupos Whatsapp...). Não inventes canais nem contactos.
 - Português de Portugal, direto, frases curtas. Sem emojis. Sem travessões longos.
@@ -635,10 +643,10 @@ Responde APENAS com JSON válido, sem markdown:
   "combinado": [{ "quem": "investidor|somnium", "o_que": "compromisso", "quando": "prazo ou null", "citacao": "frase literal ou null" }],
   "objecoes_alertas": [{ "tipo": "objecao|alerta|contradicao", "texto": "descrição concreta" }],
   "abertura": "1 ou 2 frases para abrir a call, entre aspas, na voz de quem liga",
-  "antes_de_ligar": ["o que preparar ou confirmar internamente antes da call (num follow-up: o scorecard pontuado à mão e o que faltava; numa discovery: apresentação institucional, calendário com espaços para a apresentação em 1-2 dias, NDA pronto na via passiva)"],
+  "antes_de_ligar": ["o que preparar ou confirmar internamente antes da call (num follow-up: o scorecard pontuado à mão e o que faltava; numa cold call: frase de origem, NDA pronto para passivo e co-investidor, email de critérios para ativo; numa chamada de oportunidade: tipologia e zona do negócio e espaços no calendário para a Close Call em 48 horas)"],
   "perguntas": ["perguntas do guião do SOP 23 a fazer, pela ordem, fechadas e por intervalos, incluindo os critérios do scorecard em branco, os dados em falta e as contradições"],
-  "scorecard_mao": [{ "criterio": "capital|via|objetivo|urgencia|experiencia|decisor", "nota": 0-2 ou null, "porque": "o que se sabe e de onde vem, ou o que perguntar" }],
-  "objetivo": "objetivo da call segundo o SOP 23, com o critério de sucesso (ex.: discovery marcada no máximo a 48h com o decisor presente)",
+  "scorecard_mao": [{ "criterio": "capital|objetivo_urgencia|perfil|expectativa|decisor|compromisso", "nota": 0-2 ou null, "porque": "o que se sabe e de onde vem, ou o que perguntar" }],
+  "objetivo": "objetivo da call segundo o SOP 23, com o critério de sucesso (ex.: teste de compromisso feito e próximo passo com dia e hora)",
   "proximo_passo": "próximo passo concreto a propor no fim da call, com data (nunca terminar sem ele)",
   "correcoes_crm": [{ "campo": "campo da ficha ou 'reunião'", "atual": "valor atual ou null", "correto": "valor provável ou ação", "fonte": "de onde vem (reunião de DD/MM, nota, landing page)" }]
 }`
@@ -698,7 +706,8 @@ export async function prepararCall(pool, tarefaId, { gerar = true, forcar = fals
   const tipoAgendado = CATEGORIAS_CALL_INV[tarefa.categoria]
   let tipoFinal
   if (prep?.tipo_origem === 'manual' && TIPOS_CALL.includes(prep.tipo_final)) tipoFinal = prep.tipo_final
-  else if (tipoAgendado === 'discovery_call') tipoFinal = 'discovery_call' // reunião: não se reclassifica
+  else if (tipoAgendado === 'oportunidade') tipoFinal = 'oportunidade' // há um negócio: não se reclassifica
+  else if (tipoAgendado === 'discovery_call') tipoFinal = 'discovery_call' // tarefas antigas: não se reclassificam
   else if (cls.tipo === 'a_confirmar') tipoFinal = tipoAgendado
   else tipoFinal = cls.tipo
   let corrigido = null
@@ -916,8 +925,9 @@ export async function tipoChamadaSugerido(pool, investidorId) {
   const tresDias = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10)
   const perto = rows.filter(r => dia(r.quando) >= tresDias).sort((a, b) => String(a.quando).localeCompare(String(b.quando)))
   const daCall = perto.find(r => dia(r.quando) <= hoje) || perto[0]
-  const mapa = (t) => (t === 'discovery_call' ? 'discovery' : t)
-  if (daCall && ['cold_call', 'follow_up', 'discovery_call'].includes(daCall.tipo_final)) return { tipo: mapa(daCall.tipo_final), motivo: daCall.motivo_classificacao, fonte: 'preparacao' }
+  // v3.1: a antiga discovery é a própria cold call.
+  const mapa = (t) => (t === 'discovery_call' ? 'cold_call' : t)
+  if (daCall && ['cold_call', 'follow_up', 'oportunidade', 'discovery_call'].includes(daCall.tipo_final)) return { tipo: mapa(daCall.tipo_final), motivo: daCall.motivo_classificacao, fonte: 'preparacao' }
   const ctx = await recolherContexto(pool, { id: '__nenhuma__', origem_id: investidorId, inicio: null })
   if (!ctx) return { tipo: 'cold_call', motivo: null, fonte: 'padrao' }
   const cls = classificarTipo(ctx)

@@ -374,7 +374,7 @@ function normaliseDateTime(v: any): string | null {
 }
 
 // Calls com investidores: link para o documento de preparação na ficha.
-const CATEGORIAS_CALL_INV = ["Cold Call a Investidores", "Follow-up de Investidores", "Discovery Call a Investidores"];
+const CATEGORIAS_CALL_INV = ["Cold Call a Investidores", "Follow-up de Investidores", "Chamada de Oportunidade a Investidores", "Discovery Call a Investidores"];
 function linkPreparacao(tarefa: any): string {
   if (tarefa.origem_tipo !== "investidor" || !tarefa.origem_id || !CATEGORIAS_CALL_INV.includes(tarefa.categoria)) return "";
   const base = (Deno.env.get("PUBLIC_URL") || "https://somnium-properties-dashboard.vercel.app").replace(/\/$/, "");

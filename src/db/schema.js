@@ -268,11 +268,11 @@ db.exec(`
     status TEXT DEFAULT 'ok'
   );
 
-  -- Preparação de chamada por investidor (SOP 23 v2.1). Em produção: migração 0106.
+  -- Preparação de chamada por investidor (SOP 23 v3.1). Em produção: migração 0106.
   CREATE TABLE IF NOT EXISTS preparacoes_chamada (
     id TEXT PRIMARY KEY,
     investidor_id TEXT NOT NULL REFERENCES investidores(id) ON DELETE CASCADE,
-    tipo_chamada TEXT NOT NULL CHECK (tipo_chamada IN ('qualificacao', 'discovery', 'recontacto', 'fora_sop23')),
+    tipo_chamada TEXT NOT NULL CHECK (tipo_chamada IN ('qualificacao', 'discovery', 'recontacto', 'oportunidade', 'fora_sop23')),
     conteudo TEXT, -- markdown
     alertas TEXT, -- JSON array
     gerado_em TEXT,

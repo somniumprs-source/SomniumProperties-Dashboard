@@ -8,33 +8,36 @@ import {
 import { CASOS, AGORA } from './preparacao-chamada.fixtures.mjs'
 
 test('tipo de chamada pela etapa', () => {
-  assert.equal(tipoChamada(CASOS.formulario_curto), 'qualificacao') // Landing Page sem conversa
+  assert.equal(tipoChamada(CASOS.formulario_curto), 'discovery') // Landing Page sem conversa = cold call
   assert.equal(tipoChamada(CASOS.follow_up_passivo), 'recontacto')
   assert.equal(tipoChamada(CASOS.discovery_decisor), 'discovery')
   assert.equal(tipoChamada(CASOS.negociacao), 'fora_sop23')
-  assert.equal(tipoChamada({ investidor: { status: 'Marcar call' } }), 'qualificacao')
+  assert.equal(tipoChamada({ investidor: { status: 'Marcar call' } }), 'fora_sop23')
+  assert.equal(tipoChamada({ investidor: { status: 'Aguardar Oportunidades' } }), 'recontacto')
   // Landing Page com conversa feita segue a etapa.
   const comConversa = { ...CASOS.formulario_curto, interacoes: [{ canal: 'Chamada', resultado: 'Feito' }] }
   assert.equal(tipoChamada(comConversa), 'fora_sop23')
 })
 
 test('tipo escolhido à mão corrige o da etapa', () => {
-  const e = montarEntradas(CASOS.manual_discovery, { quemConduz: 'João Abreu', tipoEscolhido: 'discovery', agora: AGORA })
-  assert.equal(e.tipo, 'discovery')
-  assert.equal(e.tipo_calculado, 'qualificacao')
+  const e = montarEntradas(CASOS.manual_discovery, { quemConduz: 'João Abreu', tipoEscolhido: 'oportunidade', agora: AGORA })
+  assert.equal(e.tipo, 'oportunidade')
+  assert.equal(e.tipo_calculado, 'recontacto')
   assert.equal(e.tipo_manual, true)
   assert.match(e.tipo_chamada, /escolhido à mão/)
   // Tipo inválido ou igual ao da etapa = automático.
-  assert.equal(montarEntradas(CASOS.manual_discovery, { tipoEscolhido: 'fora_sop23', agora: AGORA }).tipo, 'qualificacao')
-  assert.equal(montarEntradas(CASOS.manual_discovery, { tipoEscolhido: 'qualificacao', agora: AGORA }).tipo_manual, false)
+  assert.equal(montarEntradas(CASOS.manual_discovery, { tipoEscolhido: 'fora_sop23', agora: AGORA }).tipo, 'recontacto')
+  assert.equal(montarEntradas(CASOS.manual_discovery, { tipoEscolhido: 'recontacto', agora: AGORA }).tipo_manual, false)
   // Etapa do SOP 11 pode ser preparada à mão.
   assert.equal(montarEntradas(CASOS.negociacao, { tipoEscolhido: 'recontacto', agora: AGORA }).tipo, 'recontacto')
 })
 
-test('escalões de montante: o limite conta no escalão de cima', () => {
-  assert.equal(escalaoMontante(49_999), 'menos de 50 mil €')
-  assert.equal(escalaoMontante(50_000), '50 mil a menos de 200 mil €')
-  assert.equal(escalaoMontante(200_000), '200 a 300 mil €')
+test('escalões de montante (v3.1): sem mínimo, o limite conta no escalão de baixo', () => {
+  assert.equal(escalaoMontante(10_000), 'até 25 mil €')
+  assert.equal(escalaoMontante(25_000), 'até 25 mil €')
+  assert.equal(escalaoMontante(50_000), '25 a 50 mil €')
+  assert.equal(escalaoMontante(200_000), '50 a 200 mil €')
+  assert.equal(escalaoMontante(300_000), '200 a 300 mil €')
   assert.equal(escalaoMontante(300_001), 'mais de 300 mil €')
   assert.equal(montante({}).texto, SEM_DADOS)
   assert.match(montante({ capital_min: 100, capital_max: 100 }).texto, /milhares/)
@@ -47,7 +50,7 @@ test('campo inexistente passa como "sem dados" e nunca há ROI nas entradas', ()
   assert.match(e.calendario, /sem dados/)
   assert.match(e.oportunidades_disponiveis, /sem dados/)
   assert.match(e.data_hoje, /17\/11\/2026 15:00/)
-  assert.match(e.etapa_crm, /tratar como "Marcar call"/)
+  assert.match(e.etapa_crm, /tratar como primeiro contacto/)
   const tudo = Object.values(montarEntradas(CASOS.follow_up_passivo, { quemConduz: 'João Abreu', agora: AGORA })).join('\n')
   assert.doesNotMatch(tudo, /roi|%/i)
 })

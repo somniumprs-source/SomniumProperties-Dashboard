@@ -298,7 +298,7 @@ export async function reclassificarPelasAnalises(pool, { investidorId = null } =
     res.investidores++
     let ultimo = null
     for (const c of lista) {
-      const rotulo = c.tipo === 'reuniao' ? 'Reunião' : ({ cold_call: 'Chamada 1', follow_up: 'Recontacto', discovery: 'Discovery' }[c.sub] || 'Call')
+      const rotulo = c.tipo === 'reuniao' ? 'Reunião' : ({ cold_call: 'Cold call', follow_up: 'Recontacto', oportunidade: 'Chamada de oportunidade', discovery: 'Discovery' }[c.sub] || 'Call')
       ultimo = await classificarAutomaticamente(pool, invId, c.sc || {}, { tipo: c.tipo, id: c.id, data: c.data, descricao: `${rotulo} de ${c.data}`, conduzidaPor: c.por })
     }
     if (ultimo?.aplicado) res.classificados++

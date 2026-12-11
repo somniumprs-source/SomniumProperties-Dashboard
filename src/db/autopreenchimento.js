@@ -467,7 +467,7 @@ export async function aplicarRegistoCall(pool, gravacaoId) {
   const proximoPasso = g.proximo_passo || escolhe2(a.sugestao_proximo_passo, ['entrevista_marcada', 'follow_up_agendado', 'enviar_forms', 'sem_interesse', 'nao_elegivel'])
   const temperatura = g.temperatura || escolhe2(a.sugestao_temperatura, ['quente', 'intermedio', 'frio'])
   const dataCall = dia(g.data_chamada) || dia(g.created_at)
-  // 0. Scorecard de qualificação (SOP 23, 4.10) em QUALQUER tipo de call:
+  // 0. Scorecard de qualificação (SOP 23 v3.1, 4.4) em QUALQUER tipo de call:
   // notas por critério com prova nesta conversa. Corre mesmo com o registo da
   // call já feito à mão. A classe é automática (decisão de 17/11/2026): junta
   // estas notas às dos contactos anteriores e, com os 6 critérios, fica definida.
@@ -482,7 +482,7 @@ export async function aplicarRegistoCall(pool, gravacaoId) {
       if (nota != null) (s?.inferida === true ? inferidas : notasIA)[c.chave] = { nota, evidencia: s?.evidencia || null, minuto: s?.minuto || null }
     }
     let proposta = { aplicado: false }
-    const rotulo = { cold_call: 'Chamada 1', follow_up: 'Recontacto', discovery: 'Discovery' }[g.tipo_chamada] || 'Call'
+    const rotulo = { cold_call: 'Cold call', follow_up: 'Recontacto', oportunidade: 'Chamada de oportunidade', discovery: 'Discovery' }[g.tipo_chamada] || 'Call'
     try {
       proposta = await classificarAutomaticamente(pool, g.investidor_id, notasIA,
         { tipo: 'gravacao', id: g.id, data: dataCall, descricao: `${rotulo} de ${dataCall}`, conduzidaPor: g.realizada_por })

@@ -1,6 +1,6 @@
 /**
- * Administração > Chamadas > Investidores: leitura agregada das Cold Calls e
- * Follow-ups a investidores avaliados contra o SOP 23 v2.1. Nota por passo (onde
+ * Administração > Chamadas > Investidores: leitura agregada das cold calls com discovery,
+ * recontactos e chamadas de oportunidade avaliados contra o SOP 23 v3.1. Nota por passo (onde
  * falhamos), conversão para Discovery call marcada, conformidade, evolução,
  * leitura do Claude com prioridades e script recomendado, e exportação PDF.
  * As chamadas carregam-se na ficha do investidor (aba Reuniões).
@@ -191,8 +191,8 @@ export function AdministracaoChamadasInvestidores() {
         <KpiCard icon={Phone} label="Chamadas" value={loading ? '—' : String(t.chamadas ?? 0)} sub={`${t.cold_call ?? 0} cold call · ${t.follow_up ?? 0} follow-up`} />
         <KpiCard icon={Gauge} label="Nota SOP média" value={fmtNota(rel?.nota_media?.global)} sub={`${t.analisadas ?? 0} analisadas`} />
         <KpiCard icon={TrendingUp} label="Taxa de contacto" value={fmtPct(c.taxa_contacto)} sub={`${t.nao_atendidas ?? 0} não atendidas de ${t.chamadas ?? 0}`} />
-        <KpiCard icon={Target} label="Chamada 1 para discovery" value={fmtPct(c.taxa_cold_entrevista)} sub={`${c.cold_entrevista ?? 0} de ${c.cold_atendidas ?? 0} atendidas`} />
-        <KpiCard icon={RefreshCw} label="Recontacto para discovery" value={fmtPct(c.taxa_follow_entrevista)} sub={`${c.follow_entrevista ?? 0} de ${c.follow_atendidas ?? 0} atendidas`} />
+        <KpiCard icon={Target} label="Cold call para Aguardar Oportunidades" value={fmtPct(c.taxa_cold_entrevista)} sub={`${c.cold_entrevista ?? 0} de ${c.cold_atendidas ?? 0} atendidas`} />
+        <KpiCard icon={RefreshCw} label="Recontacto para Aguardar Oportunidades" value={fmtPct(c.taxa_follow_entrevista)} sub={`${c.follow_entrevista ?? 0} de ${c.follow_atendidas ?? 0} atendidas`} />
         <KpiCard icon={ShieldAlert} label="Alertas de conformidade" value={String((conf.promessas_rentabilidade ?? 0) + (conf.info_financeira_cedo ?? 0))} sub="promessas ou info cedo demais" />
       </div>
 
@@ -207,8 +207,9 @@ export function AdministracaoChamadasInvestidores() {
           <p className="text-overline font-semibold text-ink-muted uppercase mb-3">Onde estamos a falhar · nota por passo do SOP</p>
           {loading ? <p className="text-sm text-ink-muted">A carregar...</p> : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <PassosBloco titulo="Cold Call" passos={rel?.passos?.cold_call} />
-              <PassosBloco titulo="Follow-up" passos={rel?.passos?.follow_up} />
+              <PassosBloco titulo="Cold call com discovery" passos={rel?.passos?.cold_call} />
+              <PassosBloco titulo="Recontacto" passos={rel?.passos?.follow_up} />
+              <PassosBloco titulo="Chamada de oportunidade" passos={rel?.passos?.oportunidade} />
             </div>
           )}
         </div>

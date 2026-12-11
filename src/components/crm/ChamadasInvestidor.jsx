@@ -1,7 +1,7 @@
 /**
  * Chamadas gravadas com o investidor (aba Reuniões): upload do áudio de uma
- * Cold Call ou Follow-up, transcrição pelo worker Whisper local e avaliação
- * pelo Claude contra o SOP 23 v2.1. O registo manual (resultado, próximo passo,
+ * cold call com discovery, recontacto ou chamada de oportunidade, transcrição
+ * pelo worker Whisper local e avaliação pelo Claude contra o SOP 23 v3.1. O registo manual (resultado, próximo passo,
  * temperatura, data de follow-up) é a fonte de verdade; a IA só sugere.
  * A leitura agregada fica em Administração > Chamadas > Investidores.
  */
@@ -17,7 +17,7 @@ import { friendlyError } from '../../lib/friendlyError.js'
 import { confirmar } from '../ui/ConfirmDialog.jsx'
 import { inputClass } from './RegistoManualFieldset.jsx'
 import {
-  TIPO_CHAMADA_INV_LABEL, RESULTADO_INV_LABEL, PROXIMO_PASSO_INV_LABEL, TEMPERATURA_INV_LABEL,
+  TIPO_CHAMADA_INV_LABEL, TIPOS_CHAMADA_INV_ATUAIS, RESULTADO_INV_LABEL, PROXIMO_PASSO_INV_LABEL, TEMPERATURA_INV_LABEL,
   PASSOS_INV_LABEL, CRITERIOS_CLASSIFICACAO_LABEL, corNota, corBarra,
 } from '../../lib/chamadasInvestidor.js'
 import { CRITERIOS_DISCOVERY, calcularClasseDiscovery } from '../../../supabase/functions/_shared/classeInvestidor.js'
@@ -200,10 +200,12 @@ export function Analise({ g }) {
     ['Tipo', dados.tipo_investidor], ['Capital mín.', dados.capital_min && `${Number(dados.capital_min).toLocaleString('pt-PT')} €`],
     ['Capital máx.', dados.capital_max && `${Number(dados.capital_max).toLocaleString('pt-PT')} €`],
     ['Capital disponível', dados.capital_disponivel_quando], ['ROI pretendido', dados.roi_pretendido],
-    ['Experiência', dados.experiencia], ['Intervalo de montante', ({ menos_50k: 'Menos de 50 mil', '50k_200k': '50 a 200 mil', '200k_300k': '200 a 300 mil', mais_300k: 'Mais de 300 mil' })[dados.intervalo_montante] || dados.intervalo_montante],
+    ['Experiência', dados.experiencia], ['Intervalo de montante', ({ ate_25k: 'Até 25 mil', '25k_50k': '25 a 50 mil', menos_50k: 'Menos de 50 mil', '50k_200k': '50 a 200 mil', '200k_300k': '200 a 300 mil', mais_300k: 'Mais de 300 mil' })[dados.intervalo_montante] || dados.intervalo_montante],
     ['Capital disponível (hoje)', dados.capital_disponivel], ['Decisor', dados.decisor], ['Objetivo', dados.objetivo], ['Motivo real', dados.motivo_real],
     ['Urgência', dados.urgencia], ['Capital hoje e rendimento', dados.capital_hoje_rendimento], ['Desafio', dados.desafio],
-    ['Via', dados.via && `${dados.via}${dados.sinais_coerentes === false ? ' (sinais não batem)' : ''}`], ['O que falta', dados.o_que_falta],
+    ['Perfil', (dados.perfil || dados.via) && `${({ passivo: 'Passivo', co_investidor: 'Co-investidor', ativo: 'Ativo' })[dados.perfil] || dados.perfil || dados.via}${dados.sinais_coerentes === false ? ' (sinais não batem)' : ''}`],
+    ['Expectativa', dados.expectativa], ['Teste de compromisso', ({ nda_enviado: 'NDA enviado', criterios_por_email: 'Critérios por email', decisor_na_reuniao: 'Outro decisor na reunião', recusou: 'Recusou', nao_feito: 'Não feito' })[dados.teste_compromisso] || dados.teste_compromisso],
+    ['O que falta', dados.o_que_falta],
     ['Estratégia', dados.estrategia], ['Tipo de imóvel', dados.tipo_imovel], ['Equipa de obras', dados.equipa_obras],
   ].filter(([, v]) => v)
 
@@ -550,7 +552,7 @@ export function ChamadasInvestidor({ investidorId }) {
           <Mic className="w-4 h-4 text-ink-muted" />
           <div>
             <h3 className="text-sm font-semibold text-ink">Chamadas gravadas</h3>
-            <p className="text-xs text-ink-muted">Chamada 1, Recontacto de Follow Up e Discovery (SOP 23 v2.1)</p>
+            <p className="text-xs text-ink-muted">Cold call com discovery, recontacto e chamada de oportunidade (SOP 23 v3.1)</p>
           </div>
         </div>
         {!adding && (
@@ -579,7 +581,7 @@ export function ChamadasInvestidor({ investidorId }) {
             {nova.tarefa_id && <span className="block mt-1 text-[11px]">O tipo e a data vêm da call escolhida, que fica concluída ao carregar.</span>}
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Select label="Tipo de chamada" value={nova.tipo_chamada} options={TIPO_CHAMADA_INV_LABEL}
+            <Select label="Tipo de chamada" value={nova.tipo_chamada} options={Object.fromEntries(TIPOS_CHAMADA_INV_ATUAIS.map(k => [k, TIPO_CHAMADA_INV_LABEL[k]]))}
               onChange={v => setNova(n => ({ ...n, tipo_chamada: v || 'cold_call' }))} />
             {sugerido?.motivo && nova.tipo_chamada === sugerido.tipo && (
               <p className="sm:col-span-3 -mt-1 text-[11px] text-ink-muted order-last">Pré-selecionado pelo histórico: {sugerido.motivo}</p>

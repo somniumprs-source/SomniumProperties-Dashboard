@@ -1,5 +1,5 @@
 /**
- * Preparação de chamada por investidor (SOP 23 v2.1), pedida no painel do
+ * Preparação de chamada por investidor (SOP 23 v3.1), pedida no painel do
  * investidor com o botão "Preparar chamada". Independente de preparacaoCall.ts
  * (preparação por tarefa da Agenda).
  *
@@ -28,7 +28,7 @@ export async function ensurePreparacoesChamada(pool) {
       CREATE TABLE IF NOT EXISTS preparacoes_chamada (
         id TEXT PRIMARY KEY,
         investidor_id TEXT NOT NULL REFERENCES investidores(id) ON DELETE CASCADE,
-        tipo_chamada TEXT NOT NULL CHECK (tipo_chamada IN ('qualificacao', 'discovery', 'recontacto', 'fora_sop23')),
+        tipo_chamada TEXT NOT NULL CHECK (tipo_chamada IN ('qualificacao', 'discovery', 'recontacto', 'oportunidade', 'fora_sop23')),
         conteudo TEXT,
         alertas JSONB NOT NULL DEFAULT '[]'::jsonb,
         gerado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -169,7 +169,7 @@ export async function pedirPreparacao(pool, { investidorId, quemConduz, geradoPo
 // Aplicador da fila IA: valida no código e grava. O conteúdo não fica em ia_fila.resultado.
 export async function aplicarPreparacaoChamada(pool, pedido, texto) {
   await ensurePreparacoesChamada(pool)
-  const tipo = TIPOS.includes(pedido.contexto?.tipo_chamada) ? pedido.contexto.tipo_chamada : 'qualificacao'
+  const tipo = TIPOS.includes(pedido.contexto?.tipo_chamada) ? pedido.contexto.tipo_chamada : 'discovery'
   const conteudo = limparResposta(texto)
   const alertas = validarDocumento(conteudo, tipo)
   const p = await gravar(pool, { investidorId: pedido.ref_id, tipo, conteudo, alertas, geradoPor: pedido.contexto?.gerado_por })

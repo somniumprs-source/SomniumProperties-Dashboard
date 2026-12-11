@@ -41,7 +41,7 @@ import { ESTADOS_TAREFA, tarefaAtrasada, faltaNaTarefa } from '../constants/regr
 
 const FUNCIONARIOS = ['João Abreu', 'Alexandre Mendes']
 // Calls com investidores: têm documento de preparação (SOP 4).
-const CATEGORIAS_CALL_INV = ['Cold Call a Investidores', 'Follow-up de Investidores', 'Discovery Call a Investidores']
+const CATEGORIAS_CALL_INV = ['Cold Call a Investidores', 'Follow-up de Investidores', 'Chamada de Oportunidade a Investidores', 'Discovery Call a Investidores']
 const ehCallInvestidor = (t) => t?.origem_tipo === 'investidor' && !!t?.origem_id && CATEGORIAS_CALL_INV.includes(t?.categoria) && !String(t?.origem_campo || '').startsWith('contacto:')
 const AMBOS = 'João Abreu, Alexandre Mendes'
 // Categorias por departamento. Região só nas que estão amarradas a um imóvel.

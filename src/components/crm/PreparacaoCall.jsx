@@ -1,5 +1,5 @@
 /**
- * Preparação das calls com investidores (SOP 23 v2.1).
+ * Preparação das calls com investidores (SOP 23 v3.1).
  *
  * - PreparacaoDocumento: o documento de uma call (dados do CRM + texto da IA),
  *   com o tipo calculado pelo histórico, correção manual, Regenerar e PDF.
@@ -18,7 +18,7 @@ import { Badge } from '../ui/Badge.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { linhasScorecardMao } from '../../../supabase/functions/_shared/classeInvestidor.js'
 
-export const TIPO_CALL_LABEL = { cold_call: 'Cold Call', follow_up: 'Follow-up', discovery_call: 'Discovery Call', a_confirmar: 'A confirmar' }
+export const TIPO_CALL_LABEL = { cold_call: 'Cold call com discovery', follow_up: 'Recontacto', oportunidade: 'Chamada de oportunidade', discovery_call: 'Cold call com discovery (antiga discovery)', a_confirmar: 'A confirmar' }
 const EM_CURSO = ['a_gerar', 'aguarda_resumos', 'pendente']
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -185,10 +185,10 @@ export function PreparacaoDocumento({ prep, onAtualizar, compacto = false }) {
         )}
         <Linha rotulo="Abertura">{c?.abertura}</Linha>
         {Array.isArray(c?.antes_de_ligar) && c.antes_de_ligar.length > 0 && <Linha rotulo="Antes de ligar"><Lista itens={c.antes_de_ligar} /></Linha>}
-        {Array.isArray(c?.scorecard_mao) && c.scorecard_mao.length > 0 && <Linha rotulo="Scorecard à mão (4.10)"><Lista itens={linhasScorecardMao(c.scorecard_mao)} /></Linha>}
+        {Array.isArray(c?.scorecard_mao) && c.scorecard_mao.length > 0 && <Linha rotulo="Scorecard à mão (4.4)"><Lista itens={linhasScorecardMao(c.scorecard_mao)} /></Linha>}
         <Linha rotulo="Perguntas e dados em falta">{perguntas.length ? <Lista itens={perguntas} /> : 'Ficha completa.'}</Linha>
         <Linha rotulo="Objetivo">
-          {c?.objetivo || (prep.tipo_final === 'discovery_call' ? 'Discovery: via definida, classe A–D proposta e apresentação marcada.' : prep.tipo_final === 'follow_up' ? 'Recontacto: ver se o que faltava mudou e marcar a discovery.' : 'Chamada 1: marcar a discovery no máximo a 48 horas, com o decisor.')}
+          {c?.objetivo || (prep.tipo_final === 'oportunidade' ? 'Chamada de oportunidade: Close Call de 40 min marcada no máximo a 48 horas.' : prep.tipo_final === 'follow_up' ? 'Recontacto: ver se o que faltava mudou e fazer o teste de compromisso, ou nova data com ângulo novo.' : 'Cold call com discovery: teste de compromisso feito e próximo passo com dia e hora.')}
           {c?.proximo_passo && <span className="block mt-1 text-ink-muted">Próximo passo: {c.proximo_passo}</span>}
         </Linha>
         {Array.isArray(b.guiao) && b.guiao.length > 0 && (
@@ -212,7 +212,7 @@ export function PreparacaoDocumento({ prep, onAtualizar, compacto = false }) {
         <label className="text-xs text-ink-muted">Tipo</label>
         <select value={prep.tipo_final || ''} disabled={busy === 'tipo'} onChange={e => mudarTipo(e.target.value)}
           className="border border-line bg-surface-raised text-ink rounded-md px-2 py-1 text-xs">
-          {['cold_call', 'follow_up', 'discovery_call'].map(t => <option key={t} value={t}>{TIPO_CALL_LABEL[t]}</option>)}
+          {['cold_call', 'follow_up', 'oportunidade'].map(t => <option key={t} value={t}>{TIPO_CALL_LABEL[t]}</option>)}
         </select>
         {prep.tipo_origem === 'manual' && <span className="text-[11px] text-ink-muted">corrigido à mão</span>}
         <div className="ml-auto flex gap-2">

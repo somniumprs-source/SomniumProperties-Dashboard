@@ -41,7 +41,7 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
 const dt = (d) => new Date(`${d}T12:00:00Z`)
 const fmtData = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : 'não registado')
 const espacado = (s) => String(s).toUpperCase().split('').join(' ')
-const tipoTag = (p) => (p.tipo_final === 'follow_up' ? 'FOLLOW-UP' : p.tipo_final === 'discovery_call' ? 'DISCOVERY' : 'COLD CALL')
+const tipoTag = (p) => (p.tipo_final === 'follow_up' ? 'RECONTACTO' : p.tipo_final === 'oportunidade' ? 'OPORTUNIDADE' : 'COLD CALL')
 
 function periodoTexto(desde, ate) {
   if (!desde) return ''
@@ -73,8 +73,8 @@ export function linhasCartao(p) {
   if (Array.isArray(c.antes_de_ligar) && c.antes_de_ligar.length) L.push(['Antes de ligar', c.antes_de_ligar.join('\n')])
   const perg = Array.isArray(c.perguntas) && c.perguntas.length ? c.perguntas : (b.dados_em_falta || []).slice(0, 6).map(x => `${x}?`)
   if (perg.length) L.push(['Perguntas', perg.join('\n')])
-  if (Array.isArray(c.scorecard_mao) && c.scorecard_mao.length) L.push(['Scorecard à mão (4.10)', linhasScorecardMao(c.scorecard_mao).join('\n')])
-  L.push(['Objetivo', [c.objetivo, c.proximo_passo ? `Próximo passo: ${c.proximo_passo}` : null].filter(Boolean).join('\n') || (p.tipo_final === 'discovery_call' ? 'Discovery: via definida, classe A–D proposta e apresentação marcada.' : p.tipo_final === 'follow_up' ? 'Recontacto: ver se o que faltava mudou e marcar a discovery.' : 'Chamada 1: marcar a discovery no máximo a 48 horas, com o decisor.')])
+  if (Array.isArray(c.scorecard_mao) && c.scorecard_mao.length) L.push(['Scorecard à mão (4.4)', linhasScorecardMao(c.scorecard_mao).join('\n')])
+  L.push(['Objetivo', [c.objetivo, c.proximo_passo ? `Próximo passo: ${c.proximo_passo}` : null].filter(Boolean).join('\n') || (p.tipo_final === 'oportunidade' ? 'Chamada de oportunidade: Close Call de 40 min marcada no máximo a 48 horas.' : p.tipo_final === 'follow_up' ? 'Recontacto: ver se o que faltava mudou e fazer o teste de compromisso, ou nova data com ângulo novo.' : 'Cold call com discovery: teste de compromisso feito e próximo passo com dia e hora.')])
   if (Array.isArray(b.guiao) && b.guiao.length) L.push(['Guião (Anexo A)', b.guiao.map(g => g.t === 'fala' ? `"${g.x}"` : g.t === 'titulo' ? g.x : `[${g.x}]`).join('\n')])
   if (!p.conteudo_json) L.push(['Nota', p.estado === 'erro' ? 'A IA falhou: só dados do CRM. Usar "Regenerar" na app.' : 'Texto ainda em geração: só dados do CRM.'])
   return L
@@ -179,7 +179,7 @@ export function generatePreparacaoCallsPDF(dados, { preparadoPara = null, gerado
   let diaAnterior = null
   preps.forEach((p, i) => {
     const h = p.secoes_base?.cabecalho || {}
-    const obj = p.conteudo_json?.objetivo_curto || (p.tipo_final === 'cold_call' ? 'Chamada 1 e discovery marcada (48h)' : p.tipo_final === 'discovery_call' ? 'Discovery, classe e apresentação' : 'Recontacto e discovery marcada')
+    const obj = p.conteudo_json?.objetivo_curto || (p.tipo_final === 'oportunidade' ? 'Close Call marcada (48h)' : p.tipo_final === 'follow_up' ? 'Recontacto e teste de compromisso' : 'Teste de compromisso e dia e hora')
     doc.font(SANS).fontSize(7.5)
     const altura = Math.max(22, doc.heightOfString(obj, { width: cols[6][1] - 8 }) + 12, doc.heightOfString(h.capital || '', { width: cols[5][1] - 8 }) + 12)
     if (precisa(altura)) cabTabela()

@@ -1,11 +1,11 @@
 /**
- * "Preparar chamada" no painel do investidor (SOP 23 v2.1): documento de
+ * "Preparar chamada" no painel do investidor (SOP 23 v3.1): documento de
  * planeamento + guião gerado pela IA (fila no Mac), lido antes de ligar.
  * Independente da preparação por tarefa (PreparacaoCall.jsx).
  * Backend: /api/crm/investidores/:id/preparacao-chamada e /gerar-preparacao
  * (supabase/functions/_shared/preparacaoChamada.ts).
  *
- * Nunca bloqueia: o pedido responde logo e o painel actualiza sozinho.
+ * Nunca bloqueia: o pedido responde logo e o painel atualiza sozinho.
  */
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Loader2, RefreshCw, Printer, PhoneCall, AlertTriangle } from 'lucide-react'
@@ -14,14 +14,16 @@ import { Button } from '../ui/Button.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 
 const CONDUTORES = ['Alexandre Mendes', 'João Abreu']
+// 'qualificacao' só aparece em preparações antigas (v2.1).
 const TIPO_LABEL = {
-  qualificacao: 'Chamada 1 – Qualificação',
-  discovery: 'Chamada 2 – Discovery',
-  recontacto: 'Recontacto (Follow Up)',
+  discovery: 'Cold call com discovery',
+  recontacto: 'Recontacto',
+  oportunidade: 'Chamada de oportunidade',
   fora_sop23: 'Fora do SOP 23',
+  qualificacao: 'Cold call com discovery',
 }
-const TIPOS_ESCOLHA = ['qualificacao', 'recontacto', 'discovery']
-const OPCAO_LABEL = { qualificacao: 'Chamada 1 – Qualificação (cold call)', recontacto: 'Recontacto (Follow Up)', discovery: 'Discovery', fora_sop23: 'Fora do SOP 23' }
+const TIPOS_ESCOLHA = ['discovery', 'recontacto', 'oportunidade']
+const OPCAO_LABEL = { discovery: 'Cold call com discovery', recontacto: 'Recontacto (Follow Up ou Aguardar Oportunidades)', oportunidade: 'Chamada de oportunidade', fora_sop23: 'Fora do SOP 23' }
 
 // ── Markdown simples (sem dependências): títulos, listas, tabelas, negrito, itálico ──
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')

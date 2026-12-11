@@ -1,6 +1,6 @@
 /**
  * Relatório PDF das chamadas a investidores (Cold Call e Follow-up) avaliadas
- * contra o SOP 23 v2.1: indicadores, onde falhamos por passo, prioridades, objecções,
+ * contra o SOP 23 v3.1: indicadores, onde falhamos por passo, prioridades, objecções,
  * script recomendado e registo das chamadas do período.
  *
  * Gémeo Deno em supabase/functions/_shared/pdfChamadasInvestidores.ts — só
@@ -26,9 +26,9 @@ const PW = 595.28
 const PH = 841.89
 const CW = PW - ML * 2
 
-const TIPO_LABEL = { cold_call: 'Cold Call', follow_up: 'Follow-up', discovery: 'Discovery' }
+const TIPO_LABEL = { cold_call: 'Cold call', follow_up: 'Recontacto', oportunidade: 'Oportunidade', discovery: 'Discovery (histórico)' }
 const RESULTADO_LABEL = { atendeu: 'Atendeu', nao_atendeu: 'Não atendeu', recusou: 'Recusou', numero_errado: 'Número errado' }
-const PROXIMO_LABEL = { entrevista_marcada: 'Discovery/apresentação marcada', follow_up_agendado: 'Follow-up agendado', enviar_forms: 'Enviar Forms', sem_interesse: 'Sem interesse', nao_elegivel: 'Não elegível' }
+const PROXIMO_LABEL = { entrevista_marcada: 'Close Call marcada ou Aguardar Oportunidades', follow_up_agendado: 'Follow Up com dia e hora', enviar_forms: 'Chamada remarcada', sem_interesse: 'Sem interesse (Descartado)', nao_elegivel: 'Descartado por outro motivo' }
 
 const fmtData = (d) => {
   if (!d) return '—'
@@ -58,7 +58,7 @@ export function generateChamadasInvestidoresPDF(rel, sintese) {
   const needPage = (needed) => { if (y + needed > PH - PB - 50) doc.addPage({ size: 'A4', margins: { top: PT, bottom: PB, left: ML, right: ML } }) }
 
   doc.addPage({ size: 'A4', margins: { top: PT, bottom: PB, left: ML, right: ML } })
-  drawHeader('Relatório de Chamadas', 'Investidores · Chamada 1, Follow Up e Discovery · Avaliação SOP 23',
+  drawHeader('Relatório de Chamadas', 'Investidores · Cold call, recontacto e oportunidade · Avaliação SOP 23 v3.1',
     `${fmtData(rel.periodo.desde)} a ${fmtData(rel.periodo.ate)}`)
 
   let n = 1
@@ -70,8 +70,8 @@ export function generateChamadasInvestidoresPDF(rel, sintese) {
     ['Chamadas analisadas', `${t.analisadas}${t.por_processar ? ` · ${t.por_processar} ainda em processamento` : ''}`],
     ['Nota SOP média', `${fmtNota(rel.nota_media.global)} (Cold Call ${fmtNota(rel.nota_media.cold_call)} · Follow-up ${fmtNota(rel.nota_media.follow_up)})`],
     ['Taxa de contacto', `${fmtPct(c.taxa_contacto)} (${t.nao_atendidas ?? 0} não atendidas de ${t.chamadas})`],
-    ['Chamada 1 para Discovery', `${fmtPct(c.taxa_cold_entrevista)} (${c.cold_entrevista} de ${c.cold_atendidas} atendidas)`],
-    ['Recontacto para Discovery', `${fmtPct(c.taxa_follow_entrevista)} (${c.follow_entrevista} de ${c.follow_atendidas} atendidas)`],
+    ['Cold call para Close Call ou Aguardar', `${fmtPct(c.taxa_cold_entrevista)} (${c.cold_entrevista} de ${c.cold_atendidas} atendidas)`],
+    ['Recontacto para Close Call ou Aguardar', `${fmtPct(c.taxa_follow_entrevista)} (${c.follow_entrevista} de ${c.follow_atendidas} atendidas)`],
     ['Sem interesse / não elegível', String(c.sem_interesse)],
     ['Follow-ups sem data definida', String(c.follow_up_sem_data)],
     ['Temperatura dos leads', `Quente ${rel.temperatura.quente} · Intermédio ${rel.temperatura.intermedio} · Frio ${rel.temperatura.frio}`],
@@ -87,7 +87,7 @@ export function generateChamadasInvestidoresPDF(rel, sintese) {
   }
 
   sectionNum(n++, 'Onde Estamos a Falhar (Nota por Passo do SOP)')
-  for (const tipo of ['cold_call', 'follow_up']) {
+  for (const tipo of ['cold_call', 'follow_up', 'oportunidade']) {
     const passos = (rel.passos[tipo] || []).filter(p => p.n > 0).sort((a, b) => a.pct - b.pct)
     if (!passos.length) continue
     subhead(TIPO_LABEL[tipo])
@@ -275,14 +275,18 @@ export function generateChamadasInvestidoresPDF(rel, sintese) {
 
 // ── Relatório de UMA chamada (SOP 23) ─────────────────────────
 // g: linha de investidor_gravacoes (com analise); inv: ficha do investidor.
-const TIPO_CALL_LABEL = { cold_call: 'Chamada 1 – Qualificação', follow_up: 'Recontacto de Follow Up', discovery: 'Discovery com bifurcação' }
-const CRITERIOS_LABEL = { capital: 'Capital', via: 'Via', objetivo: 'Objetivo', urgencia: 'Urgência', experiencia: 'Experiência e confiança', decisor: 'Decisor' }
+const TIPO_CALL_LABEL = { cold_call: 'Cold call com discovery', follow_up: 'Recontacto', oportunidade: 'Chamada de oportunidade', discovery: 'Discovery (histórico)' }
+const CRITERIOS_LABEL = { capital: 'Capital', objetivo_urgencia: 'Objetivo e urgência', perfil: 'Perfil coerente', expectativa: 'Expectativa', compromisso: 'Compromisso', via: 'Via', objetivo: 'Objetivo', urgencia: 'Urgência', experiencia: 'Experiência e confiança', decisor: 'Decisor' }
 const PASSO_LABEL = {
   abertura: 'Abertura', gravacao: 'Permissão para gravar', experiencia: 'Experiência', montante: 'Montante', disponibilidade: 'Disponibilidade do capital',
   decisor: 'Decisor', sem_retornos: 'Sem oportunidades nem retornos', objeccoes: 'Objeções (secção 5)', fecho: 'Fecho e próximo passo',
   retoma: 'Retoma do que faltava', valor: 'Ângulo novo', qualifica_falta: 'Qualifica só o que faltava', objetivo: 'Bloco 1: Objetivo',
   porque: 'Bloco 2: Porquê e urgência', dor: 'Bloco 3: Desafios (a dor)', bifurcacao: 'Bifurcação', criterios_ativa: 'Critérios de compra (ativa)',
   confirmacao: 'Confirmar antes de terminar', regra_70_30: 'Regra 70/30',
+  capital: 'Bloco 1: Capital', objetivo_dor: 'Bloco 2: Objetivo, urgência e dor', perfil: 'Bloco 3: Perfil e via', expectativa: 'Bloco 4: Expectativa',
+  recapitulacao: 'Bloco 5: Recapitulação', teste_compromisso: 'Bloco 6: Teste de compromisso', sem_numeros: 'Sem números antes da Close Call',
+  angulo_novo: 'Razão nova', so_o_que_falta: 'Só os blocos que faltam', capital_preso: 'Ramo capital preso', aviso: 'Aviso do negócio sem números',
+  close_call_marcada: 'Close Call marcada na mesma chamada', decisor_nda: 'Decisor presente e NDA', brevidade: 'Brevidade (2 a 5 min)',
 }
 
 export function generateChamadaInvestidorPDF(g, inv = {}) {
@@ -299,7 +303,7 @@ export function generateChamadaInvestidorPDF(g, inv = {}) {
     y = PT
     const fy = PH - PB + 30
     centrado('SOMNIUM PROPERTIES', fy, 7, 'Helvetica-Bold', GOLD, 1.5)
-    centrado('Relatório de chamada · SOP 23 v2.1', fy + 10, 7, 'Helvetica', MUTED)
+    centrado('Relatório de chamada · SOP 23 v3.1', fy + 10, 7, 'Helvetica', MUTED)
     centrado('Documento Confidencial — Uso Interno Somnium Properties', fy + 22, 6.5, 'Helvetica-Oblique', LIGHT)
   })
   const need = (h) => { if (y + h > PH - PB - 50) novaPagina() }
@@ -410,10 +414,10 @@ export function generateChamadaInvestidorPDF(g, inv = {}) {
   const d = a.dados_recolhidos || {}
   secao('1. Dados recolhidos na chamada')
   tabela([
-    ['Experiência', d.experiencia], ['Intervalo de montante', ({ menos_50k: 'Menos de 50 mil', '50k_200k': '50 a 200 mil', '200k_300k': '200 a 300 mil', mais_300k: 'Mais de 300 mil' })[d.intervalo_montante] || d.intervalo_montante], ['Capital disponível', d.capital_disponivel],
+    ['Experiência', d.experiencia], ['Intervalo de montante', ({ ate_25k: 'Até 25 mil', '25k_50k': '25 a 50 mil', menos_50k: 'Menos de 50 mil', '50k_200k': '50 a 200 mil', '200k_300k': '200 a 300 mil', mais_300k: 'Mais de 300 mil' })[d.intervalo_montante] || d.intervalo_montante], ['Capital disponível', d.capital_disponivel],
     ['Decisor', d.decisor], ['Objetivo', d.objetivo], ['Motivo real', d.motivo_real], ['Urgência', d.urgencia],
     ['Capital hoje e rendimento', d.capital_hoje_rendimento], ['Desafio', d.desafio],
-    ['Via', d.via ? `${d.via}${d.sinais_coerentes === false ? ' (sinais não batem)' : ''}` : null],
+    ['Perfil', (d.perfil || d.via) ? `${d.perfil || d.via}${d.sinais_coerentes === false ? ' (sinais não batem)' : ''}` : null],
     ['O que falta', d.o_que_falta],
   ].filter(([, v]) => v != null && v !== ''))
   if (Array.isArray(d.frases_investidor) && d.frases_investidor.length) { par('Frases do investidor', { font: 'Helvetica-Bold', size: 9.5, color: TEXT }); lista(d.frases_investidor.map(f => `"${f}"`)) }

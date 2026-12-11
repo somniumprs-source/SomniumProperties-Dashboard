@@ -32,7 +32,7 @@ export const CASOS = {
   // 3. Discovery marcada, outro decisor identificado.
   discovery_decisor: {
     investidor: {
-      ...base, id: 'f3', nome: 'Pedro Ficticio', status: 'Discovery call marcada', origem: 'Eventos Networking', created_at: '2026-11-05T10:00:00Z',
+      ...base, id: 'f3', nome: 'Pedro Ficticio', status: 'Por contactar', origem: 'Eventos Networking', created_at: '2026-11-05T10:00:00Z',
       capital_min: 250000, capital_max: 300000, experiencia_imobiliario: '1 a 2 imóveis', decisores: 'Partilhado com a mulher (Marta)',
       capital_disponivel_em: 'Disponível hoje', tipo_principal: 'Ativo',
     },
@@ -49,10 +49,10 @@ export const CASOS = {
     interacoes: [], gravacoes: [], reunioes: [], blocos: [], ocupados: [], oportunidades: [], proximaTarefa: null,
   },
 
-  // 5. Etapa atrasada: ainda em "Marcar call", mas a discovery já foi marcada na Chamada 1. Tipo escolhido à mão.
+  // 5. Em Aguardar Oportunidades e surgiu um negócio: chamada de oportunidade escolhida à mão.
   manual_discovery: {
     investidor: {
-      ...base, id: 'f5', nome: 'Luis Ensaio', status: 'Marcar call', origem: 'Referenciação', created_at: '2026-11-10T10:00:00Z',
+      ...base, id: 'f5', nome: 'Luis Ensaio', status: 'Aguardar Oportunidades', origem: 'Referenciação', created_at: '2026-11-10T10:00:00Z',
       capital_min: 60000, capital_max: 90000, experiencia_imobiliario: 'Nunca investiu', decisores: 'Decide sozinho',
     },
     interacoes: [
