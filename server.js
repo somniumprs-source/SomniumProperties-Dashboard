@@ -4404,7 +4404,7 @@ app.put('/api/tarefas/:id', async (req, res) => {
   try {
     const pgPool = (await import('./src/db/pg.js')).default
     const { updateGCalEvent, pushTarefaToGCal } = await import('./src/db/calendarSync.js')
-    const { tarefa, categoria, inicio, fim, funcionario, tempo_horas, regiao, por_aprovar } = req.body
+    const { tarefa, categoria, inicio, fim, funcionario, tempo_horas, regiao, por_aprovar, metricas } = req.body
     const status = req.body.status === undefined ? undefined : normalizarEstadoTarefa(req.body.status)
     // Tarefa aberta tem responsável e prazo (auditoria D11): vale o resultado final.
     const { rows: [atual] } = await pgPool.query('SELECT * FROM tarefas WHERE id = $1', [req.params.id])
@@ -4429,6 +4429,8 @@ app.put('/api/tarefas/:id', async (req, res) => {
     if (horas !== undefined) { sets.push(`tempo_horas = $${params.length + 1}`); params.push(horas) }
     // Aprovar uma tarefa criada sozinha (pré-aprovação, migration 0089).
     if (por_aprovar !== undefined) { sets.push(`por_aprovar = $${params.length + 1}`); params.push(!!por_aprovar) }
+    // Números registados na própria tarefa (ex.: Pesquisa de Investidores, SOP-2.1).
+    if (metricas !== undefined) { sets.push(`metricas = $${params.length + 1}`); params.push(metricas ? JSON.stringify(metricas) : null) }
     sets.push(`updated_at = $${params.length + 1}`); params.push(now)
     params.push(req.params.id)
     const { rowCount } = await pgPool.query(

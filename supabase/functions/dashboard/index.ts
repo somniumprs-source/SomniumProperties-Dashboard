@@ -3292,7 +3292,7 @@ app.post("/tarefas", async (c: any) => {
 app.put("/tarefas/:id", async (c: any) => {
   try {
     const body = await c.req.json().catch(() => ({}));
-    const { tarefa, categoria, inicio, fim, funcionario, tempo_horas, regiao, por_aprovar } = body;
+    const { tarefa, categoria, inicio, fim, funcionario, tempo_horas, regiao, por_aprovar, metricas } = body;
     const status = body.status === undefined ? undefined : normalizarEstadoTarefa(body.status);
     // Tarefa aberta tem responsável e prazo (auditoria D11): vale o resultado final.
     const { rows: [atual] } = await pool.query("SELECT * FROM tarefas WHERE id = $1", [c.req.param("id")]);
@@ -3318,6 +3318,8 @@ app.put("/tarefas/:id", async (c: any) => {
     if (regiao !== undefined) { sets.push(`regiao = $${params.length + 1}`); params.push(regiao || null); }
     // Aprovar uma tarefa criada sozinha (pré-aprovação, migration 0089).
     if (por_aprovar !== undefined) { sets.push(`por_aprovar = $${params.length + 1}`); params.push(!!por_aprovar); }
+    // Números registados na própria tarefa (ex.: Pesquisa de Investidores, SOP-2.1).
+    if (metricas !== undefined) { sets.push(`metricas = $${params.length + 1}`); params.push(metricas ? JSON.stringify(metricas) : null); }
     if (sets.length === 0) return c.json({ error: "nada para actualizar" }, 400);
     sets.push(`updated_at = $${params.length + 1}`); params.push(now);
     params.push(c.req.param("id"));

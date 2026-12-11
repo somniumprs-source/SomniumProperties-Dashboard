@@ -44,6 +44,13 @@ const FUNCIONARIOS = ['João Abreu', 'Alexandre Mendes']
 const CATEGORIAS_CALL_INV = ['Cold Call a Investidores', 'Follow-up de Investidores', 'Chamada de Oportunidade a Investidores', 'Discovery Call a Investidores']
 const ehCallInvestidor = (t) => t?.origem_tipo === 'investidor' && !!t?.origem_id && CATEGORIAS_CALL_INV.includes(t?.categoria) && !String(t?.origem_campo || '').startsWith('contacto:')
 const AMBOS = 'João Abreu, Alexandre Mendes'
+// Rotina semanal do SOP-2.1: os números da sessão ficam na própria tarefa.
+const ehPesquisaInvestidores = (t) => t?.origem_campo === 'pesquisa_investidores'
+const METRICAS_PESQUISA = [
+  ['links_skool', 'Links enviados Skool'],
+  ['links_whatsapp', 'Links enviados WhatsApp'],
+  ['segundas_mensagens', '2.ªs mensagens enviadas'],
+]
 // Categorias por departamento. Região só nas que estão amarradas a um imóvel.
 const GRUPOS_CATEGORIAS = [
   { grupo: 'Comercial — Imóveis', regiao: true, itens: ['Pesquisa de Imóveis', 'Cold Call de Imóveis', 'Discovery Call de Imóveis', 'Follow-up de Imóveis', 'Análise de Negócio', 'Proposta e Negociação'] },
@@ -316,6 +323,7 @@ function TarefaModal({ modal, saving, onClose, onSave, onDelete }) {
     onSave({
       tarefa: d.tarefa.trim(), status: d.status, categoria: d.categoria || null, regiao: d.regiao || '',
       funcionario: d.funcionario || null, inicio: d.inicio || null, fim: d.fim || null, tempo_horas: d.tempo_horas,
+      ...(ehPesquisaInvestidores(t) ? { metricas: d.metricas || null } : {}),
       ...(doGoogle ? { gcal_event_id: modal.inicial.gcal_event_id } : {}),
     })
   }
@@ -391,6 +399,21 @@ function TarefaModal({ modal, saving, onClose, onSave, onDelete }) {
           <input type="number" step="0.25" min="0" max="24" value={f.tempo_horas ?? ''} onChange={e => set('tempo_horas', e.target.value ? parseFloat(e.target.value) : '')} className={campo} />
         </div>
         <p className="text-xs text-ink-muted self-end pb-2">Sem início, a tarefa fica em "Sem hora marcada" e não aparece no Google Calendar.</p>
+        {ehPesquisaInvestidores(t) && (
+          <div className="sm:col-span-2 border border-line rounded-lg p-3">
+            <p className="text-sm font-medium text-ink mb-2">Números da sessão (SOP-2.1)</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {METRICAS_PESQUISA.map(([k, label]) => (
+                <div key={k}>
+                  <label className={rotulo}>{label}</label>
+                  <input type="number" min="0" step="1" value={f.metricas?.[k] ?? ''}
+                    onChange={e => set('metricas', { ...(f.metricas || {}), [k]: e.target.value === '' ? null : parseInt(e.target.value, 10) })}
+                    className={campo} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {t?.id && <DocumentosTarefa tarefaId={t.id} />}
         {t?.id && ehCallInvestidor(t) && (
           <details className="sm:col-span-2" open>
