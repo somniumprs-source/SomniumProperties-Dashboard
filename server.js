@@ -1368,7 +1368,7 @@ const FUNIL_IMOVEIS = [
 
 // Funil do investidor — suporta nomes antigos e novos do Notion
 // Pipeline de 4 estados (04/12/2026). Descartado fica fora do funil.
-const FUNIL_INVESTIDORES = ['Por contactar', 'Follow Up', 'Aguarda Oportunidade', 'Parceria']
+const FUNIL_INVESTIDORES = ['Por contactar', 'Follow Up', 'Aguardar Oportunidades', 'Parceria']
 const FUNIL_INV_LABEL = {}
 
 app.get('/api/kpis/comercial', endpointCache(300000), async (req, res) => {
@@ -2731,7 +2731,7 @@ app.get('/api/metricas', async (req, res) => {
       'Parceria','Investidor em parceria','Em Parceria','Investidor Ativo',
     ])
     const ESTADOS_PROPOSTA_INV = new Set([
-      'Aguarda Oportunidade','Parceria','Investidor Qualificado em Carteira','Investidor em espera','Classificado','Qualificado',
+      'Aguardar Oportunidades','Parceria','Investidor Qualificado em Carteira','Investidor em espera','Classificado','Qualificado',
       'Em Qualificacao','Em Qualificação',
       'Proposta Enviada','Em Negociacao','Em Negociação','Negociação de Deal',
       'Investidor em parceria','Em Parceria','Investidor Ativo',
@@ -5187,8 +5187,8 @@ app.get('/api/alertas', endpointCache(300000), async (req, res) => {
 
     // ── Investidores sem contacto >7 dias ──
     const ESTADOS_TERMINAIS = new Set(['Descartado', 'Inactivo', 'Não qualificado'])
-    // Aguarda Oportunidade só é contactado quando há negócio: não conta como inactivo.
-    const ESTADOS_PARCERIA = new Set(['Aguarda Oportunidade', 'Parceria', 'Investidor em parceria', 'Em Parceria', 'Investidor Ativo'])
+    // Aguardar Oportunidades só é contactado quando há negócio: não conta como inactivo.
+    const ESTADOS_PARCERIA = new Set(['Aguardar Oportunidades', 'Parceria', 'Investidor em parceria', 'Em Parceria', 'Investidor Ativo'])
     const hojeIso = now.toISOString().slice(0, 10)
     for (const inv of investidores) {
       if (inv.status === 'Pendente de Aprovação') continue
@@ -5357,7 +5357,7 @@ app.get('/api/alertas', endpointCache(300000), async (req, res) => {
       const missing = []
       if (!inv.dataPrimeiroContacto) missing.push('Data Primeiro Contacto')
       if (!inv.origem) missing.push('Origem')
-      const QUALIFICADOS = ['Follow Up','Aguarda Oportunidade','Parceria','Investidor Qualificado em Carteira','Investidor em espera','Investidor em parceria','Em Parceria','Negociação de Deal','Investidor Ativo']
+      const QUALIFICADOS = ['Follow Up','Aguardar Oportunidades','Parceria','Investidor Qualificado em Carteira','Investidor em espera','Investidor em parceria','Em Parceria','Negociação de Deal','Investidor Ativo']
       const PARCERIA = ['Parceria','Investidor em parceria','Em Parceria','Investidor Ativo']
       if (inv.classificacao.length === 0 && QUALIFICADOS.includes(inv.status)) missing.push('Classificação')
       if (PARCERIA.includes(inv.status) && inv.montanteInvestido === 0) missing.push('Montante Investido')
