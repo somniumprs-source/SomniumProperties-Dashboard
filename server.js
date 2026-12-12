@@ -4366,6 +4366,17 @@ app.get('/api/tarefas', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
+// SOP-2.1: quem recebeu o link na sessao anterior e nao preencheu a landing page.
+app.get('/api/tarefas/:id/pesquisa-pendentes', async (req, res) => {
+  try {
+    const pgPool = (await import('./src/db/pg.js')).default
+    const { pendentesSegundaMensagem } = await import('./supabase/functions/_shared/pesquisaInvestidores.js')
+    const r = await pendentesSegundaMensagem(pgPool, req.params.id)
+    if (!r) return res.status(404).json({ error: 'Não encontrada' })
+    res.json(r)
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
 app.post('/api/tarefas', async (req, res) => {
   try {
     const pgPool = (await import('./src/db/pg.js')).default
@@ -4430,7 +4441,7 @@ app.put('/api/tarefas/:id', async (req, res) => {
     // Aprovar uma tarefa criada sozinha (pré-aprovação, migration 0089).
     if (por_aprovar !== undefined) { sets.push(`por_aprovar = $${params.length + 1}`); params.push(!!por_aprovar) }
     // Números registados na própria tarefa (ex.: Pesquisa de Investidores, SOP-2.1).
-    if (metricas !== undefined) { sets.push(`metricas = $${params.length + 1}`); params.push(metricas ? JSON.stringify(metricas) : null) }
+    if (metricas !== undefined) { sets.push(`metricas = $${params.length + 1}`); params.push(metricas ? JSON.stringify((await import('./supabase/functions/_shared/pesquisaInvestidores.js')).contarMetricas(metricas)) : null) }
     sets.push(`updated_at = $${params.length + 1}`); params.push(now)
     params.push(req.params.id)
     const { rowCount } = await pgPool.query(
