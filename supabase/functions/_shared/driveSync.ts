@@ -332,6 +332,30 @@ export async function uploadDocumentoInvestidor(investidorId, bytes, fileName, m
   }
 }
 
+// Arquivo de gravacoes: o audio sai do Storage do Supabase (limite de 1 GB no
+// plano gratuito) e fica no Drive depois de analisado.
+// Investidor -> <pasta do investidor>/Gravacoes; consultor -> 01 Imoveis/Gravacoes Consultores.
+export async function uploadGravacao(tipo, entidadeId, bytes, fileName, mimeType) {
+  const drive = getDrive()
+  if (!drive) return null
+  try {
+    let parent = null
+    if (tipo === 'investidor') {
+      const { rows: [inv] } = await pool.query('SELECT nome, drive_folder_id FROM investidores WHERE id = $1', [entidadeId])
+      if (!inv) return null
+      parent = inv.drive_folder_id || await createInvestidorFolder(entidadeId, inv.nome)
+      if (!parent) return null
+      parent = await ensureSubfolder(drive, parent, 'Gravacoes')
+    } else {
+      parent = await ensureSubfolder(drive, PIPELINE_FOLDER_ID, 'Gravacoes Consultores')
+    }
+    return await uploadBytesToFolder(drive, parent, bytes, fileName, mimeType || 'audio/mp4', { dedup: false })
+  } catch (e) {
+    console.error('[drive] Erro ao arquivar gravacao:', e.message)
+    return null
+  }
+}
+
 // Documentação da empresa (Administração › Documentos): espelho no Drive em
 // "Documentação Empresa/<categoria>" dentro da pasta de topo do CRM.
 let documentacaoEmpresaFolderId = null

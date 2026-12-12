@@ -90,7 +90,7 @@ const isDirecaoResposta = (direcao: string) => direcao === "Recebido" || direcao
 import {
   createImovelFolder, isConfigured as driveConfigured, listImovelFiles,
   moveImovelFolder, uploadDocToFolder, uploadUserFileToFolder, uploadComprovativoToFolder, downloadDriveFile,
-  createInvestidorFolder, uploadDocumentoInvestidor, uploadDocumentoEmpresa, moverParaElementosApagados, ensureInvestidorFolderShared,
+  createInvestidorFolder, uploadDocumentoInvestidor, uploadDocumentoEmpresa, moverParaElementosApagados, ensureInvestidorFolderShared, uploadGravacao,
 } from "../_shared/driveSync.ts";
 import {
   autoOrganize, ensureLabels, isConfigured as gmailConfigured, organizeBatch, organizeMessage,
@@ -3388,9 +3388,11 @@ app.post("/gravacoes/:id/analise-sop2", async (c: any) => {
 // Apagar uma gravacao (Storage + BD).
 app.delete("/gravacoes/:id", async (c: any) => {
   try {
-    const { rows: [g] } = await pool.query("SELECT ficheiro_path FROM consultor_gravacoes WHERE id = $1", [c.req.param("id")]);
+    await ensureGravacoesDriveCol();
+    const { rows: [g] } = await pool.query("SELECT ficheiro_path, drive_file_id FROM consultor_gravacoes WHERE id = $1", [c.req.param("id")]);
     if (!g) return c.json({ error: "Gravacao nao encontrada" }, 404);
     if (g.ficheiro_path) await removeFromStorage(GRAVACOES_BUCKET, g.ficheiro_path);
+    if (g.drive_file_id) moverParaElementosApagados(g.drive_file_id).catch(() => {});
     await pool.query("DELETE FROM consultor_gravacoes WHERE id = $1", [c.req.param("id")]);
     return c.json({ ok: true });
   } catch (e) { return c.json({ error: (e as Error).message }, 500); }
@@ -3452,12 +3454,76 @@ app.post("/gravacoes/:id/analisar-consultor", async (c: any) => {
 });
 
 // Áudio para o ecrã de revisão (URL assinado de 1 hora).
+// Audio arquivado no Drive: servido em bytes pelo backend (o ficheiro nao e publico).
+let _gravDriveCol = false;
+async function ensureGravacoesDriveCol() {
+  if (_gravDriveCol) return;
+  await ensureGravacoesTable();
+  await ensureInvestidorGravacoesTable(pool);
+  await pool.query(`ALTER TABLE consultor_gravacoes ADD COLUMN IF NOT EXISTS drive_file_id TEXT;
+                    ALTER TABLE investidor_gravacoes ADD COLUMN IF NOT EXISTS drive_file_id TEXT;`);
+  _gravDriveCol = true;
+}
+
+app.get("/gravacoes/:id/audio/ficheiro", async (c: any) => {
+  try {
+    if (!(await soAssociados(c))) return c.json(SO_ASSOCIADOS, 403);
+    await ensureGravacoesDriveCol();
+    const id = c.req.param("id");
+    const tabela = await tabelaDaGravacao(pool, id);
+    const { rows: [g] } = await pool.query(`SELECT drive_file_id FROM ${tabela} WHERE id = $1`, [id]);
+    if (!g?.drive_file_id) return c.json({ error: "Sem audio no Drive" }, 404);
+    const f = await downloadDriveFile(g.drive_file_id);
+    return new Response(f.bytes, { headers: { "Content-Type": f.mimeType || "audio/mp4", "Cache-Control": "private, max-age=3600" } });
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+
+// Move o audio das gravacoes ja analisadas do Storage para o Drive (liberta
+// espaco no plano gratuito do Supabase). Idempotente, em lotes; disparado pelo pg_cron.
+app.post("/gravacoes/arquivar-drive", async (c: any) => {
+  try {
+    if (!(await soAssociados(c))) return c.json(SO_ASSOCIADOS, 403);
+    if (!driveConfigured() || !supabase) return c.json({ error: "Drive ou Storage nao configurado" }, 500);
+    await ensureGravacoesDriveCol();
+    const limite = Math.min(Number(c.req.query("limite")) || 10, 25);
+    const pendentes = `estado = 'analisado' AND ficheiro_path IS NOT NULL AND drive_file_id IS NULL`;
+    const { rows } = await pool.query(
+      `SELECT * FROM (
+         SELECT 'consultor_gravacoes' AS tabela, 'consultor' AS tipo, id, consultor_id AS entidade_id, ficheiro_path, ficheiro_nome, data_chamada, created_at
+           FROM consultor_gravacoes WHERE ${pendentes}
+         UNION ALL
+         SELECT 'investidor_gravacoes', 'investidor', id, investidor_id, ficheiro_path, ficheiro_nome, data_chamada, created_at
+           FROM investidor_gravacoes WHERE ${pendentes}
+       ) t ORDER BY created_at ASC LIMIT $1`, [limite]);
+    const out = { movidas: 0, falhas: [] as string[], restantes: 0 };
+    for (const r of rows) {
+      try {
+        const { data, error } = await supabase.storage.from(GRAVACOES_BUCKET).download(r.ficheiro_path);
+        if (error || !data) throw new Error(error?.message || "download falhou");
+        const bytes = new Uint8Array(await data.arrayBuffer());
+        const nome = `${String(r.data_chamada || r.created_at || "").slice(0, 10)}_${r.ficheiro_nome || r.ficheiro_path.split("/").pop()}`;
+        const fileId = await uploadGravacao(r.tipo, r.entidade_id, bytes, nome, data.type || "audio/mp4");
+        if (!fileId) throw new Error("upload Drive falhou");
+        await pool.query(`UPDATE ${r.tabela} SET drive_file_id = $1, ficheiro_path = NULL WHERE id = $2`, [fileId, r.id]);
+        await removeFromStorage(GRAVACOES_BUCKET, r.ficheiro_path);
+        out.movidas++;
+      } catch (e) { out.falhas.push(`${r.id}: ${(e as Error).message}`); }
+    }
+    const { rows: [n] } = await pool.query(
+      `SELECT (SELECT COUNT(*) FROM consultor_gravacoes WHERE ${pendentes}) + (SELECT COUNT(*) FROM investidor_gravacoes WHERE ${pendentes}) AS n`);
+    out.restantes = Number(n.n);
+    return c.json(out);
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+
 app.get("/gravacoes/:id/audio", async (c: any) => {
   try {
     if (!(await soAssociados(c))) return c.json(SO_ASSOCIADOS, 403);
+    await ensureGravacoesDriveCol();
     const id = c.req.param("id");
     const tabela = await tabelaDaGravacao(pool, id);
-    const { rows: [g] } = await pool.query(`SELECT ficheiro_path FROM ${tabela} WHERE id = $1`, [id]);
+    const { rows: [g] } = await pool.query(`SELECT ficheiro_path, drive_file_id FROM ${tabela} WHERE id = $1`, [id]);
+    if (!g?.ficheiro_path && g?.drive_file_id) return c.json({ url: null, drive: true });
     if (!g?.ficheiro_path || !supabase) return c.json({ url: null });
     const { data } = await supabase.storage.from(GRAVACOES_BUCKET).createSignedUrl(g.ficheiro_path, 60 * 60);
     return c.json({ url: data?.signedUrl || null });
@@ -4011,9 +4077,11 @@ app.post("/chamadas-investidores/:id/analisar", async (c: any) => {
 app.delete("/chamadas-investidores/:id", async (c: any) => {
   try {
     await ensureInvestidorGravacoesTable(pool);
-    const { rows: [g] } = await pool.query("SELECT ficheiro_path FROM investidor_gravacoes WHERE id = $1", [c.req.param("id")]);
+    await ensureGravacoesDriveCol();
+    const { rows: [g] } = await pool.query("SELECT ficheiro_path, drive_file_id FROM investidor_gravacoes WHERE id = $1", [c.req.param("id")]);
     if (!g) return c.json({ error: "Chamada nao encontrada" }, 404);
     if (g.ficheiro_path) await removeFromStorage(GRAVACOES_BUCKET, g.ficheiro_path);
+    if (g.drive_file_id) moverParaElementosApagados(g.drive_file_id).catch(() => {});
     await pool.query("DELETE FROM investidor_gravacoes WHERE id = $1", [c.req.param("id")]);
     return c.json({ ok: true });
   } catch (e) { return c.json({ error: (e as Error).message }, 500); }

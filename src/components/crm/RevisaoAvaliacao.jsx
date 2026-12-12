@@ -138,7 +138,12 @@ export function RevisaoAvaliacao({ avaliacaoId, onClose, onDone }) {
       setEstatuto(ext.sugestao_estatuto || '')
       setQuem(Object.fromEntries((ext.interlocutores || []).map(x => [x.segmento, x.quem])))
       if (j.gravacao?.id) {
-        apiFetch(`/api/crm/gravacoes/${j.gravacao.id}/audio`).then(r => r.json()).then(a => vivo && setAudioUrl(a.url || null)).catch(() => {})
+        apiFetch(`/api/crm/gravacoes/${j.gravacao.id}/audio`).then(r => r.json()).then(async a => {
+          if (!a.drive) return vivo && setAudioUrl(a.url || null)
+          // Audio arquivado no Drive: vem em bytes pelo backend (autenticado).
+          const r = await apiFetch(`/api/crm/gravacoes/${j.gravacao.id}/audio/ficheiro`)
+          if (r.ok && vivo) setAudioUrl(URL.createObjectURL(await r.blob()))
+        }).catch(() => {})
       }
     }).catch(e => vivo && setErro(e.message))
     return () => { vivo = false }
