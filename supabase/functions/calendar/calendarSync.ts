@@ -65,13 +65,31 @@ function mesmoInstante(a: any, b: any): boolean {
   return !isNaN(ta) && ta === tb;
 }
 
+// Close Call = categoria "Apresentação de Negócio a Investidores" (SOP 11).
+// Devolve o email do investidor ligado (pode ser null) ou null se não for Close Call.
+export const CATEGORIA_CLOSE_CALL = "Apresentação de Negócio a Investidores";
+async function dadosCloseCall(tarefa: any): Promise<{ email: string | null } | null> {
+  if (tarefa.categoria !== CATEGORIA_CLOSE_CALL) return null;
+  if (tarefa.origem_tipo !== "investidor" || !tarefa.origem_id) return { email: null };
+  const { rows } = await pool.query("SELECT email FROM investidores WHERE id::text = $1", [String(tarefa.origem_id)]);
+  const email = String(rows[0]?.email || "").trim();
+  return { email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : null };
+}
+
 export async function pushTarefaToGCal(gcal: any, calendarId: string, tarefa: any): Promise<string | null> {
   if (!gcal || !tarefa.inicio) return null;
   if (!(await reservarPush(tarefa.id))) return null;
   try {
-    const event = buildEvent(tarefa);
-    const r = await gcal.events.insert({ calendarId, resource: event });
+    // Close Call: evento com Google Meet e convite por email ao investidor.
+    const cc = await dadosCloseCall(tarefa);
+    const event = buildEvent(cc ? { ...tarefa, convite_email: cc.email } : tarefa);
+    if (cc) event.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } };
+    const r = await gcal.events.insert({ calendarId, resource: event, ...(cc ? { conferenceDataVersion: 1, sendUpdates: cc.email ? "all" : "none" } : {}) });
     const eventId = r.data.id;
+    if (cc) {
+      const meet = r.data.hangoutLink || r.data.conferenceData?.entryPoints?.find((e: any) => e.entryPointType === "video")?.uri || null;
+      await pool.query("UPDATE tarefas SET meet_link = $1, convite_email = $2 WHERE id = $3", [meet, cc.email, tarefa.id]);
+    }
     await pool.query(
       "UPDATE tarefas SET gcal_event_id = $1, gcal_synced_at = $2 WHERE id = $3 AND gcal_event_id IS NULL",
       [eventId, new Date().toISOString(), tarefa.id],
@@ -404,6 +422,9 @@ function buildEvent(tarefa: any): any {
     event.start = { dateTime: inicio, timeZone: GCAL_TZ };
     event.end = { dateTime: fim, timeZone: GCAL_TZ };
   }
+
+  // Convidado da Close Call: repetido em cada update, senão o Google retira-o.
+  if (tarefa.convite_email) event.attendees = [{ email: tarefa.convite_email }];
 
   const status = (tarefa.status || "").toLowerCase();
   if (status.startsWith("conclu")) event.colorId = "2";

@@ -31,6 +31,7 @@ import { Modal } from '../components/ui/Modal.jsx'
 import { DocumentosTarefa } from '../components/crm/DocumentosConsultor.jsx'
 import { PesquisaInvestidores } from '../components/crm/PesquisaInvestidores.jsx'
 import { PreparacaoTarefa, PreparacaoSemana } from '../components/crm/PreparacaoCall.jsx'
+import { CloseCallPainel, CloseCallBadges, BotaoMeet, ehCloseCall, estadoCloseCall } from '../components/crm/CloseCall.jsx'
 import { ScrollableTable } from '../components/ui/ScrollableTable.jsx'
 import { useToast } from '../components/ui/Toast.jsx'
 import { useUrlState } from '../hooks/useUrlState.js'
@@ -232,6 +233,8 @@ export function Agenda({ embutido = false }) {
 
         {!loading && tab !== 'preparacao' && <HorasSemana tarefas={daAgenda} />}
 
+        {!loading && tab !== 'preparacao' && <ProximasCloseCalls tarefas={daAgenda} abrir={setModal} />}
+
         {!loading && porAprovar.length > 0 && tab !== 'preparacao' && (
           <PorAprovar lista={porAprovar} agenda={daAgenda} aprovar={aprovar} eliminar={eliminar} eliminarVarias={eliminarVarias} accao={accao} abrir={setModal} />
         )}
@@ -398,6 +401,7 @@ function TarefaModal({ modal, saving, onClose, onSave, onDelete }) {
         {ehPesquisaInvestidores(t) && (
           <PesquisaInvestidores tarefaId={t?.id} metricas={f.metricas} onChange={v => set('metricas', v)} />
         )}
+        {t?.id && ehCloseCall(t) && <CloseCallPainel tarefa={t} />}
         {t?.id && <DocumentosTarefa tarefaId={t.id} />}
         {t?.id && ehCallInvestidor(t) && (
           <details className="sm:col-span-2" open>
@@ -659,6 +663,31 @@ function origemDe(t) {
 }
 const normTitulo = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
 
+// Close Calls dos próximos dias, com D-2 / D-1 e o link Meet (SOP 2.3 / SOP 11).
+function ProximasCloseCalls({ tarefas, abrir }) {
+  const lista = tarefas.map(t => ({ t, e: estadoCloseCall(t) }))
+    .filter(({ t, e }) => e && new Date(t.inicio) >= new Date(Date.now() - 3600000) && !concluida(t))
+    .sort((a, b) => String(a.t.inicio).localeCompare(String(b.t.inicio)))
+  if (!lista.length) return null
+  return (
+    <div className="mb-4">
+      <h3 className="text-sm font-semibold text-ink mb-2">Close Calls <span className="text-ink-muted font-normal">({lista.length})</span></h3>
+      <div className="flex flex-col gap-1.5">
+        {lista.map(({ t, e }) => (
+          <div key={t.id} className={`flex flex-wrap items-center gap-3 bg-surface-raised border rounded-lg px-3 py-2 ${e.alerta ? 'border-danger/40 ring-2 ring-danger/10' : 'border-line'}`}>
+            <span className="text-sm num font-semibold text-ink w-24 shrink-0">{new Date(t.inicio).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+            <div className="flex-1 min-w-[200px] cursor-pointer" onClick={() => abrir({ tarefa: t })}>
+              <p className="text-sm text-ink font-medium leading-tight">{t.tarefa}</p>
+              <CloseCallBadges tarefa={t} className="mt-1" />
+            </div>
+            <BotaoMeet link={t.meet_link} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function PorAprovar({ lista, agenda, aprovar, eliminar, eliminarVarias, accao, abrir }) {
   // Possível duplicado: já há na Agenda uma tarefa aberta com o mesmo título,
   // ou da mesma pessoa/imóvel.
@@ -810,6 +839,7 @@ function TarefasTab({ tarefas, guardar, eliminar, eliminarVarias, accao, abrir }
                           {t.categoria && <span className="text-[9px] px-1.5 py-0.5 bg-surface-muted text-ink rounded mt-1 inline-block">{t.categoria}</span>}
                           {t.regiao && <span className="text-[9px] px-1.5 py-0.5 bg-surface-muted text-ink-muted rounded mt-1 ml-1 inline-block">{t.regiao}</span>}
                           {t.origem_tipo === 'whatsapp' && <span className="text-[9px] px-1.5 py-0.5 bg-success/10 text-success rounded mt-1 ml-1 inline-block">WhatsApp</span>}
+                          {ehCloseCall(t) && <div className="flex flex-wrap items-center gap-1 mt-1"><CloseCallBadges tarefa={t} /><BotaoMeet link={t.meet_link} compacto /></div>}
                           <div className="flex items-center justify-between mt-1.5">
                             <span className="text-[10px] text-ink-muted">{t.funcionario?.split(',')[0] || 'Por atribuir'}</span>
                             <div className="flex items-center gap-2">

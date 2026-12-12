@@ -4415,7 +4415,7 @@ app.put('/api/tarefas/:id', async (req, res) => {
   try {
     const pgPool = (await import('./src/db/pg.js')).default
     const { updateGCalEvent, pushTarefaToGCal } = await import('./src/db/calendarSync.js')
-    const { tarefa, categoria, inicio, fim, funcionario, tempo_horas, regiao, por_aprovar, metricas } = req.body
+    const { tarefa, categoria, inicio, fim, funcionario, tempo_horas, regiao, por_aprovar, metricas, d2_enviado_em, d1_confirmado_em } = req.body
     const status = req.body.status === undefined ? undefined : normalizarEstadoTarefa(req.body.status)
     // Tarefa aberta tem responsável e prazo (auditoria D11): vale o resultado final.
     const { rows: [atual] } = await pgPool.query('SELECT * FROM tarefas WHERE id = $1', [req.params.id])
@@ -4442,6 +4442,10 @@ app.put('/api/tarefas/:id', async (req, res) => {
     if (por_aprovar !== undefined) { sets.push(`por_aprovar = $${params.length + 1}`); params.push(!!por_aprovar) }
     // Números registados na própria tarefa (ex.: Pesquisa de Investidores, SOP-2.1).
     if (metricas !== undefined) { sets.push(`metricas = $${params.length + 1}`); params.push(metricas ? JSON.stringify((await import('./supabase/functions/_shared/pesquisaInvestidores.js')).contarMetricas(metricas)) : null) }
+    // Close Call (SOP 2.3): D-2 enviado e D-1 confirmado, marcados à mão. D-1 só depois de D-2.
+    if (d1_confirmado_em && !(d2_enviado_em ?? atual.d2_enviado_em)) return res.status(400).json({ error: 'Marca primeiro o D-2 enviado' })
+    if (d2_enviado_em !== undefined) { sets.push(`d2_enviado_em = $${params.length + 1}`); params.push(d2_enviado_em || null) }
+    if (d1_confirmado_em !== undefined) { sets.push(`d1_confirmado_em = $${params.length + 1}`); params.push(d1_confirmado_em || null) }
     sets.push(`updated_at = $${params.length + 1}`); params.push(now)
     params.push(req.params.id)
     const { rowCount } = await pgPool.query(

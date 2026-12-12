@@ -20,6 +20,7 @@ import { GravacoesConsultor } from './GravacoesConsultor.jsx'
 import { DocumentosConsultor } from './DocumentosConsultor.jsx'
 import { RegistoChamadasTab } from './RegistoChamadasTab.jsx'
 import { ChamadasInvestidor, Analise as AnaliseSop23 } from './ChamadasInvestidor.jsx'
+import { ProximaCloseCall } from './CloseCall.jsx'
 import { useCamposIA, SugestoesIA, MarcaIA } from './RevisaoCallInvestidor.jsx'
 import { ChamadasConsultor } from './ChamadasConsultor.jsx'
 import { AvaliacaoConsultor } from './AvaliacaoConsultor.jsx'
@@ -1315,6 +1316,7 @@ function RelatoriosTab({ reunioes, investidorNome, entidadeTipo, entidadeId, onC
     <div className="space-y-3">
       {entidadeTipo === 'investidores' && (
         <div className="pb-5 mb-2 border-b border-line">
+          <ProximaCloseCall investidorId={entidadeId} />
           <ChamadasInvestidor investidorId={entidadeId} />
         </div>
       )}
@@ -2434,7 +2436,7 @@ function InvestidorHero({ data }) {
     : null
 
   const pos = pipelinePosition(data.status, tipos)
-  const score = Number(data.pontuacao || 0)
+  const score = Number(data.pontuacao_discovery || 0)
 
   // Área geográfica de atuação — para Ativos, é informação central.
   // Une localizacao_preferida (distritos) com regioes_preferidas (regiões macro), sem duplicados.
@@ -2990,7 +2992,7 @@ function AvaliacaoTab({ data, onUpdate }) {
       <div className="p-4 sm:p-6">
         {sub === 'discovery'
           ? <ScorecardDiscovery investidorId={data.id} onUpdate={onUpdate} />
-          : <ClassificacaoTab investidorId={data.id} investidorNome={data.nome} classificacaoActual={data.classificacao} pontuacaoActual={data.pontuacao} />}
+          : <ClassificacaoTab investidorId={data.id} investidorNome={data.nome} classificacaoActual={data.classificacao} pontuacaoActual={data.pontuacao_discovery} />}
       </div>
     </div>
   )

@@ -3304,7 +3304,7 @@ app.post("/tarefas", async (c: any) => {
 app.put("/tarefas/:id", async (c: any) => {
   try {
     const body = await c.req.json().catch(() => ({}));
-    const { tarefa, categoria, inicio, fim, funcionario, tempo_horas, regiao, por_aprovar, metricas } = body;
+    const { tarefa, categoria, inicio, fim, funcionario, tempo_horas, regiao, por_aprovar, metricas, d2_enviado_em, d1_confirmado_em } = body;
     const status = body.status === undefined ? undefined : normalizarEstadoTarefa(body.status);
     // Tarefa aberta tem responsável e prazo (auditoria D11): vale o resultado final.
     const { rows: [atual] } = await pool.query("SELECT * FROM tarefas WHERE id = $1", [c.req.param("id")]);
@@ -3332,6 +3332,10 @@ app.put("/tarefas/:id", async (c: any) => {
     if (por_aprovar !== undefined) { sets.push(`por_aprovar = $${params.length + 1}`); params.push(!!por_aprovar); }
     // Números registados na própria tarefa (ex.: Pesquisa de Investidores, SOP-2.1).
     if (metricas !== undefined) { sets.push(`metricas = $${params.length + 1}`); params.push(metricas ? JSON.stringify(contarMetricas(metricas)) : null); }
+    // Close Call (SOP 2.3): D-2 enviado e D-1 confirmado, marcados à mão. D-1 só depois de D-2.
+    if (d1_confirmado_em && !(d2_enviado_em ?? atual.d2_enviado_em)) return c.json({ error: "Marca primeiro o D-2 enviado" }, 400);
+    if (d2_enviado_em !== undefined) { sets.push(`d2_enviado_em = $${params.length + 1}`); params.push(d2_enviado_em || null); }
+    if (d1_confirmado_em !== undefined) { sets.push(`d1_confirmado_em = $${params.length + 1}`); params.push(d1_confirmado_em || null); }
     if (sets.length === 0) return c.json({ error: "nada para actualizar" }, 400);
     sets.push(`updated_at = $${params.length + 1}`); params.push(now);
     params.push(c.req.param("id"));
