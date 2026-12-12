@@ -493,7 +493,7 @@ export function montarSecoesBase(ctx, cls, tipoFinal) {
       investidor_id: inv.id, nome: inv.nome, telemovel: inv.telemovel || null, dia: q.dia, hora: q.hora,
       tipo: tipoFinal, tipo_label: TIPO_CALL_LABEL[tipoFinal] || tipoFinal, lead_quente: cls.lead_quente,
       tipo_calculado: cls.tipo, motivo: cls.motivo,
-      classe: inv.classificacao || null, pontuacao: inv.pontuacao ?? null, status: inv.status || null,
+      classe: inv.classificacao || null, pontuacao: inv.pontuacao_discovery ?? null, status: inv.status || null,
       capital: fmtCapital(inv.capital_min, inv.capital_max), responsavel: ctx.tarefa.funcionario || 'não atribuído',
       origem: inv.origem || null, primeiro_contacto: dia(inv.data_primeiro_contacto), ultimo_contacto: ctx.ultimo_contacto,
     },
@@ -573,7 +573,7 @@ function resumoGravacao(g) {
 function promptPreparacao(ctx, base, transcricoesBrutas) {
   const inv = ctx.investidor
   const ficha = {}
-  for (const k of ['nome', 'status', 'classificacao', 'pontuacao', 'origem', 'tipo_principal', 'tipo_investidor', 'estrategia', 'capital_min', 'capital_max',
+  for (const k of ['nome', 'status', 'classificacao', 'pontuacao_discovery', 'origem', 'tipo_principal', 'tipo_investidor', 'estrategia', 'capital_min', 'capital_max',
     'capital_confirmado', 'perfil_risco', 'roi_pretendido', 'roi_anualizado_pretendido', 'experiencia_imobiliario', 'numero_negocios', 'regioes_preferidas',
     'localizacao_preferida', 'tipo_imovel_preferido', 'equipa_obras', 'preferencia_contacto', 'profissao', 'horizonte_investimento', 'origem_capital',
     'data_primeiro_contacto', 'data_ultimo_contacto', 'data_reuniao', 'motivo_inatividade', 'motivo_nao_aprovacao', 'proxima_acao', 'notas',
@@ -875,7 +875,7 @@ export async function preparacoesSemana(pool, { desde, ate, agendadoPor = null }
   }
   const { rows } = await pool.query(
     `SELECT p.*, t.tarefa AS tarefa_titulo, t.inicio AS tarefa_inicio, t.data_limite AS tarefa_data, t.status AS tarefa_status, t.funcionario AS tarefa_funcionario,
-            i.nome AS investidor_nome, i.classificacao, i.pontuacao
+            i.nome AS investidor_nome, i.classificacao, i.pontuacao_discovery AS pontuacao
      FROM preparacao_calls p JOIN tarefas t ON t.id = p.tarefa_id JOIN investidores i ON i.id = p.investidor_id
      WHERE p.tarefa_id = ANY($1)`, [tarefas.map(t => t.id)])
   const lista = await Promise.all(rows.map(r => comEstadoIA(pool, r)))

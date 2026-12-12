@@ -5729,7 +5729,7 @@ app.post("/automation/score-prioridade-consultores", async (c: any) => {
 // Exclui cópias duplicadas (Ativo/Passivo) — só contam pessoas únicas.
 app.get("/relatorio/investidores", async (c: any) => {
   try {
-    const { rows: investidores } = await pool.query("SELECT * FROM investidores WHERE duplicado_de IS NULL OR duplicado_de = id ORDER BY pontuacao DESC NULLS LAST");
+    const { rows: investidores } = await pool.query("SELECT * FROM investidores WHERE duplicado_de IS NULL OR duplicado_de = id ORDER BY pontuacao_discovery DESC NULLS LAST");
     const { rows: negocios } = await pool.query("SELECT * FROM negocios");
     const { rows: reunioes } = await pool.query("SELECT id, entidade_id, data, duracao_min FROM reunioes WHERE entidade_tipo = 'investidores'");
     // Ligação real investidor↔negócio — investidor_ids é campo legado, nunca escrito pela app.
@@ -5798,7 +5798,7 @@ app.get("/relatorio/investidores", async (c: any) => {
 
       report.investidores_detalhados.push({
         id: inv.id, nome: inv.nome, status, classificacao: inv.classificacao || null,
-        pontuacao: inv.pontuacao || 0, capitalMax, montanteInvestido: montante,
+        pontuacao: inv.pontuacao_discovery || 0, capitalMax, montanteInvestido: montante,
         email: inv.email, telemovel: inv.telemovel,
         estrategias, perfilRisco: inv.perfil_risco,
         ndaAssinado: !!inv.nda_assinado,

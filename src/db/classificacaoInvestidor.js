@@ -14,12 +14,11 @@ import {
   VERSAO_SCORECARD, scorecardDesatualizado,
   CRITERIOS_DISCOVERY, CHAVES_DISCOVERY, calcularClasseDiscovery, validarDecisao, validacaoAtrasada,
   temApresentacaoMarcada, precisaDesmarcarApresentacao, ehTarefaApresentacao,
-  STATUS_APOS_VALIDACAO, STATUS_CLASSE_PROPOSTA, ORIGEM_DISCOVERY, PRAZO_VALIDACAO_HORAS, ErroClassificacao, fundirScorecard,
+  STATUS_CLASSE_PROPOSTA, ORIGEM_DISCOVERY, PRAZO_VALIDACAO_HORAS, ErroClassificacao, fundirScorecard,
 } from "../../supabase/functions/_shared/classeInvestidor.js"
 
 const agora = () => new Date().toISOString()
 const autorDe = (u) => u?.nome || u?.email || null
-const somaDias = (dias) => new Date(Date.now() + dias * 86400000).toISOString().slice(0, 10)
 const json = (v) => {
   if (v == null || v === '') return null
   if (typeof v === 'object') return v
@@ -223,7 +222,7 @@ export async function validarClassificacaoInvestidor(pool, investidorId, body, u
     const now = agora()
     const e = validarDecisao({ proposta: inv.classificacao_proposta, propostaPor: inv.classificacao_proposta_por,
       decisao: { ...body, por: user.nome, em: now }, ceos: await nomesCEO(pool) })
-    const status = STATUS_APOS_VALIDACAO[e.classe]
+    const status = 'Follow Up'
     await pool.query(
       `UPDATE investidores SET classificacao = $2, classificacao_estado = 'validada', classificacao_origem = $3,
          classificacao_definida_em = $4, classificacao_validada_por = $5, classificacao_validada_em = $4,
@@ -231,7 +230,7 @@ export async function validarClassificacaoInvestidor(pool, investidorId, body, u
          data_follow_up = COALESCE($8, data_follow_up), motivo_inatividade = COALESCE($9, motivo_inatividade), updated_at = $4
        WHERE id = $1`,
       [investidorId, e.classe, ORIGEM_DISCOVERY, now, e.por, e.motivo || null, status,
-        e.classe === 'C' ? somaDias(e.follow_up_dias) : null, e.classe === 'D' ? e.motivo_inactivo : null])
+        null, e.classe === 'D' ? e.motivo_inactivo : null])
     await pool.query(
       `INSERT INTO classificacao_historico (id, investidor_id, classificacao_anterior, classificacao_nova, pontuacao_anterior, pontuacao_nova, motivo, tipo, autor, created_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,

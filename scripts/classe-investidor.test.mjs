@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   calcularClasseDiscovery, classeDoTotal, podeSerApresentado, validarDecisao, validacaoAtrasada,
-  temApresentacaoMarcada, precisaDesmarcarApresentacao, ErroClassificacao, CHAVES_DISCOVERY, STATUS_APOS_VALIDACAO,
+  temApresentacaoMarcada, precisaDesmarcarApresentacao, ErroClassificacao, CHAVES_DISCOVERY,
   fundirScorecard, validarEntradaAguardar, testeCumprido, scorecardDesatualizado, VERSAO_SCORECARD,
 } from '../supabase/functions/_shared/classeInvestidor.js'
 
@@ -63,7 +63,6 @@ test('validação: basta o outro CEO; quem propôs não valida', () => {
   const e = validarDecisao({ proposta: 'B', propostaPor: 'Alexandre Mendes', decisao: { por: 'João Abreu' }, ceos: CEOS })
   assert.equal(e.classe, 'B')
   assert.equal(e.alterada, false)
-  assert.equal(STATUS_APOS_VALIDACAO.B, 'Follow Up')
   assert.throws(() => validarDecisao({ proposta: 'B', propostaPor: 'Comercial', decisao: { por: 'Outra Pessoa' }, ceos: CEOS }), /CEO/)
   // Proposta feita por quem não é CEO: qualquer CEO valida.
   assert.equal(validarDecisao({ proposta: 'A', propostaPor: 'Comercial', decisao: { por: 'Alexandre Mendes' }, ceos: CEOS }).classe, 'A')
@@ -75,10 +74,7 @@ test('validação: alterar guarda a proposta e obriga a motivo', () => {
   assert.deepEqual([e.proposta, e.classe, e.alterada, e.motivo], ['B', 'A', true, 'Capital já transferido'])
 })
 
-test('validação: C exige 30/60/90 dias e D exige motivo', () => {
-  const base = { proposta: 'C', propostaPor: 'João Abreu', ceos: CEOS }
-  assert.throws(() => validarDecisao({ ...base, decisao: { por: 'Alexandre Mendes' } }), /30, 60 ou 90/)
-  assert.equal(validarDecisao({ ...base, decisao: { por: 'Alexandre Mendes', follow_up_dias: 90 } }).follow_up_dias, 90)
+test('validação: D exige motivo', () => {
   const d = { proposta: 'D', propostaPor: 'João Abreu', ceos: CEOS }
   assert.throws(() => validarDecisao({ ...d, decisao: { por: 'Alexandre Mendes' } }), /motivo/)
   assert.equal(validarDecisao({ ...d, decisao: { por: 'Alexandre Mendes', motivo_inactivo: 'Sem capital' } }).motivo_inactivo, 'Sem capital')

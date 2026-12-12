@@ -44,8 +44,6 @@ export const CLASSES = {
   D: { label: 'Não Elegível', min: 0, max: 6, apresentavel: false, consequencia: 'Não é apresentado; fica em Follow Up a 6 meses ou é descartado, com motivo' },
 }
 
-// Status para onde o investidor vai depois de a classe ficar definitiva.
-export const STATUS_APOS_VALIDACAO = { A: 'Follow Up', B: 'Follow Up', C: 'Follow Up', D: 'Follow Up' }
 export const STATUS_CLASSE_PROPOSTA = 'Por contactar'
 
 // Follow Up com prazo (pipeline de 04/12/2026). Por defeito pela classe; editável.
@@ -79,7 +77,6 @@ export function aplicarPrazoFollowUp(body, inv, diaContactoAgendado = null) {
   if ((entraFollowUp || mudaPrazo) && !dataManual) body.data_proxima_acao = somaMeses(body.follow_up_meses)
   return body
 }
-export const DIAS_FOLLOW_UP_C = [30, 60, 90]
 
 // ── Aguardar Oportunidades (SOP 23 v3.1, secção 2) ────────────
 // Só entra quem cumpriu o teste de compromisso: NDA assinado (passivo ou
@@ -181,11 +178,6 @@ export function validarDecisao({ proposta, propostaPor, decisao, ceos = [] }) {
   if (alterada && !motivo) throw new ErroClassificacao('Alterar a classe proposta obriga a indicar o motivo')
   const entrada = { por, em: decisao?.em || new Date().toISOString(), classe, proposta, alterada }
   if (alterada) entrada.motivo = motivo
-  if (classe === 'C') {
-    const dias = Number(decisao?.follow_up_dias)
-    if (!DIAS_FOLLOW_UP_C.includes(dias)) throw new ErroClassificacao('Classe C: escolhe o follow-up a 30, 60 ou 90 dias')
-    entrada.follow_up_dias = dias
-  }
   if (classe === 'D') {
     const m = String(decisao?.motivo_inactivo || '').trim()
     if (!m) throw new ErroClassificacao('Classe D: indica o motivo para passar a Inactivo')
