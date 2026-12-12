@@ -358,7 +358,7 @@ ${passosJson}
     "desafio": "desafio principal, quantificado se possível, ou null",
     "perfil": "passivo | co_investidor | ativo | null",
     "sinais_coerentes": true | false | null,
-    "criterios_compra": { "tipologia": "texto ou null", "zona": "texto ou null", "teto_compra_obra": numero ou null, "margem_minima": "texto ou null", "prazo_decisao": "48h | semana | mais | null" } ou null,
+    "criterios_compra": { "tipologia": "texto ou null", "zona": "texto ou null", "teto_compra_obra": numero ou null, "custo_obra_m2": numero ou null (valor medio de obra por m2 que o investidor usa nas contas dele), "margem_minima": "texto ou null", "prazo_decisao": "48h | semana | mais | null" } ou null,
     "expectativa": "retorno e divisão nas palavras dele (só passivo e co-investidor) ou null",
     "teste_compromisso": "nda_enviado | criterios_por_email | decisor_na_reuniao | recusou | nao_feito | null",
     "frases_investidor": ["duas a três frases literais do investidor, para a recapitulação na Close Call"],
