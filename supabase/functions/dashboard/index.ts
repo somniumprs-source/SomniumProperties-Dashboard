@@ -2,7 +2,7 @@
 // Traducao mecanica: logica de negocio identica; so muda a camada wrapper (Express req/res -> Hono).
 import { INICIO_CONTAGEM_CONTACTOS, diasContados, horasContadas, ultimoContactoContado, proximoContactoContado } from "../_shared/alertasContacto.js";
 import { createApp } from "../_shared/hono.ts";
-import { pendentesSegundaMensagem, contarMetricas } from "../_shared/pesquisaInvestidores.js";
+import { pendentesSegundaMensagem, metricasComPerfis } from "../_shared/pesquisaInvestidores.js";
 import { prepararCall, ehCallInvestidor, corrigirTipoCall, CATEGORIAS_CALL_INV } from "../_shared/preparacaoCall.ts";
 import { espelharTarefaContacto } from "../_shared/contactoPessoa.ts";
 import { requireAuth } from "../_shared/auth.ts";
@@ -3332,7 +3332,7 @@ app.put("/tarefas/:id", async (c: any) => {
     // Aprovar uma tarefa criada sozinha (pré-aprovação, migration 0089).
     if (por_aprovar !== undefined) { sets.push(`por_aprovar = $${params.length + 1}`); params.push(!!por_aprovar); }
     // Números registados na própria tarefa (ex.: Pesquisa de Investidores, SOP-2.1).
-    if (metricas !== undefined) { sets.push(`metricas = $${params.length + 1}`); params.push(metricas ? JSON.stringify(contarMetricas(metricas)) : null); }
+    if (metricas !== undefined) { sets.push(`metricas = $${params.length + 1}`); params.push(metricas ? JSON.stringify(await metricasComPerfis(pool, c.req.param("id"), metricas)) : null); }
     // Close Call (SOP 2.3): D-2 enviado e D-1 confirmado, marcados à mão. D-1 só depois de D-2.
     if (d1_confirmado_em && !(d2_enviado_em ?? atual.d2_enviado_em)) return c.json({ error: "Marca primeiro o D-2 enviado" }, 400);
     if (d2_enviado_em !== undefined) { sets.push(`d2_enviado_em = $${params.length + 1}`); params.push(d2_enviado_em || null); }

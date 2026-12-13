@@ -82,7 +82,7 @@ export function PesquisaInvestidores({ tarefaId, metricas, onChange }) {
       </div>
 
       <p className="text-xs text-ink-muted">
-        Links Skool: <b className="text-ink">{nSkool}</b> · Links WhatsApp: <b className="text-ink">{enviados.length - nSkool}</b> · 2.ªs mensagens: <b className="text-ink">{segundas.length}</b>
+        Links Skool: <b className="text-ink">{nSkool + (pend?.perfis_sessao?.skool || 0)}</b> · Links WhatsApp: <b className="text-ink">{enviados.length - nSkool + (pend?.perfis_sessao?.whatsapp || 0)}</b> · 2.ªs mensagens: <b className="text-ink">{segundas.length}</b>
       </p>
     </div>
   )

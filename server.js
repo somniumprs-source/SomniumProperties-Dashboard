@@ -4468,7 +4468,7 @@ app.put('/api/tarefas/:id', async (req, res) => {
     // Aprovar uma tarefa criada sozinha (pré-aprovação, migration 0089).
     if (por_aprovar !== undefined) { sets.push(`por_aprovar = $${params.length + 1}`); params.push(!!por_aprovar) }
     // Números registados na própria tarefa (ex.: Pesquisa de Investidores, SOP-2.1).
-    if (metricas !== undefined) { sets.push(`metricas = $${params.length + 1}`); params.push(metricas ? JSON.stringify((await import('./supabase/functions/_shared/pesquisaInvestidores.js')).contarMetricas(metricas)) : null) }
+    if (metricas !== undefined) { sets.push(`metricas = $${params.length + 1}`); params.push(metricas ? JSON.stringify(await (await import('./supabase/functions/_shared/pesquisaInvestidores.js')).metricasComPerfis(pgPool, req.params.id, metricas)) : null) }
     // Close Call (SOP 2.3): D-2 enviado e D-1 confirmado, marcados à mão. D-1 só depois de D-2.
     if (d1_confirmado_em && !(d2_enviado_em ?? atual.d2_enviado_em)) return res.status(400).json({ error: 'Marca primeiro o D-2 enviado' })
     if (d2_enviado_em !== undefined) { sets.push(`d2_enviado_em = $${params.length + 1}`); params.push(d2_enviado_em || null) }
