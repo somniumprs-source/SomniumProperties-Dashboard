@@ -4165,9 +4165,9 @@ router.get('/contabilidade/export', async (req, res) => {
 
 router.post('/contabilidade/marcar-enviadas', async (req, res) => {
   try {
-    const { despesaIds, documentoIds, fecharMeses, porMes } = req.body || {}
+    const { despesaIds, documentoIds, fecharMeses, porMes, excecoes } = req.body || {}
     const lista = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string') : [])
-    res.json(await marcarEnviadas({ despesaIds: lista(despesaIds), documentoIds: lista(documentoIds), fecharMeses: lista(fecharMeses), porMes: porMes && typeof porMes === 'object' ? porMes : {} }))
+    res.json(await marcarEnviadas({ despesaIds: lista(despesaIds), documentoIds: lista(documentoIds), fecharMeses: lista(fecharMeses), porMes: porMes && typeof porMes === 'object' ? porMes : {}, excecoes: excecoes && typeof excecoes === 'object' ? excecoes : {} }))
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 

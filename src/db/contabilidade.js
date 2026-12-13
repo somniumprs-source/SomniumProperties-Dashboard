@@ -34,6 +34,7 @@ async function ensureColunas() {
       fechado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       faturas INTEGER NOT NULL DEFAULT 0
     );
+    ALTER TABLE contabilidade_fechos ADD COLUMN IF NOT EXISTS excecoes JSONB;
   `)
   colunasOk = true
 }
@@ -276,7 +277,7 @@ export async function listarFaturas({ de, ate, pendentes = false }) {
     projeto: d.imovel_nome || d.negocio_nome || null,
     valor: valorDespesa(d),
   }))
-  const { rows: fechos } = await pool.query(`SELECT mes, fechado_em, faturas FROM contabilidade_fechos ORDER BY mes DESC`)
+  const { rows: fechos } = await pool.query(`SELECT mes, fechado_em, faturas, excecoes FROM contabilidade_fechos ORDER BY mes DESC`)
   return { faturas, porDocumentar, porLer, aValidar, semFatura, fechos }
 }
 
@@ -292,10 +293,13 @@ export async function marcarEnviadas(ids) {
   await ensureColunas()
   for (const m of fecharMeses) {
     const n = (ids.porMes && Number(ids.porMes[m])) || 0
+    // Fecho com excepções: pendências aceites conscientemente ficam registadas no mês.
+    const exc = ids.excecoes && Array.isArray(ids.excecoes[m]) ? ids.excecoes[m].slice(0, 200) : null
     await pool.query(
-      `INSERT INTO contabilidade_fechos (mes, fechado_em, faturas) VALUES ($1, NOW(), $2)
-       ON CONFLICT (mes) DO UPDATE SET fechado_em = NOW(), faturas = contabilidade_fechos.faturas + EXCLUDED.faturas`,
-      [m, n],
+      `INSERT INTO contabilidade_fechos (mes, fechado_em, faturas, excecoes) VALUES ($1, NOW(), $2, $3::jsonb)
+       ON CONFLICT (mes) DO UPDATE SET fechado_em = NOW(), faturas = contabilidade_fechos.faturas + EXCLUDED.faturas,
+         excecoes = COALESCE(EXCLUDED.excecoes, contabilidade_fechos.excecoes)`,
+      [m, n, exc && exc.length ? JSON.stringify(exc) : null],
     )
   }
   if (despesaIds.length) {

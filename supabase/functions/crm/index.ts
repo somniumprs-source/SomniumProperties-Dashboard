@@ -5201,9 +5201,9 @@ app.get("/contabilidade/export", async (c: any) => {
 
 app.post("/contabilidade/marcar-enviadas", async (c: any) => {
   try {
-    const { despesaIds, documentoIds, fecharMeses, porMes } = await c.req.json().catch(() => ({}));
+    const { despesaIds, documentoIds, fecharMeses, porMes, excecoes } = await c.req.json().catch(() => ({}));
     const lista = (v: any) => (Array.isArray(v) ? v.filter((x: any) => typeof x === "string") : []);
-    return c.json(await marcarEnviadas({ despesaIds: lista(despesaIds), documentoIds: lista(documentoIds), fecharMeses: lista(fecharMeses), porMes: porMes && typeof porMes === "object" ? porMes : {} }));
+    return c.json(await marcarEnviadas({ despesaIds: lista(despesaIds), documentoIds: lista(documentoIds), fecharMeses: lista(fecharMeses), porMes: porMes && typeof porMes === "object" ? porMes : {}, excecoes: excecoes && typeof excecoes === "object" ? excecoes : {} }));
   } catch (e) { return c.json({ error: (e as Error).message }, 500); }
 });
 

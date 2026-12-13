@@ -818,74 +818,81 @@ export function Financeiro() {
 // ══════════════════════════════════════════════════════════════
 // ── Contabilidade: todas as faturas anexadas no CRM (despesas + projectos) ──
 const isoDia = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-function periodoMeses(inicioOffset, fimOffset) {
-  const hoje = new Date()
-  const de = new Date(hoje.getFullYear(), hoje.getMonth() + inicioOffset, 1)
-  const ate = new Date(hoje.getFullYear(), hoje.getMonth() + fimOffset + 1, 0)
-  return { de: isoDia(de), ate: isoDia(ate) }
-}
 const PERIODO_TODAS = { de: '2000-01-01', ate: '2100-12-31' }
 const MESES_PT = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
 const rotuloMesContab = ym => `${MESES_PT[Number(String(ym).slice(5, 7)) - 1] || ym} ${String(ym).slice(0, 4)}`
-const PERIODOS_RAPIDOS = [
-  { label: 'Todas', get: () => PERIODO_TODAS },
-  { label: 'Mês anterior', get: () => periodoMeses(-1, -1) },
-  { label: 'Este mês', get: () => periodoMeses(0, 0) },
-  { label: 'Últimos 2 meses', get: () => periodoMeses(-2, -1) },
-  { label: 'Últimos 3 meses', get: () => periodoMeses(-3, -1) },
-  { label: 'Este ano', get: () => ({ de: `${new Date().getFullYear()}-01-01`, ate: isoDia(new Date()) }) },
-]
+
+// Prazo de entrega à contabilidade: dia 5 do mês seguinte.
+const PRAZO_DIA = 5
+const prazoDoMes = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, PRAZO_DIA, 23, 59, 59) }
+const ymHoje = () => isoDia(new Date()).slice(0, 7)
+const fimDoMes = ym => { const [y, m] = ym.split('-').map(Number); return isoDia(new Date(y, m, 0)) }
+const ESTADOS_MES = {
+  fechado:      { label: 'Fechado',      dot: 'bg-success', badge: 'bg-success/15 text-success' },
+  complementar: { label: 'Complemento',  dot: 'bg-warning', badge: 'bg-warning/15 text-warning' },
+  curso:        { label: 'Em curso',     dot: 'bg-warning', badge: 'bg-warning/15 text-warning' },
+  atraso:       { label: 'Em atraso',    dot: 'bg-danger',  badge: 'bg-danger/15 text-danger' },
+}
+const PENDENCIAS = {
+  sem_doc:    { label: 'Sem fatura',         cls: 'bg-danger/15 text-danger' },
+  sem_fatura: { label: 'Fatura inválida',    cls: 'bg-danger/15 text-danger' },
+  validar:    { label: 'A validar',          cls: 'bg-warning/15 text-warning' },
+  por_ler:    { label: 'Por ler (IA)',       cls: 'bg-warning/15 text-warning' },
+}
+
+// Agrupa faturas e pendências por mês contabilístico e calcula o estado de cada mês.
+function agruparMeses(dados) {
+  const meses = {}
+  const mes = ym => (meses[ym] ||= { ym, faturas: [], pendencias: [] })
+  for (const f of dados?.faturas ?? []) mes(f.data.slice(0, 7)).faturas.push(f)
+  const pend = (lista, tipo) => { for (const p of lista ?? []) mes(p.data.slice(0, 7)).pendencias.push({ ...p, tipo }) }
+  pend(dados?.porDocumentar, 'sem_doc'); pend(dados?.semFatura, 'sem_fatura'); pend(dados?.aValidar, 'validar'); pend(dados?.porLer, 'por_ler')
+  mes(ymHoje())
+  const fechos = Object.fromEntries((dados?.fechos ?? []).map(f => [f.mes, f]))
+  const agora = new Date()
+  return Object.values(meses).sort((a, b) => b.ym.localeCompare(a.ym)).map(m => {
+    const porEnviar = m.faturas.filter(f => !f.enviada_em)
+    const fecho = fechos[m.ym] || null
+    const prazo = prazoDoMes(m.ym)
+    const estado = fecho ? (porEnviar.length ? 'complementar' : 'fechado') : (agora > prazo ? 'atraso' : 'curso')
+    // Valor conta uma vez por registo (uma despesa pode ter vários anexos).
+    const total = Object.values(Object.fromEntries(m.faturas.map(f => [`${f.fonte}:${f.registo_id}`, Number(f.valor) || 0]))).reduce((a, b) => a + b, 0)
+    return { ...m, porEnviar, fecho, prazo, estado, total }
+  })
+}
 
 function ContabilidadeTab() {
   const toast = useToast()
-  const [periodo, setPeriodo] = useState(PERIODO_TODAS)
-  const [pendentes, setPendentes] = useState(false)
   const [dados, setDados] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [exportando, setExportando] = useState(false)
   const [erro, setErro] = useState(null)
-  const [aviso, setAviso] = useState(null)
-
-  const qs = `de=${periodo.de}&ate=${periodo.ate}${pendentes ? '&pendentes=1' : ''}`
+  const [sel, setSel] = useState(null)
+  const [aFechar, setAFechar] = useState(false)
+  const [comExcecoes, setComExcecoes] = useState(false)
+  const [validando, setValidando] = useState(null)
 
   async function carregar() {
-    if (!periodo.de || !periodo.ate) return
     setLoading(true); setErro(null)
     try {
-      const r = await apiFetch(`/api/crm/contabilidade/faturas?${qs}`)
+      const r = await apiFetch(`/api/crm/contabilidade/faturas?de=${PERIODO_TODAS.de}&ate=${PERIODO_TODAS.ate}`)
       const j = await r.json()
       if (!r.ok) throw Object.assign(new Error(j.error || ''), { status: r.status })
       setDados(j)
-    } catch (e) { setErro(e); setDados(null) }
+    } catch (e) { setErro(e) }
     setLoading(false)
   }
-  useEffect(() => { carregar() }, [qs]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { carregar() }, [])
 
-  const faturas = dados?.faturas ?? []
-  // Valor conta uma vez por despesa (uma despesa pode ter vários anexos).
-  const total = Object.values(Object.fromEntries(faturas.map(f => [`${f.fonte}:${f.registo_id}`, Number(f.valor) || 0]))).reduce((a, b) => a + b, 0)
-  const porEnviar = faturas.filter(f => !f.enviada_em).length
-  const porDocumentar = dados?.porDocumentar ?? []
-  const porLer = dados?.porLer ?? []
-  const aValidar = dados?.aValidar ?? []
-  const semFatura = dados?.semFatura ?? []
-  const [validando, setValidando] = useState(null)
-  const fechos = dados?.fechos ?? []
-  const mesesFechados = new Set(fechos.map(f => f.mes))
-  // Faturas de meses já fechados que ainda não seguiram: envio complementar.
-  const complementar = faturas.filter(f => !f.enviada_em && mesesFechados.has(f.data.slice(0, 7)))
-
-  async function reabrir(mes) {
-    if (!await confirmar(`Reabrir ${rotuloMesContab(mes)}? As faturas já enviadas continuam marcadas como enviadas.`)) return
-    try {
-      const r = await apiFetch('/api/crm/contabilidade/reabrir', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mes }),
-      })
-      const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j.error || 'Falha ao reabrir')
-      await carregar()
-    } catch (e) { toast(friendlyError(e.message), 'error') }
-  }
+  const meses = useMemo(() => agruparMeses(dados), [dados])
+  // Por defeito: o mês por fechar mais antigo; senão o mais recente.
+  useEffect(() => {
+    if (!meses.length || (sel && meses.some(m => m.ym === sel))) return
+    const abertos = meses.filter(m => m.estado !== 'fechado')
+    setSel((abertos[abertos.length - 1] || meses[0]).ym)
+  }, [meses, sel])
+  useEffect(() => { setComExcecoes(false) }, [sel])
+  const m = meses.find(x => x.ym === sel)
+  const emAtraso = meses.filter(x => x.estado === 'atraso')
 
   async function validar(id, incluir) {
     setValidando(id)
@@ -900,266 +907,225 @@ function ContabilidadeTab() {
     setValidando(null)
   }
 
-  async function exportar() {
-    setExportando(true); setAviso(null)
+  async function reabrir(ym) {
+    if (!await confirmar(`Reabrir ${rotuloMesContab(ym)}? As faturas já enviadas continuam marcadas como enviadas.`)) return
     try {
-      const r = await apiFetch(`/api/crm/contabilidade/export?${qs}`, { timeoutMs: 300_000 })
-      if (!r.ok) {
-        const txt = await r.text()
-        let msg = `HTTP ${r.status}`
-        try { msg = JSON.parse(txt).error || msg } catch { /* texto cru */ }
-        throw new Error(msg)
-      }
-      const blob = await r.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'Faturas_Somnium.zip'
-      document.body.appendChild(a); a.click(); a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
-
-      const emFalta = Number(r.headers.get('X-Faturas-Em-Falta') || 0)
-      if (emFalta) setAviso(`${emFalta} ficheiro(s) não foram incluídos no ZIP. Ver a coluna "Observações" no Resumo.xlsx.`)
-
-      // Fecho do mês: marca as faturas exportadas como enviadas e fecha os meses incluídos.
-      const porMes = {}
-      for (const f of faturas) if (!f.enviada_em) porMes[f.data.slice(0, 7)] = (porMes[f.data.slice(0, 7)] || 0) + 1
-      const meses = [...new Set(faturas.map(f => f.data.slice(0, 7)))].sort()
-      const nomes = meses.map(rotuloMesContab).join(', ')
-      if (faturas.length && await confirmar(`ZIP descarregado. Marcar as ${faturas.length} faturas como enviadas e fechar ${meses.length > 1 ? 'os meses' : 'o mês'} ${nomes}? O que entrar depois nesses meses aparece como envio complementar.`)) {
-        const despesaIds = [...new Set(faturas.filter(f => f.fonte === 'despesa').map(f => f.registo_id))]
-        const documentoIds = [...new Set(faturas.filter(f => f.fonte === 'projeto_documento').map(f => f.registo_id))]
-        const m = await apiFetch('/api/crm/contabilidade/marcar-enviadas', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ despesaIds, documentoIds, fecharMeses: meses, porMes }),
-        })
-        if (!m.ok) throw new Error('ZIP descarregado, mas falhou marcar como enviadas.')
-        toast(`Faturas enviadas. ${meses.length > 1 ? 'Meses fechados' : 'Mês fechado'}: ${nomes}.`, 'success')
-        await carregar()
-      }
+      const r = await apiFetch('/api/crm/contabilidade/reabrir', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mes: ym }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error || 'Falha ao reabrir')
+      await carregar()
     } catch (e) { toast(friendlyError(e.message), 'error') }
-    setExportando(false)
   }
+
+  // Exporta só o que falta enviar deste mês, marca como enviado e fecha o mês.
+  async function enviarEFechar() {
+    if (!m) return
+    const nome = rotuloMesContab(m.ym)
+    const n = m.porEnviar.length
+    const exc = m.pendencias.length ? m.pendencias.map(p => `${PENDENCIAS[p.tipo].label}: ${p.descricao}${p.valor != null ? ` (${EUR2(p.valor)})` : ''}`) : []
+    const msg = n
+      ? `Descarregar o ZIP com ${n} fatura(s) de ${nome}, marcar como enviadas e fechar o mês?`
+      : `Fechar ${nome} sem faturas por enviar?`
+    if (!await confirmar(exc.length ? `${msg} Ficam registadas ${exc.length} excepção(ões).` : msg)) return
+    setAFechar(true)
+    try {
+      if (n) {
+        const r = await apiFetch(`/api/crm/contabilidade/export?de=${m.ym}-01&ate=${fimDoMes(m.ym)}&pendentes=1`, { timeoutMs: 300_000 })
+        if (!r.ok) {
+          const txt = await r.text()
+          let e = `HTTP ${r.status}`
+          try { e = JSON.parse(txt).error || e } catch { /* texto cru */ }
+          throw new Error(e)
+        }
+        const blob = await r.blob()
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || `Faturas_Somnium_${m.ym}.zip`
+        document.body.appendChild(a); a.click(); a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 60_000)
+        const emFalta = Number(r.headers.get('X-Faturas-Em-Falta') || 0)
+        if (emFalta) toast(`${emFalta} ficheiro(s) não entraram no ZIP. Ver "Observações" no Resumo.xlsx.`, 'error')
+      }
+      const mk = await apiFetch('/api/crm/contabilidade/marcar-enviadas', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          despesaIds: [...new Set(m.porEnviar.filter(f => f.fonte === 'despesa').map(f => f.registo_id))],
+          documentoIds: [...new Set(m.porEnviar.filter(f => f.fonte === 'projeto_documento').map(f => f.registo_id))],
+          fecharMeses: [m.ym], porMes: { [m.ym]: n }, excecoes: exc.length ? { [m.ym]: exc } : {},
+        }),
+      })
+      if (!mk.ok) throw new Error(n ? 'ZIP descarregado, mas falhou marcar como enviadas.' : 'Falhou fechar o mês.')
+      toast(`${nome} fechado.`, 'success')
+      await carregar()
+    } catch (e) { toast(friendlyError(e.message), 'error') }
+    setAFechar(false)
+  }
+
+  if (erro) return <ErrorState compact title="Não foi possível carregar as faturas" error={erro} onRetry={carregar} />
+  if (!dados) return <div className="text-center text-ink-muted py-12 text-sm">A carregar contabilidade...</div>
+
+  const temPend = m && m.pendencias.length > 0
+  const passos = m ? [
+    [!m.pendencias.some(p => p.tipo === 'sem_doc' || p.tipo === 'sem_fatura'), 'Documentos completos', m.pendencias.filter(p => p.tipo === 'sem_doc' || p.tipo === 'sem_fatura').length],
+    [!m.pendencias.some(p => p.tipo === 'validar' || p.tipo === 'por_ler'), 'Faturas lidas e validadas', m.pendencias.filter(p => p.tipo === 'validar' || p.tipo === 'por_ler').length],
+    [m.porEnviar.length === 0 && m.faturas.length > 0, 'Enviado à contabilidade', m.porEnviar.length],
+    [!!m.fecho && m.porEnviar.length === 0, 'Mês fechado', 0],
+  ] : []
+  const enviadas = m ? m.faturas.length - m.porEnviar.length : 0
+  const pct = m && m.faturas.length ? Math.round(enviadas / m.faturas.length * 100) : 0
+  const podeFechar = m && m.estado !== 'fechado' && (!temPend || comExcecoes)
 
   return (
     <>
-      {/* Período + exportação */}
-      <div className="bg-surface-raised  rounded-xl border border-line  p-5 shadow-xs flex flex-col gap-4">
-        <div className="flex flex-wrap gap-2">
-          {PERIODOS_RAPIDOS.map(p => {
-            const v = p.get()
-            const activo = v.de === periodo.de && v.ate === periodo.ate
+      {emAtraso.length > 0 && (
+        <div className="p-4 bg-danger/5 border border-danger/30 rounded-xl text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <p className="text-ink">
+            <span className="font-semibold text-danger">{emAtraso.length} {emAtraso.length > 1 ? 'meses' : 'mês'} em atraso para a contabilidade.</span>{' '}
+            {emAtraso.map(x => rotuloMesContab(x.ym)).reverse().join(', ')}. O prazo é o dia {PRAZO_DIA} do mês seguinte.
+          </p>
+          <button onClick={() => setSel(emAtraso[emAtraso.length - 1].ym)}
+            className="shrink-0 px-3 py-1.5 rounded-lg bg-ink text-surface text-xs font-semibold">Resolver o mais antigo</button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-[230px_1fr] gap-4">
+        {/* Lista de meses */}
+        <div className="bg-surface-raised rounded-xl border border-line p-2 shadow-xs h-fit">
+          {meses.map(x => {
+            const e = ESTADOS_MES[x.estado]
+            const pendentes = x.pendencias.length + x.porEnviar.length
             return (
-              <button key={p.label} onClick={() => setPeriodo(v)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ${activo ? 'bg-ink text-surface border-ink' : 'bg-surface-raised text-ink-muted border-line hover:border-ink/30'}`}>
-                {p.label}
+              <button key={x.ym} onClick={() => setSel(x.ym)}
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm text-left transition-colors ${x.ym === sel ? 'bg-ink text-surface' : 'text-ink hover:bg-surface-muted'}`}>
+                <span className="flex items-center gap-2"><span className={`w-2.5 h-2.5 rounded-full ${e.dot}`} />{rotuloMesContab(x.ym)}</span>
+                {pendentes > 0 && <span className={`text-[11px] font-semibold px-1.5 rounded-full ${x.ym === sel ? 'bg-surface/20' : e.badge}`}>{pendentes}</span>}
               </button>
             )
           })}
         </div>
-        <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-          <label className="flex flex-col gap-1 text-xs text-ink-muted">
-            De (data da despesa)
-            <input type="date" value={periodo.de} onChange={e => setPeriodo(p => ({ ...p, de: e.target.value }))}
-              className="px-3 py-2 border border-line rounded-lg text-sm text-ink" />
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-ink-muted">
-            Até
-            <input type="date" value={periodo.ate} onChange={e => setPeriodo(p => ({ ...p, ate: e.target.value }))}
-              className="px-3 py-2 border border-line rounded-lg text-sm text-ink" />
-          </label>
-          <label className="flex items-center gap-2 text-sm text-ink-muted sm:pb-2">
-            <input type="checkbox" checked={pendentes} onChange={e => setPendentes(e.target.checked)} />
-            Só por enviar
-          </label>
-          <button onClick={exportar} disabled={exportando || loading || !faturas.length}
-            className="sm:ml-auto flex items-center justify-center gap-2 px-4 py-2 bg-accent text-accent-foreground text-sm font-semibold rounded-xl hover:brightness-95 disabled:opacity-50 transition">
-            <Download className="w-4 h-4" />
-            {exportando ? 'A preparar ZIP...' : `Exportar ZIP (${faturas.length})`}
-          </button>
-        </div>
-        <p className="text-xs text-ink-muted">
-          Aparecem todas as faturas com PDF anexado em Despesas e Projectos. O ZIP inclui as faturas organizadas por mês
-          e um Resumo.xlsx. Documentos de projecto do tipo "Fatura" usam a data de carregamento.
-        </p>
-      </div>
 
-      {erro && <ErrorState compact title="Não foi possível carregar as faturas" error={erro} onRetry={carregar} />}
-      {aviso && <div className="p-4 bg-warning/10 border border-warning/30 text-warning rounded-xl text-sm">{aviso}</div>}
-
-      {complementar.length > 0 && (
-        <div className="p-4 bg-warning/10 border border-warning/30 rounded-xl text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <p className="font-semibold text-warning">Envio complementar: {complementar.length} fatura(s) de meses já fechados</p>
-            <p className="text-xs text-ink-muted mt-0.5">
-              {[...new Set(complementar.map(f => f.data.slice(0, 7)))].sort().map(rotuloMesContab).join(', ')}. Entraram depois do envio e ainda não seguiram para a contabilidade.
-            </p>
-          </div>
-          <button onClick={() => { setPendentes(true); setPeriodo(PERIODO_TODAS) }}
-            className="shrink-0 px-3 py-1.5 rounded-lg border border-warning/40 text-xs font-medium text-ink hover:bg-warning/15">
-            Ver só por enviar
-          </button>
-        </div>
-      )}
-
-      {fechos.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-ink-muted">Meses fechados:</span>
-          {fechos.slice(0, 12).map(f => (
-            <span key={f.mes} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-success/15 text-success font-medium"
-              title={`Fechado a ${new Date(f.fechado_em).toLocaleDateString('pt-PT')} · ${f.faturas} fatura(s)`}>
-              <Check className="w-3 h-3" /> {rotuloMesContab(f.mes)}
-              <button onClick={() => reabrir(f.mes)} className="ml-0.5 font-normal text-ink-muted hover:text-ink underline">reabrir</button>
-            </span>
-          ))}
-        </div>
-      )}
-
-      {aValidar.length > 0 && (
-        <div className="p-4 bg-danger/5 border border-danger/30 rounded-xl text-sm">
-          <p className="font-semibold text-danger mb-2">
-            {aValidar.length} documento(s) a validar — não entram no ZIP até decidires
-          </p>
-          <ul className="space-y-3 text-ink">
-            {aValidar.map(d => (
-              <li key={d.id} className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
-                <div className="min-w-0">
-                  <a href={d.url} target="_blank" rel="noreferrer" className="font-medium hover:underline truncate block">
-                    {d.data} · {d.descricao}{d.projeto ? ` · ${d.projeto}` : ''}{d.valor != null ? ` · ${EUR2(d.valor)}` : ''}
-                  </a>
-                  <ul className="text-xs text-ink-muted list-disc ml-4">
-                    {d.motivos.map((m, i) => <li key={i}>{m}</li>)}
-                  </ul>
+        {/* Mês em foco */}
+        {m && (
+          <div className="bg-surface-raised rounded-xl border border-line p-5 shadow-xs flex flex-col gap-4 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-ink">{rotuloMesContab(m.ym)}</h2>
+                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${ESTADOS_MES[m.estado].badge}`}>{ESTADOS_MES[m.estado].label}</span>
                 </div>
-                <div className="flex gap-2 shrink-0">
-                  {d.id.startsWith('d:') && <AnexarFatura despesaId={d.id.split(':')[1]} onFeito={carregar} />}
-                  <button disabled={validando === d.id} onClick={() => validar(d.id, true)}
-                    className="px-3 py-1 rounded-lg bg-success/10 text-success border border-success/30 text-xs font-medium disabled:opacity-50">Incluir</button>
-                  <button disabled={validando === d.id} onClick={() => validar(d.id, false)}
-                    className="px-3 py-1 rounded-lg bg-danger/10 text-danger border border-danger/30 text-xs font-medium disabled:opacity-50">Excluir</button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-ink-muted">Abre o documento, confirma e decide. A decisão fica guardada no anexo.</p>
-        </div>
-      )}
+                <p className={`text-xs mt-0.5 ${m.estado === 'atraso' ? 'text-danger' : 'text-ink-muted'}`}>
+                  Prazo {m.prazo.toLocaleDateString('pt-PT')}{m.estado === 'atraso' ? ' · ultrapassado' : ''}
+                  {m.fecho && ` · fechado a ${new Date(m.fecho.fechado_em).toLocaleDateString('pt-PT')}`}
+                </p>
+              </div>
+              <div className="flex flex-col items-stretch sm:items-end gap-2">
+                {m.estado === 'fechado'
+                  ? <button onClick={() => reabrir(m.ym)} className="px-3 py-1.5 rounded-lg border border-line text-xs font-medium text-ink-muted hover:text-ink">Reabrir mês</button>
+                  : (
+                    <button onClick={enviarEFechar} disabled={!podeFechar || aFechar || loading}
+                      className="flex items-center justify-center gap-2 px-4 py-2 bg-accent text-accent-foreground text-sm font-semibold rounded-xl hover:brightness-95 disabled:opacity-50 transition">
+                      <Download className="w-4 h-4" />
+                      {aFechar ? 'A preparar...' : m.estado === 'complementar' ? `Enviar complemento (${m.porEnviar.length})` : 'Enviar e fechar mês'}
+                    </button>
+                  )}
+                {temPend && m.estado !== 'fechado' && (
+                  <label className="flex items-center gap-2 text-xs text-ink-muted">
+                    <input type="checkbox" checked={comExcecoes} onChange={e => setComExcecoes(e.target.checked)} />
+                    Fechar com {m.pendencias.length} excepção(ões) registada(s)
+                  </label>
+                )}
+              </div>
+            </div>
 
-      {semFatura.length > 0 && (
-        <div className="p-4 bg-warning/10 border border-warning/30 rounded-xl text-sm">
-          <p className="font-semibold text-warning mb-2">
-            {semFatura.length} despesa(s) com anexos mas sem fatura válida para a empresa — pedir fatura correcta ao fornecedor
-          </p>
-          <ul className="space-y-2 text-ink">
-            {semFatura.map(d => (
-              <li key={d.id}>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="truncate">{d.data} · {d.descricao}{d.projeto ? ` · ${d.projeto}` : ''}</span>
-                  <span className="flex items-center gap-3 shrink-0">
-                    <span className="num">{EUR2(d.valor)}</span>
-                    <AnexarFatura despesaId={d.id} onFeito={carregar} />
-                  </span>
-                </div>
-                <ul className="text-xs text-ink-muted list-disc ml-4">
-                  {d.motivos.map((m, i) => <li key={i}>{m}</li>)}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+            <div>
+              <div className="h-1.5 bg-surface-muted rounded-full overflow-hidden"><div className="h-full bg-accent" style={{ width: `${pct}%` }} /></div>
+              <p className="text-xs text-ink-muted mt-1.5">
+                {enviadas} de {m.faturas.length} fatura(s) enviadas · {EUR2(m.total)}{m.pendencias.length ? ` · ${m.pendencias.length} pendência(s)` : ''}
+              </p>
+            </div>
 
-      {porLer.length > 0 && (
-        <div className="p-4 bg-warning/10 border border-warning/30 rounded-xl text-sm">
-          <p className="font-semibold text-warning mb-2">
-            {porLer.length} anexo(s) ainda por ler pela IA (NIF desconhecido) — não entram no ZIP até serem lidos
-          </p>
-          <ul className="space-y-1 text-ink">
-            {porLer.map(d => (
-              <li key={d.id} className="flex justify-between gap-3">
-                <span className="truncate">{d.data} · {d.descricao}{d.projeto ? ` · ${d.projeto}` : ''}</span>
-                <span className="num shrink-0">{EUR2(d.valor)}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-ink-muted">A leitura corre na fila IA. Se não avançar, confirma que o worker está activo.</p>
-        </div>
-      )}
-
-      {porDocumentar.length > 0 && (
-        <div className="p-4 bg-warning/10 border border-warning/30 rounded-xl text-sm">
-          <p className="font-semibold text-warning mb-2">
-            {porDocumentar.length} despesa(s) sem fatura nem comprovativo neste período — não entram no ZIP
-          </p>
-          <ul className="space-y-1 text-ink">
-            {porDocumentar.map(d => (
-              <li key={d.id} className="flex items-center justify-between gap-3">
-                <span className="truncate">{d.data} · {d.descricao}{d.projeto ? ` · ${d.projeto}` : ''}</span>
-                <span className="flex items-center gap-3 shrink-0">
-                  <span className="num">{EUR2(d.valor)}</span>
-                  <AnexarFatura despesaId={d.id} onFeito={carregar} />
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-ink-muted">Anexa aqui a fatura: a IA lê-a e, se tiver o NIF da empresa, passa para Faturas.</p>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <KPICard label="Faturas no período" value={String(faturas.length)} meta="—" status="green" trend="neutral" unit="" />
-        <KPICard label="Total faturado"     value={EUR2(total)}            meta="—" status="green" trend="neutral" unit="" />
-        <KPICard label="Por enviar"         value={String(porEnviar)}      meta="—" status={porEnviar ? 'yellow' : 'green'} trend="neutral" unit="" />
-      </div>
-
-      {/* Lista de faturas */}
-      <div className="bg-surface-raised  rounded-xl border border-line  p-5 shadow-xs">
-        <h2 className="text-sm font-semibold text-ink mb-4">Faturas</h2>
-        <ScrollableTable>
-          <table className="min-w-full text-sm">
-            <thead>
-              <tr className="border-b border-line text-ink-muted text-xs uppercase tracking-wide">
-                <th className="text-left py-2 px-3">Data</th>
-                <th className="text-left py-2 px-3">Descrição</th>
-                <th className="text-left py-2 px-3">Projecto / Imóvel</th>
-                <th className="text-left py-2 px-3">Origem</th>
-                <th className="text-right py-2 px-3">Valor</th>
-                <th className="text-left py-2 px-3">Ficheiro</th>
-                <th className="text-left py-2 px-3">Enviada</th>
-              </tr>
-            </thead>
-            <tbody>
-              {faturas.map(f => (
-                <tr key={f.id} className="border-b border-line">
-                  <td className="py-2 px-3 text-xs text-ink-muted whitespace-nowrap">{f.data}</td>
-                  <td className="py-2 px-3 font-medium text-ink">
-                    {f.descricao}
-                    {f.fornecedor && <span className="block text-xs text-ink-muted">{f.fornecedor}</span>}
-                  </td>
-                  <td className="py-2 px-3 text-xs text-ink-muted">{f.projeto || '—'}</td>
-                  <td className="py-2 px-3 text-xs text-ink-muted whitespace-nowrap">{f.origem}</td>
-                  <td className="py-2 px-3 text-right num whitespace-nowrap">{f.valor == null ? '—' : EUR2(f.valor)}</td>
-                  <td className="py-2 px-3 text-xs">
-                    <a href={f.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-ink hover:underline max-w-[220px] truncate">
-                      <FileText className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{f.ficheiro}</span>
-                    </a>
-                  </td>
-                  <td className="py-2 px-3 text-xs whitespace-nowrap">
-                    {f.enviada_em
-                      ? <span className="px-2 py-0.5 rounded-full bg-success/15 text-success">{String(f.enviada_em).slice(0, 10)}</span>
-                      : <span className="px-2 py-0.5 rounded-full bg-surface-muted text-ink-muted">Por enviar</span>}
-                  </td>
-                </tr>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {passos.map(([ok, label, n]) => (
+                <li key={label} className={`flex items-center gap-2 text-sm px-3 py-2 rounded-lg border ${ok ? 'border-success/30 bg-success/5' : 'border-line'}`}>
+                  {ok ? <Check className="w-4 h-4 text-success" /> : <span className={`w-4 h-4 rounded-full border-2 ${m.estado === 'atraso' ? 'border-danger' : 'border-warning'}`} />}
+                  <span className="text-ink">{label}</span>
+                  {!ok && n > 0 && <span className="ml-auto text-xs text-ink-muted">{n} em falta</span>}
+                </li>
               ))}
-              {!faturas.length && (
-                <tr><td colSpan={7} className="py-8 text-center text-ink-muted text-xs">
-                  {loading ? 'A carregar faturas...' : 'Sem faturas com PDF anexado neste período'}
-                </td></tr>
-              )}
-            </tbody>
-          </table>
-        </ScrollableTable>
+            </ul>
+
+            {m.fecho?.excecoes?.length > 0 && (
+              <div className="p-3 rounded-lg bg-warning/10 border border-warning/30 text-xs">
+                <p className="font-semibold text-warning mb-1">Fechado com excepções</p>
+                <ul className="list-disc ml-4 text-ink-muted">{m.fecho.excecoes.map((t, i) => <li key={i}>{t}</li>)}</ul>
+              </div>
+            )}
+
+            <ScrollableTable>
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className="border-b border-line text-ink-muted text-xs uppercase tracking-wide">
+                    <th className="text-left py-2 px-3">Data</th>
+                    <th className="text-left py-2 px-3">Despesa</th>
+                    <th className="text-right py-2 px-3">Valor</th>
+                    <th className="text-left py-2 px-3">Estado</th>
+                    <th className="py-2 px-3" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {m.pendencias.map(p => (
+                    <tr key={`${p.tipo}:${p.id}`} className="border-b border-line align-top">
+                      <td className="py-2 px-3 text-xs text-ink-muted whitespace-nowrap">{p.data}</td>
+                      <td className="py-2 px-3 text-ink">
+                        {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">{p.descricao}</a> : <span className="font-medium">{p.descricao}</span>}
+                        {p.projeto && <span className="block text-xs text-ink-muted">{p.projeto}</span>}
+                        {p.motivos?.length > 0 && <ul className="text-xs text-ink-muted list-disc ml-4 mt-1">{p.motivos.map((t, i) => <li key={i}>{t}</li>)}</ul>}
+                      </td>
+                      <td className="py-2 px-3 text-right num whitespace-nowrap">{p.valor == null ? '—' : EUR2(p.valor)}</td>
+                      <td className="py-2 px-3 whitespace-nowrap"><span className={`text-xs px-2 py-0.5 rounded-full ${PENDENCIAS[p.tipo].cls}`}>{PENDENCIAS[p.tipo].label}</span></td>
+                      <td className="py-2 px-3">
+                        <div className="flex gap-2 justify-end">
+                          {(p.tipo === 'sem_doc' || p.tipo === 'sem_fatura') && <AnexarFatura despesaId={p.id} onFeito={carregar} />}
+                          {p.tipo === 'validar' && p.id.startsWith('d:') && <AnexarFatura despesaId={p.id.split(':')[1]} onFeito={carregar} />}
+                          {p.tipo === 'validar' && <>
+                            <button disabled={validando === p.id} onClick={() => validar(p.id, true)}
+                              className="px-3 py-1 rounded-lg bg-success/10 text-success border border-success/30 text-xs font-medium disabled:opacity-50">Incluir</button>
+                            <button disabled={validando === p.id} onClick={() => validar(p.id, false)}
+                              className="px-3 py-1 rounded-lg bg-danger/10 text-danger border border-danger/30 text-xs font-medium disabled:opacity-50">Excluir</button>
+                          </>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {m.faturas.map(f => (
+                    <tr key={f.id} className="border-b border-line">
+                      <td className="py-2 px-3 text-xs text-ink-muted whitespace-nowrap">{f.data}</td>
+                      <td className="py-2 px-3 text-ink">
+                        <a href={f.url} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline inline-flex items-center gap-1">
+                          <FileText className="w-3.5 h-3.5 shrink-0" /> {f.descricao}
+                        </a>
+                        {(f.fornecedor || f.projeto) && <span className="block text-xs text-ink-muted">{[f.fornecedor, f.projeto].filter(Boolean).join(' · ')}</span>}
+                      </td>
+                      <td className="py-2 px-3 text-right num whitespace-nowrap">{f.valor == null ? '—' : EUR2(f.valor)}</td>
+                      <td className="py-2 px-3 whitespace-nowrap">
+                        {f.enviada_em
+                          ? <span className="text-xs px-2 py-0.5 rounded-full bg-success/15 text-success">Enviada {String(f.enviada_em).slice(0, 10)}</span>
+                          : <span className="text-xs px-2 py-0.5 rounded-full bg-warning/15 text-warning">Por enviar</span>}
+                      </td>
+                      <td />
+                    </tr>
+                  ))}
+                  {!m.faturas.length && !m.pendencias.length && (
+                    <tr><td colSpan={5} className="py-8 text-center text-ink-muted text-xs">Sem despesas registadas neste mês</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </ScrollableTable>
+          </div>
+        )}
       </div>
     </>
   )
