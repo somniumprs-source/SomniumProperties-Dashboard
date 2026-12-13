@@ -481,16 +481,18 @@ const HOOKS_IMOVEIS = {
       }
     }
     if (body.estado) {
-      // Mover pasta no Drive
-      if (driveConfigured()) {
-        await moveImovelFolder(item.id, body.estado)
-      }
-      // Auto-criar projecto quando estado é um modelo de negócio.
+      // Auto-criar projecto quando estado é um modelo de negócio. Vem antes do
+      // Drive e é esperado: uma falha ou demora do Drive não pode impedi-lo
+      // (paridade com a Edge Function, 13/12/2026).
       // A idempotência interna de autoCriarNegocioDeImovel garante zero duplicados —
       // não comparamos com o estado anterior porque o item devolvido pelo crud.update
       // já vem merged com body, tornando a comparação sempre falsa.
       if (ESTADO_IMOVEL_PARA_CATEGORIA[body.estado]) {
-        autoCriarNegocioDeImovel({ ...item, ...body }, body.estado).catch(e => console.error('[auto-negocio] onUpdate:', e.message))
+        await autoCriarNegocioDeImovel({ ...item, ...body }, body.estado).catch(e => console.error('[auto-negocio] onUpdate:', e.message))
+      }
+      // Mover pasta no Drive
+      if (driveConfigured()) {
+        await moveImovelFolder(item.id, body.estado).catch(e => console.error('[drive] mover pasta:', e.message))
       }
       // Documentos da fase: deixaram de ser gerados automaticamente (decisão do
       // João, 20/10/2026 — acumulavam PDFs que ninguém abria). São gerados só ao
