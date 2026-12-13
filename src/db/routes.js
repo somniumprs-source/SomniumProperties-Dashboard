@@ -2379,6 +2379,26 @@ router.get('/gravacoes/:id/audio', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
+// Áudio arquivado no Drive, servido em bytes (igual à Edge Function crm).
+router.get('/gravacoes/:id/audio/ficheiro', async (req, res) => {
+  try {
+    if (!(await soAssociados(req, res))) return
+    const tabela = await tabelaDaGravacao(pool, req.params.id)
+    const { rows: [g] } = await pool.query(
+      `SELECT to_jsonb(t)->>'drive_file_id' AS drive_file_id FROM ${tabela} t WHERE id = $1`, [req.params.id])
+    if (!g?.drive_file_id) return res.status(404).json({ error: 'Sem audio no Drive' })
+    const f = await downloadDriveFile(g.drive_file_id)
+    res.set({ 'Content-Type': f.mimeType || 'audio/mp4', 'Cache-Control': 'private, max-age=3600' }).send(f.buffer)
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// Arquivo do áudio no Drive: corre só em produção (pg_cron chama a Edge Function).
+// Em dev não move ficheiros, para não mexer no Storage de produção.
+router.post('/gravacoes/arquivar-drive', async (req, res) => {
+  if (!(await soAssociados(req, res))) return
+  res.status(501).json({ error: 'Arquivo de gravações no Drive só corre em produção (Edge Function crm)' })
+})
+
 router.get('/consultores/:id/avaliacao', async (req, res) => {
   try {
     if (!(await soAssociados(req, res))) return
