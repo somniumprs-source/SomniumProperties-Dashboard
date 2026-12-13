@@ -971,7 +971,7 @@ function ContabilidadeTab() {
     const exc = m.pendencias.length ? m.pendencias.map(p => `${PENDENCIAS[p.tipo].label}: ${p.descricao}${p.valor != null ? ` (${EUR2(p.valor)})` : ''}`) : []
     const msg = n
       ? `Enviar ${n} fatura(s) de ${nome} por email à contabilidade e ${m.fecho ? 'registar o complemento' : 'fechar o mês'}?`
-      : `Fechar ${nome} sem faturas por enviar?`
+      : `${nome} não tem nenhuma fatura válida para enviar: não segue email para a contabilidade. Fechar o mês só com as excepções registadas?`
     if (!await confirmar(exc.length ? `${msg} Ficam registadas ${exc.length} excepção(ões), que seguem listadas no email.` : msg)) return
     setAFechar(true)
     try {
@@ -981,7 +981,7 @@ function ContabilidadeTab() {
       })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error || 'Falha no envio. Nada foi marcado como enviado.')
-      toast(j.enviados ? `${nome}: ${j.documentos} documento(s) enviados para ${j.para}.` : `${nome} fechado.`, 'success')
+      toast(j.enviados ? `${nome}: ${j.documentos} documento(s) enviados para ${j.para}.` : `${nome} fechado sem envio de email (não havia faturas válidas).`, 'success')
       if (j.emFalta) toast(`${j.emFalta} ficheiro(s) não foram lidos e ficaram por enviar.`, 'error')
       await carregar()
     } catch (e) { toast(friendlyError(e.message), 'error') }
@@ -1075,7 +1075,7 @@ function ContabilidadeTab() {
                     <button onClick={enviarEFechar} disabled={!podeFechar || aFechar || loading}
                       className="flex items-center justify-center gap-2 px-4 py-2 bg-accent text-accent-foreground text-sm font-semibold rounded-xl hover:brightness-95 disabled:opacity-50 transition">
                       <Mail className="w-4 h-4" />
-                      {aFechar ? 'A enviar...' : m.estado === 'complementar' ? `Enviar complemento (${m.porEnviar.length})` : 'Enviar à contabilidade e fechar'}
+                      {aFechar ? 'A enviar...' : m.estado === 'complementar' ? `Enviar complemento (${m.porEnviar.length})` : m.porEnviar.length ? `Enviar à contabilidade e fechar (${m.porEnviar.length})` : 'Fechar mês sem envio'}
                     </button>
                   )}
                 {m.porEnviar.length > 0 && (
