@@ -683,7 +683,8 @@ export async function estadoContabilidade(hoje = new Date()) {
   const meses = {}
   const mes = ym => (meses[ym] ||= { mes: ym, faturas: 0, porEnviar: 0, pendencias: 0 })
   for (const f of l.faturas) { const x = mes(f.data.slice(0, 7)); x.faturas++; if (!f.enviada_em) x.porEnviar++ }
-  for (const p of [...l.porDocumentar, ...l.semFatura, ...l.aValidar, ...l.porLer]) mes(p.data.slice(0, 7)).pendencias++
+  // Faturas sem NIF da empresa (semFatura) são excepção automática: não bloqueiam o fecho.
+  for (const p of [...l.porDocumentar, ...l.aValidar, ...l.porLer]) mes(p.data.slice(0, 7)).pendencias++
   const lista = Object.values(meses).map(x => {
     const [y, m] = x.mes.split('-').map(Number)
     const prazo = new Date(Date.UTC(y, m, PRAZO_DIA_CONTAB, 23, 59, 59))

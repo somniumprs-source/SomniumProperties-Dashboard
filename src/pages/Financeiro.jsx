@@ -870,7 +870,7 @@ const ESTADOS_MES = {
 }
 const PENDENCIAS = {
   sem_doc:    { label: 'Sem fatura',         cls: 'bg-danger/15 text-danger' },
-  sem_fatura: { label: 'Fatura inválida',    cls: 'bg-danger/15 text-danger' },
+  sem_fatura: { label: 'Sem NIF · excepção', cls: 'bg-ink-muted/10 text-ink-muted' },
   validar:    { label: 'A validar',          cls: 'bg-warning/15 text-warning' },
   por_ler:    { label: 'Por ler (IA)',       cls: 'bg-warning/15 text-warning' },
 }
@@ -878,9 +878,10 @@ const PENDENCIAS = {
 // Agrupa faturas e pendências por mês contabilístico e calcula o estado de cada mês.
 function agruparMeses(dados) {
   const meses = {}
-  const mes = ym => (meses[ym] ||= { ym, faturas: [], pendencias: [] })
+  const mes = ym => (meses[ym] ||= { ym, faturas: [], pendencias: [], invalidas: [] })
   for (const f of dados?.faturas ?? []) mes(f.data.slice(0, 7)).faturas.push(f)
-  const pend = (lista, tipo) => { for (const p of lista ?? []) mes(p.data.slice(0, 7)).pendencias.push({ ...p, tipo }) }
+  // Faturas sem o NIF da empresa não podem ir à contabilidade: são excepção automática e não bloqueiam o fecho.
+  const pend = (lista, tipo) => { for (const p of lista ?? []) mes(p.data.slice(0, 7))[tipo === 'sem_fatura' ? 'invalidas' : 'pendencias'].push({ ...p, tipo }) }
   pend(dados?.porDocumentar, 'sem_doc'); pend(dados?.semFatura, 'sem_fatura'); pend(dados?.aValidar, 'validar'); pend(dados?.porLer, 'por_ler')
   mes(ymHoje())
   const fechos = Object.fromEntries((dados?.fechos ?? []).map(f => [f.mes, f]))
@@ -968,7 +969,7 @@ function ContabilidadeTab() {
     if (!m) return
     const nome = rotuloMesContab(m.ym)
     const n = m.porEnviar.length
-    const exc = m.pendencias.length ? m.pendencias.map(p => `${PENDENCIAS[p.tipo].label}: ${p.descricao}${p.valor != null ? ` (${EUR2(p.valor)})` : ''}`) : []
+    const exc = [...m.pendencias, ...m.invalidas].map(p => `${PENDENCIAS[p.tipo].label}: ${p.descricao}${p.valor != null ? ` (${EUR2(p.valor)})` : ''}`)
     const msg = n
       ? `Enviar ${n} fatura(s) de ${nome} por email à contabilidade e ${m.fecho ? 'registar o complemento' : 'fechar o mês'}?`
       : `${nome} não tem nenhuma fatura válida para enviar: não segue email para a contabilidade. Fechar o mês só com as excepções registadas?`
@@ -1016,7 +1017,7 @@ function ContabilidadeTab() {
 
   const temPend = m && m.pendencias.length > 0
   const passos = m ? [
-    [!m.pendencias.some(p => p.tipo === 'sem_doc' || p.tipo === 'sem_fatura'), 'Documentos completos', m.pendencias.filter(p => p.tipo === 'sem_doc' || p.tipo === 'sem_fatura').length],
+    [!m.pendencias.some(p => p.tipo === 'sem_doc'), 'Documentos completos', m.pendencias.filter(p => p.tipo === 'sem_doc').length],
     [!m.pendencias.some(p => p.tipo === 'validar' || p.tipo === 'por_ler'), 'Faturas lidas e validadas', m.pendencias.filter(p => p.tipo === 'validar' || p.tipo === 'por_ler').length],
     [m.porEnviar.length === 0 && m.faturas.length > 0, 'Enviado à contabilidade', m.porEnviar.length],
     [!!m.fecho && m.porEnviar.length === 0, 'Mês fechado', 0],
@@ -1129,7 +1130,7 @@ function ContabilidadeTab() {
                   </tr>
                 </thead>
                 <tbody>
-                  {m.pendencias.map(p => (
+                  {[...m.pendencias, ...m.invalidas].map(p => (
                     <tr key={`${p.tipo}:${p.id}`} className="border-b border-line align-top">
                       <td className="py-2 px-3 text-xs text-ink-muted whitespace-nowrap">{p.data}</td>
                       <td className="py-2 px-3 text-ink">
@@ -1171,7 +1172,7 @@ function ContabilidadeTab() {
                       <td />
                     </tr>
                   ))}
-                  {!m.faturas.length && !m.pendencias.length && (
+                  {!m.faturas.length && !m.pendencias.length && !m.invalidas.length && (
                     <tr><td colSpan={5} className="py-8 text-center text-ink-muted text-xs">Sem despesas registadas neste mês</td></tr>
                   )}
                 </tbody>
