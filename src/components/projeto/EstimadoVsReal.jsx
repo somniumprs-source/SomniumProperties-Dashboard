@@ -25,10 +25,8 @@ const EUR2 = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 
 const n = v => Number(v) || 0
 const round2 = x => Math.round((x + Number.EPSILON) * 100) / 100
 
-// Imposto da Somnium: IRC 19% + derrama de Gaia 1,25% (calcEngine, regra única
-// desde 27/11/2026). O lucro líquido do quadro é a faturação da Somnium sem ele.
-const TAXA_IMPOSTO_SOMNIUM = 20.25
-const liquidoDe = bruto => bruto > 0 ? round2(bruto * (1 - TAXA_IMPOSTO_SOMNIUM / 100)) : round2(bruto)
+// Imposto da Somnium (IRC + derrama): regra única em src/lib/lucroReal.js.
+const liquidoDe = aposImpostos
 
 // CAEP: a parte ativa da Somnium divide-se por 3 e a Somnium fica com 2/3
 // (13/12/2026). Mesma regra que parteDaSomnium em src/db/analiseRoutes.js.
@@ -41,6 +39,7 @@ function fracaoSomniumCaep(partePct) {
 export { RUBRICAS, RUBRICA_EXTRA, GRUPOS, GRUPO_VENDA_DEDUCAO, rubricaDe } from '../../../supabase/functions/_shared/rubricasAnalise.js'
 import { RUBRICAS, RUBRICA_EXTRA, GRUPOS, GRUPO_VENDA_DEDUCAO, rubricaDe, custoFinalPrevisto, erosaoLucro } from '../../../supabase/functions/_shared/rubricasAnalise.js'
 import { useToast } from '../ui/Toast.jsx'
+import { aposImpostos } from '../../lib/lucroReal.js'
 
 export const MOTIVOS_EXTRA = [
   'Imprevisto de obra',
@@ -161,9 +160,9 @@ export function QuadroConsultoria({ negocioId, faturacao }) {
           const base = round2(faturado - calc.total)
           const real = liquidoDe(base)
           return (
-            <div title={`${EUR2(faturado)} faturado\n− ${EUR2(calc.total)} de despesas próprias\n− ${EUR2(round2(base - real))} de IRC (19%) e derrama (1,25%)\n= ${EUR2(real)}\n\nExpectável após impostos: ${EUR2(liquidoDe(margem))}`}>
-              <KpiCard size="sm" icon={TrendingUp} tone={real < 0 ? 'red' : real > 0 ? 'green' : 'gray'} label="Lucro real após impostos"
-                value={EUR(real)} sub={`IRC + derrama (20,25%) · expectável ${EUR(liquidoDe(margem))}`} className="h-full" />
+            <div title={`${EUR2(faturado)} faturado\n− ${EUR2(calc.total)} de despesas próprias\n− ${EUR2(round2(base - real))} de IRC (19%) e derrama (1,25%)\n= ${EUR2(real)}`}>
+              <KpiCard size="sm" icon={TrendingUp} tone={real < 0 ? 'red' : real > 0 ? 'green' : 'gray'} label="Lucro real"
+                value={EUR(real)} sub="Faturado − despesas, após IRC + derrama" className="h-full" />
             </div>
           )
         })()}
@@ -330,7 +329,6 @@ export function QuadroEstimadoVsReal({ negocioId, negocio, analise, faturacao, r
   const fatReal = n(faturacao?.somniumReal)
   // Lucro real após impostos = faturação real (tranches confirmadas) − IRC − derrama.
   const lucroReal = liquidoDe(fatReal)
-  const lucroExpLiquido = liquidoDe(fatExp)
   const percSomnium = n(faturacao?.percSomnium)
   const fatSub = isCaep
     ? `${fracaoCaep === 2 / 3 ? '2/3' : `${round2(fracaoCaep * 100).toLocaleString('pt-PT')}%`} de ${EUR(parteAtiva)} (${percSomnium.toLocaleString('pt-PT')}% do lucro)`
@@ -379,9 +377,9 @@ export function QuadroEstimadoVsReal({ negocioId, negocio, analise, faturacao, r
             value={EUR(fatExp)} sub={fatSub} />
           <KpiCard size="sm" icon={Wallet} tone={fatReal > 0 ? 'green' : 'gray'} label="Faturação real"
             value={EUR(fatReal)} sub={`${fatPct}% · tranches confirmadas`} />
-          <div title={`${EUR2(fatReal)} de faturação real\n− ${EUR2(round2(fatReal - lucroReal))} de IRC (19%) e derrama (1,25%)\n= ${EUR2(lucroReal)}\n\nExpectável após impostos: ${EUR2(lucroExpLiquido)}`}>
-            <KpiCard size="sm" icon={TrendingUp} tone={lucroReal < 0 ? 'red' : lucroReal > 0 ? 'green' : 'gray'} label="Lucro real após impostos"
-              value={EUR(lucroReal)} sub={`IRC + derrama (20,25%) · expectável ${EUR(lucroExpLiquido)}`} className="h-full" />
+          <div title={`${EUR2(fatReal)} de faturação real\n− ${EUR2(round2(fatReal - lucroReal))} de IRC (19%) e derrama (1,25%)\n= ${EUR2(lucroReal)}`}>
+            <KpiCard size="sm" icon={TrendingUp} tone={lucroReal < 0 ? 'red' : lucroReal > 0 ? 'green' : 'gray'} label="Lucro real"
+              value={EUR(lucroReal)} sub="Após IRC + derrama (20,25%)" className="h-full" />
           </div>
           <div title={despEstDetalhe}>
             <KpiCard size="sm" icon={Calculator} tone="gray" label="Despesas estimadas"

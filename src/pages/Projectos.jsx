@@ -20,6 +20,7 @@ import { useAuth } from '../contexts/AuthContext.jsx'
 import { DocumentosInvestidorTab } from '../components/crm/DocumentosInvestidorTab.jsx'
 import { RegiaoToggle } from '../components/RegiaoBadge.jsx'
 import { useRefreshOnMutation } from '../hooks/useRefreshOnMutation.js'
+import { aposImpostos } from '../lib/lucroReal.js'
 
 const REGIAO_STORAGE_KEY = 'somnium.regiao.projectos'
 function readRegiaoFromStorage() {
@@ -412,7 +413,7 @@ export function Projectos() {
               <p className="mt-2 text-caption text-ink-muted num">
                 {desc}{desc && (est > 0 || real > 0) ? ' · ' : ''}
                 {est > 0 && <>{EUR(est)} estimado</>}{est > 0 && real > 0 && ' · '}
-                {real > 0 && <span className="text-success">{EUR(real)} real</span>}
+                {real > 0 && <span className="text-success">{EUR(real)} real · {EUR(aposImpostos(real))} lucro real</span>}
               </p>
             )
           })()}
@@ -485,11 +486,12 @@ export function Projectos() {
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
               <PortfolioKpi label="Obras ativas" value={portfolio.totais.ativos} sub={`de ${portfolio.totais.total} total`} />
               <PortfolioKpi label="Capital agregado" value={EUR(portfolio.totais.capital_total)} />
               <PortfolioKpi label="Faturação estimada" value={EUR(portfolio.totais.lucro_estimado_total)} accent />
               <PortfolioKpi label="Faturação real" value={EUR(portfolio.totais.lucro_real_total)} green />
+              <PortfolioKpi label="Lucro real" value={EUR(aposImpostos(portfolio.totais.lucro_real_total))} sub="Após IRC + derrama (20,25%)" green />
               <PortfolioKpi label="Em curso" value={portfolio.fases?.em_curso || 0} />
             </div>
             {predicoes?.predicoes?.length > 0 && (
@@ -799,6 +801,7 @@ function ListaProjetos({ projectos, fasesInfo, onCardClick }) {
             <th className="text-right py-3 px-4 text-overline uppercase tracking-widest text-ink-muted  font-semibold">% Exec.</th>
             <th className="text-right py-3 px-4 text-overline uppercase tracking-widest text-ink-muted  font-semibold">Faturação estimada</th>
             <th className="text-right py-3 px-4 text-overline uppercase tracking-widest text-ink-muted  font-semibold">Faturação real</th>
+            <th className="text-right py-3 px-4 text-overline uppercase tracking-widest text-ink-muted  font-semibold" title="Faturação real após IRC 19% + derrama 1,25%">Lucro real</th>
           </tr>
         </thead>
         <tbody>
@@ -829,11 +832,12 @@ function ListaProjetos({ projectos, fasesInfo, onCardClick }) {
                 <td className="py-2.5 px-4 text-right text-xs num text-ink ">{info ? `${info.percGlobal}%` : '—'}</td>
                 <td className="py-2.5 px-4 text-right num text-ink font-semibold">{EUR(n.lucroEstimado)}</td>
                 <td className="py-2.5 px-4 text-right num text-success dark:text-green-400 font-semibold">{n.lucroReal > 0 ? EUR(n.lucroReal) : <span className="text-ink-muted/70 ">—</span>}</td>
+                <td className="py-2.5 px-4 text-right num text-success dark:text-green-400 font-semibold">{n.lucroReal > 0 ? EUR(aposImpostos(n.lucroReal)) : <span className="text-ink-muted/70 ">—</span>}</td>
               </tr>
             )
           })}
           {!projectos.length && (
-            <tr><td colSpan={7} className="py-12 text-center text-sm text-ink-muted ">Sem projetos a mostrar.</td></tr>
+            <tr><td colSpan={8} className="py-12 text-center text-sm text-ink-muted ">Sem projetos a mostrar.</td></tr>
           )}
         </tbody>
       </table>
