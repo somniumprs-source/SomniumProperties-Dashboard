@@ -15,6 +15,14 @@ import 'dotenv/config'
 import pg from 'pg'
 import { calcAnalise, calcStressTests, calcCAEP } from '../src/db/calcEngine.js'
 
+// Cópia de parteDaSomnium (src/db/analiseRoutes.js): importar esse módulo
+// arrastava o servidor inteiro. CAEP: a Somnium fica com 2/3 da parte ativa.
+function parteDaSomnium(quotaAtiva, partePct) {
+  const p = Number(partePct)
+  const fracao = partePct == null || partePct === '' || !Number.isFinite(p) || Math.abs(p - 66.67) < 0.01 ? 2 / 3 : p / 100
+  return Math.round((Number(quotaAtiva) || 0) * fracao * 100) / 100
+}
+
 const APPLY = process.argv.includes('--apply')
 const ONLY_CAEP = process.argv.includes('--only-caep')
 
@@ -97,7 +105,7 @@ async function propagarParaImovel(imovelId, calculados, inputs) {
   )
 
   const { rows: negocios } = await pool.query(
-    'SELECT id, categoria, comissao_pct FROM negocios WHERE imovel_id = $1', [imovelId]
+    'SELECT id, categoria, comissao_pct, parte_somnium_pct FROM negocios WHERE imovel_id = $1', [imovelId]
   )
   const lucroBruto = calculados.lucro_bruto || 0
   const now = new Date().toISOString()
@@ -113,8 +121,9 @@ async function propagarParaImovel(imovelId, calculados, inputs) {
     } else if (neg.categoria === 'CAEP') {
       const caepData = typeof inputs?.caep === 'string' ? JSON.parse(inputs.caep || 'null') : inputs?.caep
       const split = Number(caepData?.perc_somnium) || parseFloat(neg.comissao_pct) || 40
-      const quotaActiva = lucroBruto * (split / 100)
-      lucroEstimado = Math.round(quotaActiva * (2 / 3) * 100) / 100
+      // Parte ativa ÷ 3: a Somnium fica com 2/3 (mesma regra do CRM, parteDaSomnium).
+      const quotaActiva = Number(caepData?.quota_somnium) || lucroBruto * (split / 100)
+      lucroEstimado = parteDaSomnium(quotaActiva, neg.parte_somnium_pct)
       if (Number(caepData?.perc_somnium) && parseFloat(neg.comissao_pct) !== split) {
         await pool.query('UPDATE negocios SET comissao_pct = $1 WHERE id = $2', [split, neg.id])
       }
@@ -122,8 +131,9 @@ async function propagarParaImovel(imovelId, calculados, inputs) {
       lucroEstimado = calculados.lucro_liquido || 0
     }
     await pool.query(
-      `UPDATE negocios SET lucro_estimado = $1, capital_total = 0, updated_at = $2 WHERE id = $3`,
-      [lucroEstimado, now, neg.id]
+      // capital_total = capital necessário da análise (antes ficava a 0).
+      `UPDATE negocios SET lucro_estimado = $1, capital_total = $2, updated_at = $3 WHERE id = $4`,
+      [lucroEstimado, neg.categoria === 'Consultoria/Assessoria' ? 0 : Math.round((calculados.capital_necessario || 0) * 100) / 100, now, neg.id]
     )
   }
 }

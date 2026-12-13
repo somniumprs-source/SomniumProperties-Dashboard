@@ -100,6 +100,14 @@ export async function resyncCaepInvestidores(imovelId: string) {
 // disparada quando a ficha do imóvel é editada directamente — assim os dois
 // caminhos de recálculo usam sempre a mesma lógica de propagação para todas
 // as categorias de negócio, não só Wholesaling.
+// CAEP: o que fica para a Somnium da parte ativa. Sem valor no projeto, 2/3;
+// 66,67 % conta como 2/3 exatos (o campo guarda só duas casas decimais).
+export function parteDaSomnium(quotaAtiva: number, partePct: any): number {
+  const p = Number(partePct);
+  const fracao = partePct == null || partePct === "" || !Number.isFinite(p) || Math.abs(p - 66.67) < 0.01 ? 2 / 3 : p / 100;
+  return Math.round((Number(quotaAtiva) || 0) * fracao * 100) / 100;
+}
+
 export async function propagarParaImovel(imovelId: string, calculados: any, inputs: any, caepResult: any = null) {
   try {
     const vvr = parseFloat(inputs.vvr) || 0;
@@ -119,7 +127,7 @@ export async function propagarParaImovel(imovelId: string, calculados: any, inpu
     );
 
     // Actualizar negócios associados (respeitando modelo de negócio)
-    const { rows: negocios } = await pool.query("SELECT id, categoria, comissao_pct, pagamentos_faseados, lucro_estimado FROM negocios WHERE imovel_id = $1", [imovelId]);
+    const { rows: negocios } = await pool.query("SELECT id, categoria, comissao_pct, pagamentos_faseados, lucro_estimado, parte_somnium_pct FROM negocios WHERE imovel_id = $1", [imovelId]);
     const lucroBruto = calculados.lucro_bruto || 0;
     const now = new Date().toISOString();
 
@@ -162,7 +170,10 @@ export async function propagarParaImovel(imovelId: string, calculados: any, inpu
         const quotaSomnium = caepResult
           ? caepResult.quota_somnium
           : Math.round(lucroBruto * (split / 100) * 100) / 100;
-        lucroEstimado = quotaSomnium;
+        // A parte ativa (quota_somnium) divide-se por 3 e a Somnium fica com 2/3
+        // (decisão do João, 13/12/2026, Lages incluído). A faturação estimada é
+        // essa parte; quota_somnium guarda a parte ativa inteira.
+        lucroEstimado = parteDaSomnium(quotaSomnium, neg.parte_somnium_pct);
         await pool.query("UPDATE negocios SET quota_somnium = $1 WHERE id = $2", [quotaSomnium, neg.id]);
         // Sincroniza comissao_pct no negocio quando vem do perc_somnium da análise
         if (caepResult && Number.isFinite(percCaep) && parseFloat(neg.comissao_pct) !== split) {
