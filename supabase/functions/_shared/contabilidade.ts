@@ -588,7 +588,7 @@ const eurTxt = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency
  * as faturas como enviadas e fecha o mês. Se o email falhar, nada é marcado.
  * Mês já fechado → envio complementar.
  */
-export async function enviarMes({ mes, excecoes = [] }) {
+export async function enviarMes({ mes, excecoes = [] }: { mes: any; excecoes?: any[] }) {
   if (!/^\d{4}-\d{2}$/.test(String(mes))) throw new Error('Mês inválido (AAAA-MM)')
   if (!EMAIL_CONTABILIDADE) throw new Error('Destinatário da contabilidade não configurado (CONTABILIDADE_EMAIL). Nada foi enviado.')
   await ensureColunas()
