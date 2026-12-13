@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   BarChart, Bar, PieChart, Pie, Cell, LineChart, Line, ComposedChart, Area,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceLine,
@@ -49,7 +49,7 @@ const TIMING_COLOR = {
   'Único':       'bg-surface-muted text-ink-muted',
 }
 
-const TABS = ['Visão Geral', 'Conta Corrente', 'Despesas', 'Capital dos Sócios', 'Tesouraria', 'P&L', 'Rentabilidade', 'Contabilidade']
+const TABS = ['Visão Geral', 'Contabilidade', 'Conta Corrente', 'Despesas', 'Capital dos Sócios', 'Tesouraria', 'P&L', 'Rentabilidade']
 
 export function Financeiro() {
   const C = useChartColors()
@@ -101,6 +101,17 @@ export function Financeiro() {
     },
   })
   const estadoContab = estadoContabQuery.data ?? {}
+  // Estado do fecho mensal: contador na aba e semáforo na Visão Geral.
+  const mesesContabQuery = useQuery({
+    queryKey: ['financeiro-contab-meses'],
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const r = await apiFetch(`/api/crm/contabilidade/faturas?de=${PERIODO_TODAS.de}&ate=${PERIODO_TODAS.ate}`)
+      return r.ok ? agruparMeses(await r.json()) : []
+    },
+  })
+  const mesesContab = mesesContabQuery.data ?? []
+  const pendentesContab = mesesContab.filter(x => x.estado !== 'fechado').reduce((a, x) => a + x.porEnviar.length + x.pendencias.length, 0)
   const agingQuery = useQuery({
     queryKey: ['financeiro-aging'],
     enabled: tab === 'Tesouraria',
@@ -278,7 +289,7 @@ export function Financeiro() {
           variant="underline"
           value={tab}
           onChange={setTab}
-          items={TABS.map(t => ({ key: t, label: t }))}
+          items={TABS.map(t => ({ key: t, label: t, count: t === 'Contabilidade' && pendentesContab ? pendentesContab : null }))}
         />
       </div>
 
@@ -290,6 +301,30 @@ export function Financeiro() {
         {/* ══════════════════ VISÃO GERAL ══════════════════ */}
         {tab === 'Visão Geral' && (
           <>
+            {/* Estado contabilístico: semáforo dos últimos 6 meses */}
+            {mesesContab.length > 0 && (
+              <button onClick={() => setTab('Contabilidade')}
+                className="text-left bg-surface-raised rounded-xl border border-line p-5 shadow-xs hover:border-ink/30 transition-colors">
+                <div className="flex items-center justify-between gap-3 mb-4">
+                  <h2 className="text-sm font-semibold text-ink">Estado contabilístico · últimos 6 meses</h2>
+                  <span className="text-xs text-ink-muted">
+                    {mesesContab.some(x => x.estado === 'atraso')
+                      ? <span className="text-danger font-medium">{mesesContab.filter(x => x.estado === 'atraso').length} em atraso</span>
+                      : 'Tudo dentro do prazo'} · abrir Contabilidade
+                  </span>
+                </div>
+                <div className="grid grid-cols-6 gap-2">
+                  {mesesContab.slice(0, 6).reverse().map(x => (
+                    <div key={x.ym} className="flex flex-col items-center gap-1.5 text-center">
+                      <span className={`w-7 h-7 rounded-full ${ESTADOS_MES[x.estado].dot}`} title={ESTADOS_MES[x.estado].label} />
+                      <span className="text-xs font-medium text-ink">{MESES_PT[Number(x.ym.slice(5, 7)) - 1].slice(0, 3)}</span>
+                      <span className="text-[11px] text-ink-muted">{ESTADOS_MES[x.estado].label}</span>
+                    </div>
+                  ))}
+                </div>
+              </button>
+            )}
+
             {/* Alertas */}
             {(kpis?.alertas ?? []).length > 0 && (
               <div className="space-y-2">
@@ -865,6 +900,7 @@ function agruparMeses(dados) {
 
 function ContabilidadeTab() {
   const toast = useToast()
+  const queryClient = useQueryClient()
   const [dados, setDados] = useState(null)
   const [loading, setLoading] = useState(false)
   const [erro, setErro] = useState(null)
@@ -884,6 +920,7 @@ function ContabilidadeTab() {
       const j = await r.json()
       if (!r.ok) throw Object.assign(new Error(j.error || ''), { status: r.status })
       setDados(j)
+      queryClient.setQueryData(['financeiro-contab-meses'], agruparMeses(j))
       if (re?.ok) setEnvios(await re.json().catch(() => []))
     } catch (e) { setErro(e) }
     setLoading(false)
