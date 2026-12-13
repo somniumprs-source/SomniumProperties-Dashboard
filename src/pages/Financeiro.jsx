@@ -854,7 +854,9 @@ function agruparMeses(dados) {
     const porEnviar = m.faturas.filter(f => !f.enviada_em)
     const fecho = fechos[m.ym] || null
     const prazo = prazoDoMes(m.ym)
-    const estado = fecho ? (porEnviar.length ? 'complementar' : 'fechado') : (agora > prazo ? 'atraso' : 'curso')
+    // Sem fecho mas sem nada pendente depois do prazo: mês tratado antes de existirem fechos.
+    const limpo = !porEnviar.length && !m.pendencias.length
+    const estado = fecho ? (porEnviar.length ? 'complementar' : 'fechado') : agora > prazo ? (limpo ? 'fechado' : 'atraso') : 'curso'
     // Valor conta uma vez por registo (uma despesa pode ter vários anexos).
     const total = Object.values(Object.fromEntries(m.faturas.map(f => [`${f.fonte}:${f.registo_id}`, Number(f.valor) || 0]))).reduce((a, b) => a + b, 0)
     return { ...m, porEnviar, fecho, prazo, estado, total }

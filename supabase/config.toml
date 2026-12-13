@@ -76,3 +76,6 @@ verify_jwt = false
 [functions.cron-procura-imoveis]
 verify_jwt = false
 
+
+[functions.cron-contabilidade]
+verify_jwt = false

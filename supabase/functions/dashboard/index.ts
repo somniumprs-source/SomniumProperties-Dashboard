@@ -14,6 +14,7 @@ import { alertasConservacao } from "../_shared/consentimentos.ts";
 import { alertasDocumentosEmpresa } from "../_shared/documentosEmpresa.ts";
 import { juntarResponsavel, donosDasRegioes } from "../_shared/responsavelRegiao.ts";
 import { alertasDeDespesas } from "../_shared/regrasDespesas.ts";
+import { estadoContabilidade, alertasContabilidade } from "../_shared/contabilidade.ts";
 import { normalizarEstadoTarefa, faltaNaTarefa, tarefaConcluida, tarefaAtrasada, faltaRegistoInvestidor } from "../_shared/regrasTarefas.ts";
 import { auditMiddleware } from "../_shared/audit.ts";
 import {
@@ -4059,8 +4060,12 @@ app.get("/alertas", endpointCache(300000), async (c: any) => {
         pool.query(`SELECT id, movimento, data, timing, custo_mensal, custo_anual, documentos, enviada_contabilidade_em, regiao, created_at FROM despesas WHERE timing IN ('Único', 'Registado')`),
         donosDasRegioes(pool),
       ]);
-      alerts.push(...alertasDeDespesas(desp, donos));
+      // O fecho mensal vem do estado real da contabilidade (fechos, prazo dia 5), não só das despesas.
+      alerts.push(...alertasDeDespesas(desp, donos).filter((a: any) => a.tipo !== "fecho_contabilidade"));
     } catch (e: any) { console.warn("[alertas] despesas:", e.message); }
+    try {
+      alerts.push(...alertasContabilidade(await estadoContabilidade()));
+    } catch (e: any) { console.warn("[alertas] contabilidade:", e.message); }
 
     // Responsável pela região de cada alerta (auditoria D10)
     try { alerts.splice(0, alerts.length, ...await juntarResponsavel(pool, alerts)); } catch (e: any) { console.warn("[alertas] responsável:", e.message); }

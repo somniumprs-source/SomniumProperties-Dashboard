@@ -659,3 +659,58 @@ export async function listarEnvios() {
   )
   return rows.map(r => ({ ...r, total: r.total == null ? null : Number(r.total) }))
 }
+
+// ── Estado do fecho mensal: alimenta os alertas do CRM e o cron diário ──
+export const PRAZO_DIA_CONTAB = 5
+const dataPt = iso => iso.split('-').reverse().join('/')
+
+/**
+ * Estado de cada mês com movimento. Um mês conta como fechado se tem fecho e nada
+ * por enviar, ou se não tem nada pendente (meses antigos tratados antes dos fechos).
+ * filaParada: anexos sem leitura da IA há mais de 24h.
+ */
+export async function estadoContabilidade(hoje = new Date()) {
+  const l = await listarFaturas({ de: '2000-01-01', ate: '2100-12-31' })
+  const fechados = new Set((l.fechos || []).map(f => f.mes))
+  const meses = {}
+  const mes = ym => (meses[ym] ||= { mes: ym, faturas: 0, porEnviar: 0, pendencias: 0 })
+  for (const f of l.faturas) { const x = mes(f.data.slice(0, 7)); x.faturas++; if (!f.enviada_em) x.porEnviar++ }
+  for (const p of [...l.porDocumentar, ...l.semFatura, ...l.aValidar, ...l.porLer]) mes(p.data.slice(0, 7)).pendencias++
+  const lista = Object.values(meses).map(x => {
+    const [y, m] = x.mes.split('-').map(Number)
+    const prazo = new Date(Date.UTC(y, m, PRAZO_DIA_CONTAB, 23, 59, 59))
+    const fechado = fechados.has(x.mes) ? !x.porEnviar : (!x.porEnviar && !x.pendencias)
+    return { ...x, prazo: prazo.toISOString().slice(0, 10), fechado, emAtraso: !fechado && hoje > prazo }
+  }).sort((a, b) => a.mes.localeCompare(b.mes))
+  const { rows: filaParada } = await pool.query(
+    `SELECT d.id, d.movimento, doc->>'uploaded_at' AS carregado_em
+       FROM despesas d,
+            jsonb_array_elements(CASE WHEN d.documentos ~ '^\\s*\\[' THEN d.documentos::jsonb ELSE '[]'::jsonb END) doc
+      WHERE doc->'leitura' IS NULL
+        AND NULLIF(doc->>'uploaded_at', '')::timestamptz < NOW() - INTERVAL '24 hours'`,
+  )
+  const ant = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 1, 1)).toISOString().slice(0, 7)
+  return { meses: lista, emAtraso: lista.filter(x => x.emAtraso), mesAnterior: lista.find(x => x.mes === ant) || null, filaParada }
+}
+
+/** Alertas para a página Alertas do CRM. */
+export function alertasContabilidade(est) {
+  const out = est.emAtraso.map(x => ({
+    tipo: 'fecho_contabilidade', severidade: 'critico', entidade: `Fecho de ${nomeMes(x.mes)}`,
+    mensagem: `Prazo ${dataPt(x.prazo)} ultrapassado · ${x.porEnviar} por enviar · ${x.pendencias} pendência(s) (Financeiro › Contabilidade)`,
+  }))
+  const a = est.mesAnterior
+  if (a && !a.fechado && !a.emAtraso) {
+    out.push({
+      tipo: 'fecho_contabilidade', severidade: 'aviso', entidade: `Fecho de ${nomeMes(a.mes)}`,
+      mensagem: `Enviar à contabilidade até ${dataPt(a.prazo)} · ${a.porEnviar} por enviar · ${a.pendencias} pendência(s)`,
+    })
+  }
+  if (est.filaParada.length) {
+    out.push({
+      tipo: 'fila_ia_parada', severidade: 'critico', entidade: 'Leitura de faturas (IA)',
+      mensagem: `${est.filaParada.length} anexo(s) por ler há mais de 24h. Confirmar que o worker IA no Mac está activo e ligado à corrente.`,
+    })
+  }
+  return out
+}

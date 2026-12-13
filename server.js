@@ -788,6 +788,7 @@ import { alertasConservacao } from './src/db/consentimentos.js'
 import { alertasDocumentosEmpresa } from './src/constants/documentosEmpresa.js'
 import { juntarResponsavel, donosDasRegioes } from './src/db/responsavelRegiao.js'
 import { alertasDeDespesas } from './src/constants/regrasDespesas.js'
+import { estadoContabilidade, alertasContabilidade } from './src/db/contabilidade.js'
 import { normalizarEstadoTarefa, faltaNaTarefa, tarefaConcluida, tarefaAtrasada, faltaRegistoInvestidor } from './src/constants/regrasTarefas.js'
 import http from 'node:http'
 const cache = new TTLCache(60000) // 60s default TTL
@@ -5512,8 +5513,12 @@ app.get('/api/alertas', endpointCache(300000), async (req, res) => {
         pool.query(`SELECT id, movimento, data, timing, custo_mensal, custo_anual, documentos, enviada_contabilidade_em, regiao, created_at FROM despesas WHERE timing IN ('Único', 'Registado')`),
         donosDasRegioes(pool),
       ])
-      alerts.push(...alertasDeDespesas(desp, donos))
+      // O fecho mensal vem do estado real da contabilidade (fechos, prazo dia 5), não só das despesas.
+      alerts.push(...alertasDeDespesas(desp, donos).filter(a => a.tipo !== 'fecho_contabilidade'))
     } catch (e) { console.warn('[alertas] despesas:', e.message) }
+    try {
+      alerts.push(...alertasContabilidade(await estadoContabilidade()))
+    } catch (e) { console.warn('[alertas] contabilidade:', e.message) }
 
     // Responsável pela região de cada alerta (auditoria D10)
     try { alerts.splice(0, alerts.length, ...await juntarResponsavel(pool, alerts)) } catch (e) { console.warn('[alertas] responsável:', e.message) }
