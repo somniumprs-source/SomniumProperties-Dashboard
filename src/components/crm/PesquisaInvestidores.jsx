@@ -53,7 +53,7 @@ export function PesquisaInvestidores({ tarefaId, metricas, onChange }) {
               ))}
             </ul>
           )}
-        <p className="text-[11px] text-ink-muted mt-1">Marca quem recebeu a 2.ª mensagem. Quem já está no CRM não aparece.</p>
+        <p className="text-[11px] text-ink-muted mt-1">Marca quem recebeu a 2.ª mensagem. Inclui as fichas em "Enviada mensagem landing page" da última semana. Quem já preencheu não aparece.</p>
       </div>
 
       <div>

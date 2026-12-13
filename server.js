@@ -297,7 +297,7 @@ try {
         const roiNum     = parseNum(body.roi_anualizado)
 
         const today = new Date().toISOString().slice(0, 10)
-        const submissaoNotas = [
+        let submissaoNotas = [
           `Submissão Landing Page · ${new Date().toLocaleString('pt-PT')}`,
           `Objetivo: ${body.objetivo || '-'}`,
           `Experiência: ${body.experiencia || '-'}`,
@@ -317,8 +317,12 @@ try {
             "SELECT id, nome, telemovel FROM investidores WHERE status = 'Enviada mensagem landing page' ORDER BY landing_enviada_em DESC NULLS LAST"
           )
           const digitos = (s) => String(s || '').replace(/\D/g, '').slice(-9)
-          const alvo = (telemovel && enviados.find(r => r.telemovel && digitos(r.telemovel) === digitos(telemovel)))
-            || enviados.find(r => nomesCorrespondem(r.nome, nome))
+          const porTelemovel = telemovel && enviados.find(r => r.telemovel && digitos(r.telemovel) === digitos(telemovel))
+          const porNome = enviados.filter(r => nomesCorrespondem(r.nome, nome))
+          const alvo = porTelemovel || porNome[0]
+          if (!porTelemovel && porNome.length > 1) {
+            submissaoNotas += `\nVERIFICAR: o nome também corresponde a ${porNome.slice(1).map(r => r.nome).join(', ')} (em "Enviada mensagem landing page"). Confirmar se é a pessoa certa.`
+          }
           if (alvo) {
             action = 'updated'
             investidorId = alvo.id

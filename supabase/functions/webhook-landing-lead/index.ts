@@ -73,7 +73,7 @@ app.post("/", async (c) => {
     const roiNum = parseNum(body.roi_anualizado);
 
     const today = new Date().toISOString().slice(0, 10);
-    const submissaoNotas = [
+    let submissaoNotas = [
       `Submissão Landing Page · ${new Date().toLocaleString("pt-PT")}`,
       `Objetivo: ${body.objetivo || "-"}`,
       `Experiência: ${body.experiencia || "-"}`,
@@ -94,8 +94,14 @@ app.post("/", async (c) => {
         [ESTADO_LANDING],
       );
       const digitos = (s: any) => String(s || "").replace(/\D/g, "").slice(-9);
-      const alvo = (telemovel && enviados.find((r: any) => r.telemovel && digitos(r.telemovel) === digitos(telemovel)))
-        || enviados.find((r: any) => nomesCorrespondem(r.nome, nome));
+      const porTelemovel = telemovel && enviados.find((r: any) => r.telemovel && digitos(r.telemovel) === digitos(telemovel));
+      const porNome = enviados.filter((r: any) => nomesCorrespondem(r.nome, nome));
+      const alvo = porTelemovel || porNome[0];
+      // Vários nomes parecidos e sem telemóvel: fica o envio mais recente e a
+      // nota avisa para confirmar à mão (os outros continuam no estado).
+      if (!porTelemovel && porNome.length > 1) {
+        submissaoNotas += `\nVERIFICAR: o nome também corresponde a ${porNome.slice(1).map((r: any) => r.nome).join(", ")} (em "${ESTADO_LANDING}"). Confirmar se é a pessoa certa.`;
+      }
       if (alvo) {
         action = "updated";
         investidorId = alvo.id;

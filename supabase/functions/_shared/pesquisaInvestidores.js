@@ -40,11 +40,29 @@ export async function pendentesSegundaMensagem(pool, tarefaId) {
     `SELECT id, inicio, metricas FROM tarefas
       WHERE origem_campo = 'pesquisa_investidores' AND inicio < $1
       ORDER BY inicio DESC LIMIT 1`, [atual.inicio])
+  const marcados = new Set([...(atual.metricas?.ja_preencheu || []), ...(anterior?.metricas?.ja_preencheu || [])])
+
+  // Fichas criadas na Ficha Rápida em lote (CRM > Investidores): enviadas nos
+  // 7 dias antes desta sessão e ainda sem preencher a landing page.
+  const dia = String(atual.inicio).slice(0, 10)
+  const { rows: perfis } = await pool.query(
+    `SELECT nome, origem, landing_onde FROM investidores
+      WHERE status = 'Enviada mensagem landing page'
+        AND landing_enviada_em >= ($1::date - 7) AND landing_enviada_em < $1::date
+      ORDER BY landing_enviada_em, nome`, [dia])
+  const pendentes = perfis
+    .filter(p => !marcados.has(p.nome))
+    .map(p => ({ nome: p.nome, canal: p.origem === 'Grupos Whatsapp' ? 'WhatsApp' : p.origem, local: p.landing_onde }))
+
+  // Nomes escritos na própria tarefa (forma antiga), que não estão no CRM.
   const enviados = anterior?.metricas?.enviados || []
-  if (!enviados.length) return { sessao_anterior: anterior?.inicio || null, pendentes: [] }
-  const desde = String(anterior.inicio).slice(0, 10)
-  const { rows: novos } = await pool.query('SELECT nome FROM investidores WHERE created_at >= $1', [desde])
-  const marcados = new Set([...(atual.metricas?.ja_preencheu || []), ...(anterior.metricas?.ja_preencheu || [])])
-  const pendentes = enviados.filter(e => e?.nome && !marcados.has(e.nome) && !novos.some(i => nomesCorrespondem(e.nome, i.nome)))
-  return { sessao_anterior: anterior.inicio, pendentes }
+  if (enviados.length) {
+    const desde = String(anterior.inicio).slice(0, 10)
+    const { rows: novos } = await pool.query('SELECT nome FROM investidores WHERE created_at >= $1', [desde])
+    for (const e of enviados) {
+      if (e?.nome && !marcados.has(e.nome) && !novos.some(i => nomesCorrespondem(e.nome, i.nome))
+        && !pendentes.some(p => p.nome === e.nome)) pendentes.push(e)
+    }
+  }
+  return { sessao_anterior: anterior?.inicio || null, pendentes }
 }
