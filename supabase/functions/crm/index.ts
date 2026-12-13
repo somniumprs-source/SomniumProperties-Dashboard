@@ -888,6 +888,11 @@ async function autoCriarNegocioDeImovel(imovel: any, novoEstado: string): Promis
   if ((FASES_POR_CATEGORIA as any)[categoria]) {
     await criarFasesProjecto(negocioId, categoria).catch((e) => console.error("[auto-negocio] criarFases:", e.message));
   }
+  // CAEP: a quota da Somnium e o capital vêm logo da análise ativa, em vez da
+  // estimativa grosseira acima (VVR − compra − obra).
+  if (categoria === "CAEP") {
+    await resyncCaepInvestidores(imovel.id).catch((e: any) => console.error("[auto-negocio] caep:", e.message));
+  }
 
   console.log(`[auto-negocio] Criado negocio ${negocioId} (${categoria}) para imóvel ${imovel.nome || imovel.id}`);
   return negocioId;
@@ -1917,8 +1922,14 @@ async function recalcAnaliseActivaCompra(imovelId: string) {
 
   // Propagar para negocios.lucro_estimado (todas as categorias, não só
   // Wholesaling) usando a mesma lógica já usada quando a análise é gravada
-  // pela calculadora.
-  await propagarParaImovel(imovelId, calculados, inputs).catch((e: any) => console.error("[analise/recalc propagar]", (e as Error).message));
+  // pela calculadora. Com CAEP configurado, o bloco CAEP também se recalcula
+  // (antes ficava com a compra antiga: Pé de Cão, 9/12/2026) e é ele que
+  // alimenta a quota da Somnium no projeto.
+  if (analise.caep) {
+    await resyncCaepInvestidores(imovelId).catch((e: any) => console.error("[analise/recalc caep]", (e as Error).message));
+  } else {
+    await propagarParaImovel(imovelId, calculados, inputs).catch((e: any) => console.error("[analise/recalc propagar]", (e as Error).message));
+  }
 }
 
 // Camada de acesso — port de server.js app.use('/api/crm/negocios', requireModule('crm.negocios'), restrictByAccess('negocio')).

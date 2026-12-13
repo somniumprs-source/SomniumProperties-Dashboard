@@ -428,6 +428,12 @@ async function autoCriarNegocioDeImovel(imovel, novoEstado) {
   if (FASES_POR_CATEGORIA[categoria]) {
     await criarFasesProjecto(negocioId, categoria).catch(e => console.error('[auto-negocio] criarFases:', e.message))
   }
+  // CAEP: a quota da Somnium e o capital vêm logo da análise ativa, em vez da
+  // estimativa grosseira acima (VVR − compra − obra).
+  if (categoria === 'CAEP') {
+    const { resyncCaepInvestidores } = await import('./analiseRoutes.js')
+    await resyncCaepInvestidores(imovel.id).catch(e => console.error('[auto-negocio] caep:', e.message))
+  }
 
   console.log(`[auto-negocio] Criado negocio ${negocioId} (${categoria}) para imóvel ${imovel.nome || imovel.id}`)
   return negocioId
@@ -1490,8 +1496,14 @@ async function recalcAnaliseActivaCompra(imovelId) {
   // pela calculadora — importação dinâmica para evitar ciclo de import
   // estático com analiseRoutes.js (que importa uploadImovel/supabaseStorage
   // deste ficheiro ao nível do módulo).
-  const { propagarParaImovel } = await import('./analiseRoutes.js')
-  await propagarParaImovel(imovelId, calculados, inputs).catch(e => console.error('[analise/recalc propagar]', e.message))
+  // Com CAEP configurado, o bloco CAEP também se recalcula (antes ficava com a
+  // compra antiga: Pé de Cão, 9/12/2026) e é ele que alimenta a quota da Somnium.
+  const { propagarParaImovel, resyncCaepInvestidores } = await import('./analiseRoutes.js')
+  if (analise.caep) {
+    await resyncCaepInvestidores(imovelId).catch(e => console.error('[analise/recalc caep]', e.message))
+  } else {
+    await propagarParaImovel(imovelId, calculados, inputs).catch(e => console.error('[analise/recalc propagar]', e.message))
+  }
 }
 
 // UX12 — Soft delete (lixeira): marcar deleted_at em vez de apagar.
