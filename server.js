@@ -309,8 +309,30 @@ try {
         let action = 'created'
         let investidorId = null
 
+        // 1.º: ficha criada ao enviar a mensagem com o link (SOP-2.1). Igual à
+        // Edge Function webhook-landing-lead.
+        {
+          const { nomesCorrespondem } = await import('./supabase/functions/_shared/pesquisaInvestidores.js')
+          const { rows: enviados } = await pgPool.query(
+            "SELECT id, nome, telemovel FROM investidores WHERE status = 'Enviada mensagem landing page' ORDER BY landing_enviada_em DESC NULLS LAST"
+          )
+          const digitos = (s) => String(s || '').replace(/\D/g, '').slice(-9)
+          const alvo = (telemovel && enviados.find(r => r.telemovel && digitos(r.telemovel) === digitos(telemovel)))
+            || enviados.find(r => nomesCorrespondem(r.nome, nome))
+          if (alvo) {
+            action = 'updated'
+            investidorId = alvo.id
+            await Investidores.update(alvo.id, {
+              nome, email, telemovel: telemovel || alvo.telemovel || null,
+              capital_min: capitalNum, capital_max: capitalNum,
+              roi_investidor: retornoNum, roi_anualizado_investidor: roiNum,
+              status: 'Por contactar', data_ultimo_contacto: today,
+            })
+          }
+        }
+
         // Match por telemóvel (apenas se fornecido)
-        if (telemovel) {
+        if (telemovel && action === 'created') {
           const { rows } = await pgPool.query(
             'SELECT id, status, notas FROM investidores WHERE telemovel = $1 LIMIT 1',
             [telemovel]

@@ -782,7 +782,7 @@ const FUNIL_IMOVEIS = [
 ];
 
 // Pipeline de 4 estados (04/12/2026). Descartado fica fora do funil.
-const FUNIL_INVESTIDORES = ["Por contactar", "Follow Up", "Aguardar Oportunidades", "Parceria"];
+const FUNIL_INVESTIDORES = ["Enviada mensagem landing page", "Por contactar", "Follow Up", "Aguardar Oportunidades", "Parceria"];
 const FUNIL_INV_LABEL: Record<string, string> = {};
 
 async function kpisComercial(regiao: string | null) {
@@ -2097,7 +2097,7 @@ app.get("/metricas", async (c: any) => {
     // ── PIPELINE 3 — Investidores ───────────────────────────────
     // Contactados = quem já teve contacto com sucesso, ou seja, saiu de "Por contactar"
     // (SOP 23 v3.0). Agendamentos e tentativas sem resposta não contam.
-    const ESTADOS_NAO_CONTACTADO = new Set(["Por contactar", "Pendente de Aprovação", "Potencial Investidor", "Marcar call", "Discovery call marcada", "Call marcada"]);
+    const ESTADOS_NAO_CONTACTADO = new Set(["Enviada mensagem landing page", "Por contactar", "Pendente de Aprovação", "Potencial Investidor", "Marcar call", "Discovery call marcada", "Call marcada"]);
     const total = investidores.filter((i) => !ESTADOS_NAO_CONTACTADO.has(i.status)).length;
     const comReuniao = investidores.filter((i) => !!i.dataReuniao).length;
     const comNDA = investidores.filter((i) => i.ndaAssinado).length;

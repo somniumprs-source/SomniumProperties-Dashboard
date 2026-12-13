@@ -84,7 +84,10 @@ export const IMOVEL_ESTADO_COLOR = Object.fromEntries(
 // Pipeline único (desde 04/12/2026): Discovery Call -> Follow Up com prazo (sem
 // capital agora) ou Aguardar Oportunidades (tem capital, espera negócio) -> Close
 // Call na oportunidade -> Parceria (capital já transferido). Activo/Passivo é só o tipo.
-export const INV_STATUS = ['Por contactar', 'Follow Up', 'Aguardar Oportunidades', 'Parceria', 'Descartado']
+// "Enviada mensagem landing page" (SOP-2.1, 13/12/2026): criado na Ficha Rápida em
+// lote; passa a Por contactar ao preencher a landing page, a Descartado em 14 dias.
+export const INV_ESTADO_LANDING = 'Enviada mensagem landing page'
+export const INV_STATUS = [INV_ESTADO_LANDING, 'Por contactar', 'Follow Up', 'Aguardar Oportunidades', 'Parceria', 'Descartado']
 export const INV_STATUS_PASSIVO = INV_STATUS
 export const INV_STATUS_ATIVO = INV_STATUS
 export const INV_STATUS_TERMINAIS = ['Descartado']
@@ -97,6 +100,7 @@ export const FOLLOW_UP_MESES_POR_CLASSE = { A: 1, B: 3, C: 6, D: 6 }
 export function invStatusFor() { return INV_STATUS }
 
 export const INV_STATUS_COLOR = {
+  'Enviada mensagem landing page': 'bg-blue-100 text-blue-700',
   'Por contactar': 'bg-yellow-100 text-yellow-700',
   'Follow Up':     'bg-orange-100 text-orange-700',
   'Aguardar Oportunidades': 'bg-indigo-100 text-indigo-700',

@@ -30,6 +30,7 @@ import { useRefreshOnMutation } from '../hooks/useRefreshOnMutation.js'
 import { RegiaoToggle } from '../components/RegiaoBadge.jsx'
 import { dotClass, pillClass } from '../lib/statusTone.js'
 import { confirmar } from '../components/ui/ConfirmDialog.jsx'
+import { FichaRapidaLanding } from '../components/crm/FichaRapidaLanding.jsx'
 import { AnimatePresence } from 'framer-motion'
 import { validacaoAtrasada } from '../../supabase/functions/_shared/classeInvestidor.js'
 
@@ -1265,7 +1266,9 @@ export function CRM() {
 
         {/* Edit/Create form */}
         {editing !== null && tab !== 'Oportunidades' && (
-          <FormPanel tab={tab} item={editing} regiao={regiaoActiva} onSave={handleSave} onCancel={() => setEditing(null)} />
+          <FormPanel tab={tab} item={editing} regiao={regiaoActiva} onSave={handleSave} onCancel={() => setEditing(null)}
+            tipoInvestidor={invSubTab}
+            onCriadosLote={(n) => { if (n) toast(`${n} ${n === 1 ? 'ficha criada' : 'fichas criadas'} em Enviada mensagem landing page`, 'success'); setEditing(null); load() }} />
         )}
 
         <TabTransition tabKey={tab} direction={direcaoAba} className="flex flex-col gap-3 sm:gap-4">
@@ -1949,6 +1952,9 @@ const FIELD_DEFS = {
     { key: 'follow_up_meses', label: 'Prazo Follow Up (meses)', type: 'select', options: ['1','3','6'] },
     { key: 'classificacao', label: 'Classificação', type: 'select', options: ['A','B','C','D'] },
     { key: 'origem', label: 'Origem', type: 'select', options: ['Landing Page','Skool','Grupos Whatsapp','Referenciação','LinkedIn','Eventos Networking','Outro'] },
+    { key: 'landing_enviada_em', label: 'Landing page enviada em', type: 'date' },
+    { key: 'landing_onde', label: 'Onde foi encontrado (grupo / publicação)', type: 'text' },
+    { key: 'landing_perfil', label: 'Link do perfil', type: 'text' },
     { key: 'telemovel', label: 'Telemóvel', type: 'tel' },
     { key: 'email', label: 'Email', type: 'email' },
     { key: 'capital_min', label: 'Capital Mínimo (€)', type: 'number' },
@@ -2221,7 +2227,18 @@ function ChipsAutocomplete({ value, suggestions = [], onChange, placeholder }) {
   )
 }
 
-function FormPanel({ tab, item, regiao, onSave, onCancel }) {
+function FormPanel({ tab, item, regiao, onSave, onCancel, tipoInvestidor, onCriadosLote }) {
+  // Investidor novo: abre a Ficha Rápida em lote (envios da landing page, SOP-2.1).
+  // "Mostrar todos os campos" volta ao formulário normal de um investidor.
+  const [loteLanding, setLoteLanding] = useState(!item.id && tab === 'Investidores')
+  if (loteLanding) {
+    return <FichaRapidaLanding regiao={regiao} tipo={tipoInvestidor || 'Passivo'}
+      onCriados={onCriadosLote} onCancel={onCancel} onMostrarTodos={() => setLoteLanding(false)} />
+  }
+  return <FormPanelCampos tab={tab} item={item} regiao={regiao} onSave={onSave} onCancel={onCancel} />
+}
+
+function FormPanelCampos({ tab, item, regiao, onSave, onCancel }) {
   const fields = FIELD_DEFS[tab] ?? []
   const [form, setForm] = useState({ ...item, regiao: item?.regiao || regiao || null })
   const [saving, setSaving] = useState(false)

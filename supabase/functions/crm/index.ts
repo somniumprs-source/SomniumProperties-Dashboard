@@ -1379,7 +1379,8 @@ app.use("/investidores", garantirTitularCapital);
 app.use("/investidores/*", garantirTitularCapital);
 crudRoutes("/investidores", Investidores, {
   onCreate: async (item: any) => {
-    if (driveConfigured()) {
+    // Envios da landing page não criam pasta: a maioria nunca chega a contacto.
+    if (driveConfigured() && item.status !== "Enviada mensagem landing page") {
       await createInvestidorFolder(item.id, item.nome || "Sem nome");
     }
   },
@@ -5840,7 +5841,7 @@ app.get("/relatorio/investidores", async (c: any) => {
     const { rows: projInv } = await pool.query("SELECT negocio_id, investidor_id FROM projeto_investidores");
     const now = new Date();
 
-    const statusOrder = ["Por contactar", "Follow Up", "Aguardar Oportunidades", "Parceria", "Descartado"];
+    const statusOrder = ["Enviada mensagem landing page", "Por contactar", "Follow Up", "Aguardar Oportunidades", "Parceria", "Descartado"];
 
     const report: any = {
       gerado_em: now.toISOString(),

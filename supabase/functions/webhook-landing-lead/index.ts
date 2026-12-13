@@ -7,6 +7,9 @@ import pool from "../_shared/pg.ts";
 import { registar, POLITICA_VERSAO } from "../_shared/consentimentos.ts";
 import { emailApresentacaoInvestidor } from "../_shared/emailApresentacaoInvestidor.ts";
 import { sendGmail } from "../_shared/gmailSend.ts";
+import { nomesCorrespondem } from "../_shared/pesquisaInvestidores.js";
+
+const ESTADO_LANDING = "Enviada mensagem landing page";
 
 const app = createApp("/webhook-landing-lead");
 
@@ -82,8 +85,36 @@ app.post("/", async (c) => {
     let action = "created";
     let investidorId: string | null = null;
 
+    // 1.º: ficha criada ao enviar a mensagem com o link (SOP-2.1). Telemóvel
+    // igual ou, se não houver, nome aproximado. Passa para "Por contactar" e
+    // mantém a origem (Skool / Grupos Whatsapp) para medir conversão por canal.
+    {
+      const { rows: enviados } = await pool.query(
+        "SELECT id, nome, telemovel FROM investidores WHERE status = $1 ORDER BY landing_enviada_em DESC NULLS LAST",
+        [ESTADO_LANDING],
+      );
+      const digitos = (s: any) => String(s || "").replace(/\D/g, "").slice(-9);
+      const alvo = (telemovel && enviados.find((r: any) => r.telemovel && digitos(r.telemovel) === digitos(telemovel)))
+        || enviados.find((r: any) => nomesCorrespondem(r.nome, nome));
+      if (alvo) {
+        action = "updated";
+        investidorId = alvo.id;
+        await Investidores.update(alvo.id, {
+          nome,
+          email,
+          telemovel: telemovel || alvo.telemovel || null,
+          capital_min: capitalNum,
+          capital_max: capitalNum,
+          roi_investidor: retornoNum,
+          roi_anualizado_investidor: roiNum,
+          status: "Por contactar",
+          data_ultimo_contacto: today,
+        });
+      }
+    }
+
     // Match por telemóvel (apenas se fornecido)
-    if (telemovel) {
+    if (telemovel && action === "created") {
       const { rows } = await pool.query(
         "SELECT id, status, notas FROM investidores WHERE telemovel = $1 LIMIT 1",
         [telemovel],

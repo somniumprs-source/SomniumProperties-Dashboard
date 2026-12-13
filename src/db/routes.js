@@ -879,7 +879,8 @@ const INV_ESTADO_CAMPOS_OBRIGATORIOS = {
 rotasBaseLegal('/investidores', 'investidor')
 crudRoutes('/investidores', Investidores, {
   onCreate: async (item) => {
-    if (driveConfigured()) {
+    // Envios da landing page não criam pasta: a maioria nunca chega a contacto.
+    if (driveConfigured() && item.status !== 'Enviada mensagem landing page') {
       await createInvestidorFolder(item.id, item.nome || 'Sem nome')
     }
   },
@@ -4720,7 +4721,7 @@ router.get('/relatorio/investidores', async (req, res) => {
     const { rows: projInv } = await pool.query('SELECT negocio_id, investidor_id FROM projeto_investidores')
     const now = new Date()
 
-    const statusOrder = ['Por contactar','Follow Up','Aguardar Oportunidades','Parceria','Descartado']
+    const statusOrder = ['Enviada mensagem landing page','Por contactar','Follow Up','Aguardar Oportunidades','Parceria','Descartado']
 
     const report = {
       gerado_em: now.toISOString(),
