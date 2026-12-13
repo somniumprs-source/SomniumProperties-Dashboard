@@ -16,6 +16,9 @@
 import { zipSync } from 'fflate'
 import ExcelJS from 'exceljs'
 import pool from './pg.ts'
+import { sendGmail } from './gmailSend.ts'
+// Destinatário dos envios mensais: secret CONTABILIDADE_EMAIL (fora do código).
+const EMAIL_CONTABILIDADE = Deno.env.get('CONTABILIDADE_EMAIL') || ''
 import { REGRA_DOCUMENTO_DESDE } from './regrasDespesas.ts'
 
 let colunasOk = false
@@ -31,6 +34,16 @@ async function ensureColunas() {
       faturas INTEGER NOT NULL DEFAULT 0
     );
     ALTER TABLE contabilidade_fechos ADD COLUMN IF NOT EXISTS excecoes JSONB;
+    CREATE TABLE IF NOT EXISTS contabilidade_envios (
+      id BIGSERIAL PRIMARY KEY,
+      mes TEXT NOT NULL,
+      tipo TEXT NOT NULL,
+      faturas INTEGER NOT NULL DEFAULT 0,
+      total NUMERIC,
+      para TEXT,
+      message_id TEXT,
+      enviado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `)
   colunasOk = true
 }
@@ -419,6 +432,8 @@ export async function exportarZip({ de, ate, pendentes = false }) {
     fileName: `Somnium_Contabilidade_${periodo}.zip`,
     total: linhas.filter(l => !l.erro && !l.duplicado).length,
     emFalta: linhas.filter(l => l.erro).length,
+    // Registos que seguiram no ZIP (para marcar como enviados só o que foi de facto).
+    linhas: linhas.map(l => ({ fonte: l.fonte, registo_id: l.registo_id, valor: l.valor, erro: !!l.erro })),
   }
 }
 
@@ -558,4 +573,89 @@ async function gerarResumoGeral({ meses, linhas }) {
   wt.addRow(tot).font = { bold: true }
   for (const ym of meses) folhaFaturas(wb.addWorksheet(pastaMes(ym)), linhas.filter(l => l.ym === ym), `${pastaMes(ym)}/`)
   return wb.xlsx.writeBuffer()
+}
+
+// ── Envio automático à contabilidade ──
+// Limite prudente para anexos no Gmail (o máximo da API é 25 MB depois de codificado).
+const LIMITE_ZIP = 18 * 1024 * 1024
+const ENTIDADE = 'ENCAIXABSOLUTO - Mediação Imobiliária Lda (NIF 519478738)'
+const MESES_NOME = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+const nomeMes = ym => `${MESES_NOME[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`
+const eurTxt = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(v || 0)
+
+/**
+ * Envia por Gmail o que falta enviar de um mês (ZIP + Resumo) e só depois marca
+ * as faturas como enviadas e fecha o mês. Se o email falhar, nada é marcado.
+ * Mês já fechado → envio complementar.
+ */
+export async function enviarMes({ mes, excecoes = [] }) {
+  if (!/^\d{4}-\d{2}$/.test(String(mes))) throw new Error('Mês inválido (AAAA-MM)')
+  if (!EMAIL_CONTABILIDADE) throw new Error('Destinatário da contabilidade não configurado (CONTABILIDADE_EMAIL). Nada foi enviado.')
+  await ensureColunas()
+  const [y, m] = mes.split('-').map(Number)
+  const de = `${mes}-01`
+  const ate = `${mes}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`
+  const jaFechado = (await pool.query('SELECT 1 FROM contabilidade_fechos WHERE mes = $1', [mes])).rowCount > 0
+  const tipo = jaFechado ? 'complemento' : 'fecho'
+  const exc = Array.isArray(excecoes) ? excecoes.filter(x => typeof x === 'string').slice(0, 200) : []
+
+  const z = await exportarZip({ de, ate, pendentes: true })
+  // Um registo só conta como enviado se todos os seus ficheiros entraram no ZIP.
+  const comErro = new Set(z.linhas.filter(l => l.erro).map(l => `${l.fonte}:${l.registo_id}`))
+  const incluidos = new Map()
+  for (const l of z.linhas) {
+    const k = `${l.fonte}:${l.registo_id}`
+    if (!l.erro && !comErro.has(k)) incluidos.set(k, l)
+  }
+  const regs = [...incluidos.values()]
+  const total = regs.reduce((a, l) => a + (Number(l.valor) || 0), 0)
+
+  let messageId = null
+  if (regs.length) {
+    if (z.buffer.length > LIMITE_ZIP) {
+      throw new Error(`O ZIP tem ${(z.buffer.length / 1048576).toFixed(1)} MB e excede o limite do email. Descarregar e enviar manualmente.`)
+    }
+    const titulo = `${nomeMes(mes)}${tipo === 'complemento' ? ' (complemento)' : ''}`
+    const html = `<p>Bom dia,</p>
+<p>Seguem em anexo as faturas de <b>${titulo}</b> da ${ENTIDADE}.</p>
+<table cellpadding="4" style="border-collapse:collapse">
+<tr><td>Documentos</td><td align="right"><b>${z.total}</b></td></tr>
+<tr><td>Total</td><td align="right"><b>${eurTxt(total)}</b></td></tr>
+</table>
+<p>O ficheiro Resumo incluído no ZIP lista cada fatura com fornecedor, NIF, data e valor.</p>
+${exc.length ? `<p><b>Documentos em falta neste mês</b> (seguem quando chegarem):</p><ul>${exc.map(t => `<li>${t.replace(/</g, '&lt;')}</li>`).join('')}</ul>` : ''}
+<p>Com os melhores cumprimentos,<br>Somnium Properties</p>`
+    const r = await sendGmail({
+      to: EMAIL_CONTABILIDADE,
+      subject: `Faturas Somnium · ${titulo} (${z.total} documento${z.total === 1 ? '' : 's'})`,
+      html,
+      attachments: [{ filename: z.fileName, mimeType: 'application/zip', content: z.buffer }],
+    })
+    if (!r.ok) throw new Error(`Falha no envio do email: ${r.error || 'erro desconhecido'}. Nada foi marcado como enviado.`)
+    messageId = r.messageId || null
+  }
+
+  await marcarEnviadas({
+    despesaIds: regs.filter(l => l.fonte === 'despesa').map(l => l.registo_id),
+    documentoIds: regs.filter(l => l.fonte === 'projeto_documento').map(l => l.registo_id),
+    fecharMeses: [mes],
+    porMes: { [mes]: regs.length },
+    excecoes: exc.length ? { [mes]: exc } : {},
+  })
+  if (regs.length) {
+    await pool.query(
+      `INSERT INTO contabilidade_envios (mes, tipo, faturas, total, para, message_id) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [mes, tipo, z.total, total, EMAIL_CONTABILIDADE, messageId],
+    )
+  }
+  return { mes, tipo, enviados: regs.length, documentos: z.total, total, emFalta: z.emFalta, messageId, para: regs.length ? EMAIL_CONTABILIDADE : null }
+}
+
+/** Histórico de envios à contabilidade, mais recente primeiro. */
+export async function listarEnvios() {
+  await ensureColunas()
+  const { rows } = await pool.query(
+    `SELECT id, mes, tipo, faturas, total, para, message_id, enviado_em FROM contabilidade_envios ORDER BY enviado_em DESC LIMIT 100`,
+  )
+  return rows.map(r => ({ ...r, total: r.total == null ? null : Number(r.total) }))
 }

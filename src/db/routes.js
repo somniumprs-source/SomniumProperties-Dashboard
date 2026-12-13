@@ -59,7 +59,7 @@ import {
 } from './chamadasInvestidor.js'
 import { ensureLabels, organizeMessage, organizeBatch, autoOrganize, isConfigured as gmailConfigured } from './gmailSync.js'
 import { exportDepartment } from './excelExport.js'
-import { listarFaturas, exportarZip, marcarEnviadas, validarDocumento, reabrirMes } from './contabilidade.js'
+import { listarFaturas, exportarZip, marcarEnviadas, validarDocumento, reabrirMes, enviarMes, listarEnvios } from './contabilidade.js'
 import { scrapePhotosFromLink } from './linkScraper.js'
 import { generateDocx, getAvailableTypes } from './docxGenerator.js'
 import { TIPO_FILA_LOCALIZACAO, registarEstudo, lerAnaliseLocalizacao, guardarPesquisa, atualizarDecisoes, construirPedidoAnalise, marcarAnalisePedida, aplicarAnaliseLocalizacao, aplicarAFicha } from '../../supabase/functions/_shared/analiseLocalizacaoIA.js'
@@ -4169,6 +4169,18 @@ router.post('/contabilidade/marcar-enviadas', async (req, res) => {
     const lista = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string') : [])
     res.json(await marcarEnviadas({ despesaIds: lista(despesaIds), documentoIds: lista(documentoIds), fecharMeses: lista(fecharMeses), porMes: porMes && typeof porMes === 'object' ? porMes : {}, excecoes: excecoes && typeof excecoes === 'object' ? excecoes : {} }))
   } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// Envio automático por Gmail: ZIP do que falta enviar do mês → marca e fecha.
+router.post('/contabilidade/enviar', async (req, res) => {
+  try {
+    const { mes, excecoes } = req.body || {}
+    res.json(await enviarMes({ mes, excecoes: Array.isArray(excecoes) ? excecoes : [] }))
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+router.get('/contabilidade/envios', async (req, res) => {
+  try { res.json(await listarEnvios()) } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
 router.post('/contabilidade/reabrir', async (req, res) => {

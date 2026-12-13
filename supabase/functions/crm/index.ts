@@ -119,7 +119,7 @@ import { generateRelatorioSemanalPDF } from "../_shared/pdfRelatorioSemanal.ts";
 import { generateRelatorioExpansaoGaia } from "../_shared/pdfRelatorioExpansaoGaia.ts";
 import { DADOS_EXPANSAO_GAIA } from "../_shared/expansaoGaiaData.ts";
 import { exportDepartment } from "../_shared/excelExport.ts";
-import { listarFaturas, exportarZip, marcarEnviadas, validarDocumento, reabrirMes } from "../_shared/contabilidade.ts";
+import { listarFaturas, exportarZip, marcarEnviadas, validarDocumento, reabrirMes, enviarMes, listarEnvios } from "../_shared/contabilidade.ts";
 import { generateDocx, getAvailableTypes } from "../_shared/docxGenerator.ts";
 import { carregarChecklist, gravarManual } from "../_shared/checklistImovel.ts";
 import { agendarPassoImovel, sincronizarTarefaVisita } from "../_shared/agendaEngine.ts";
@@ -5205,6 +5205,19 @@ app.post("/contabilidade/marcar-enviadas", async (c: any) => {
     const lista = (v: any) => (Array.isArray(v) ? v.filter((x: any) => typeof x === "string") : []);
     return c.json(await marcarEnviadas({ despesaIds: lista(despesaIds), documentoIds: lista(documentoIds), fecharMeses: lista(fecharMeses), porMes: porMes && typeof porMes === "object" ? porMes : {}, excecoes: excecoes && typeof excecoes === "object" ? excecoes : {} }));
   } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+
+// Envio automático por Gmail: ZIP do que falta enviar do mês → marca e fecha (atómico do ponto de vista do utilizador).
+app.post("/contabilidade/enviar", async (c: any) => {
+  try {
+    const { mes, excecoes } = await c.req.json().catch(() => ({}));
+    return c.json(await enviarMes({ mes, excecoes: Array.isArray(excecoes) ? excecoes : [] }));
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+
+app.get("/contabilidade/envios", async (c: any) => {
+  try { return c.json(await listarEnvios()); }
+  catch (e) { return c.json({ error: (e as Error).message }, 500); }
 });
 
 app.post("/contabilidade/reabrir", async (c: any) => {

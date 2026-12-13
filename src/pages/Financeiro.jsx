@@ -4,7 +4,7 @@ import {
   BarChart, Bar, PieChart, Pie, Cell, LineChart, Line, ComposedChart, Area,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceLine,
 } from 'recharts'
-import { Upload, X, FileText, Image, Trash2, Plus, ChevronDown, ChevronUp, Check, Download } from 'lucide-react'
+import { Upload, X, FileText, Image, Trash2, Plus, ChevronDown, ChevronUp, Check, Download, Mail } from 'lucide-react'
 import { Header } from '../components/layout/Header.jsx'
 import { ErrorState } from '../components/ui/ErrorState.jsx'
 import { useChartColors, tooltipProps } from '../lib/useChartColors.js'
@@ -870,14 +870,19 @@ function ContabilidadeTab() {
   const [aFechar, setAFechar] = useState(false)
   const [comExcecoes, setComExcecoes] = useState(false)
   const [validando, setValidando] = useState(null)
+  const [envios, setEnvios] = useState([])
 
   async function carregar() {
     setLoading(true); setErro(null)
     try {
-      const r = await apiFetch(`/api/crm/contabilidade/faturas?de=${PERIODO_TODAS.de}&ate=${PERIODO_TODAS.ate}`)
+      const [r, re] = await Promise.all([
+        apiFetch(`/api/crm/contabilidade/faturas?de=${PERIODO_TODAS.de}&ate=${PERIODO_TODAS.ate}`),
+        apiFetch('/api/crm/contabilidade/envios').catch(() => null),
+      ])
       const j = await r.json()
       if (!r.ok) throw Object.assign(new Error(j.error || ''), { status: r.status })
       setDados(j)
+      if (re?.ok) setEnvios(await re.json().catch(() => []))
     } catch (e) { setErro(e) }
     setLoading(false)
   }
@@ -919,47 +924,50 @@ function ContabilidadeTab() {
     } catch (e) { toast(friendlyError(e.message), 'error') }
   }
 
-  // Exporta só o que falta enviar deste mês, marca como enviado e fecha o mês.
+  // Envia por email o que falta deste mês; o servidor só marca e fecha depois do envio.
   async function enviarEFechar() {
     if (!m) return
     const nome = rotuloMesContab(m.ym)
     const n = m.porEnviar.length
     const exc = m.pendencias.length ? m.pendencias.map(p => `${PENDENCIAS[p.tipo].label}: ${p.descricao}${p.valor != null ? ` (${EUR2(p.valor)})` : ''}`) : []
     const msg = n
-      ? `Descarregar o ZIP com ${n} fatura(s) de ${nome}, marcar como enviadas e fechar o mês?`
+      ? `Enviar ${n} fatura(s) de ${nome} por email à contabilidade e ${m.fecho ? 'registar o complemento' : 'fechar o mês'}?`
       : `Fechar ${nome} sem faturas por enviar?`
-    if (!await confirmar(exc.length ? `${msg} Ficam registadas ${exc.length} excepção(ões).` : msg)) return
+    if (!await confirmar(exc.length ? `${msg} Ficam registadas ${exc.length} excepção(ões), que seguem listadas no email.` : msg)) return
     setAFechar(true)
     try {
-      if (n) {
-        const r = await apiFetch(`/api/crm/contabilidade/export?de=${m.ym}-01&ate=${fimDoMes(m.ym)}&pendentes=1`, { timeoutMs: 300_000 })
-        if (!r.ok) {
-          const txt = await r.text()
-          let e = `HTTP ${r.status}`
-          try { e = JSON.parse(txt).error || e } catch { /* texto cru */ }
-          throw new Error(e)
-        }
-        const blob = await r.blob()
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || `Faturas_Somnium_${m.ym}.zip`
-        document.body.appendChild(a); a.click(); a.remove()
-        setTimeout(() => URL.revokeObjectURL(url), 60_000)
-        const emFalta = Number(r.headers.get('X-Faturas-Em-Falta') || 0)
-        if (emFalta) toast(`${emFalta} ficheiro(s) não entraram no ZIP. Ver "Observações" no Resumo.xlsx.`, 'error')
-      }
-      const mk = await apiFetch('/api/crm/contabilidade/marcar-enviadas', {
+      const r = await apiFetch('/api/crm/contabilidade/enviar', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          despesaIds: [...new Set(m.porEnviar.filter(f => f.fonte === 'despesa').map(f => f.registo_id))],
-          documentoIds: [...new Set(m.porEnviar.filter(f => f.fonte === 'projeto_documento').map(f => f.registo_id))],
-          fecharMeses: [m.ym], porMes: { [m.ym]: n }, excecoes: exc.length ? { [m.ym]: exc } : {},
-        }),
+        body: JSON.stringify({ mes: m.ym, excecoes: exc }), timeoutMs: 300_000,
       })
-      if (!mk.ok) throw new Error(n ? 'ZIP descarregado, mas falhou marcar como enviadas.' : 'Falhou fechar o mês.')
-      toast(`${nome} fechado.`, 'success')
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error || 'Falha no envio. Nada foi marcado como enviado.')
+      toast(j.enviados ? `${nome}: ${j.documentos} documento(s) enviados para ${j.para}.` : `${nome} fechado.`, 'success')
+      if (j.emFalta) toast(`${j.emFalta} ficheiro(s) não foram lidos e ficaram por enviar.`, 'error')
       await carregar()
+    } catch (e) { toast(friendlyError(e.message), 'error') }
+    setAFechar(false)
+  }
+
+  // Alternativa manual: só descarrega o ZIP do que falta, sem marcar nada.
+  async function descarregarZip() {
+    if (!m) return
+    setAFechar(true)
+    try {
+      const r = await apiFetch(`/api/crm/contabilidade/export?de=${m.ym}-01&ate=${fimDoMes(m.ym)}&pendentes=1`, { timeoutMs: 300_000 })
+      if (!r.ok) {
+        const txt = await r.text()
+        let e = `HTTP ${r.status}`
+        try { e = JSON.parse(txt).error || e } catch { /* texto cru */ }
+        throw new Error(e)
+      }
+      const blob = await r.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || `Faturas_Somnium_${m.ym}.zip`
+      document.body.appendChild(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
     } catch (e) { toast(friendlyError(e.message), 'error') }
     setAFechar(false)
   }
@@ -1027,10 +1035,16 @@ function ContabilidadeTab() {
                   : (
                     <button onClick={enviarEFechar} disabled={!podeFechar || aFechar || loading}
                       className="flex items-center justify-center gap-2 px-4 py-2 bg-accent text-accent-foreground text-sm font-semibold rounded-xl hover:brightness-95 disabled:opacity-50 transition">
-                      <Download className="w-4 h-4" />
-                      {aFechar ? 'A preparar...' : m.estado === 'complementar' ? `Enviar complemento (${m.porEnviar.length})` : 'Enviar e fechar mês'}
+                      <Mail className="w-4 h-4" />
+                      {aFechar ? 'A enviar...' : m.estado === 'complementar' ? `Enviar complemento (${m.porEnviar.length})` : 'Enviar à contabilidade e fechar'}
                     </button>
                   )}
+                {m.porEnviar.length > 0 && (
+                  <button onClick={descarregarZip} disabled={aFechar}
+                    className="inline-flex items-center justify-end gap-1 text-xs text-ink-muted hover:text-ink underline disabled:opacity-50">
+                    <Download className="w-3.5 h-3.5" /> Só descarregar o ZIP
+                  </button>
+                )}
                 {temPend && m.estado !== 'fechado' && (
                   <label className="flex items-center gap-2 text-xs text-ink-muted">
                     <input type="checkbox" checked={comExcecoes} onChange={e => setComExcecoes(e.target.checked)} />
@@ -1126,6 +1140,47 @@ function ContabilidadeTab() {
             </ScrollableTable>
           </div>
         )}
+      </div>
+
+      {/* Histórico de envios */}
+      <div className="bg-surface-raised rounded-xl border border-line p-5 shadow-xs">
+        <h2 className="text-sm font-semibold text-ink mb-3">Histórico de envios à contabilidade</h2>
+        {envios.length ? (
+          <ScrollableTable>
+            <table className="min-w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-ink-muted text-xs uppercase tracking-wide">
+                  <th className="text-left py-2 px-3">Enviado em</th>
+                  <th className="text-left py-2 px-3">Mês</th>
+                  <th className="text-left py-2 px-3">Tipo</th>
+                  <th className="text-right py-2 px-3">Documentos</th>
+                  <th className="text-right py-2 px-3">Total</th>
+                  <th className="text-left py-2 px-3">Email</th>
+                </tr>
+              </thead>
+              <tbody>
+                {envios.map(e => (
+                  <tr key={e.id} className="border-b border-line">
+                    <td className="py-2 px-3 text-xs text-ink-muted whitespace-nowrap">{new Date(e.enviado_em).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                    <td className="py-2 px-3 text-ink">{rotuloMesContab(e.mes)}</td>
+                    <td className="py-2 px-3">
+                      <span className={`text-xs px-2 py-0.5 rounded-full ${e.tipo === 'complemento' ? 'bg-warning/15 text-warning' : 'bg-success/15 text-success'}`}>
+                        {e.tipo === 'complemento' ? 'Complemento' : 'Fecho'}
+                      </span>
+                    </td>
+                    <td className="py-2 px-3 text-right num">{e.faturas}</td>
+                    <td className="py-2 px-3 text-right num whitespace-nowrap">{e.total == null ? '—' : EUR2(e.total)}</td>
+                    <td className="py-2 px-3 text-xs">
+                      {e.message_id
+                        ? <a href={`https://mail.google.com/mail/u/0/#sent/${e.message_id}`} target="_blank" rel="noopener noreferrer" className="hover:underline">abrir no Gmail</a>
+                        : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollableTable>
+        ) : <p className="text-xs text-ink-muted">Ainda não há envios registados. Os envios feitos pelo botão acima ficam aqui, com ligação para o email.</p>}
       </div>
     </>
   )
