@@ -793,7 +793,7 @@ function crudRoutes(
       }
       const u = await resolveCrmUser(c);
       const item = await crud.create(body, { regiaoActiva, role: u?.role });
-      hooks.onCreate?.(item).catch((e: any) => console.error(`[hook] create ${table}:`, e.message));
+      if (hooks.onCreate) emSegundoPlano(hooks.onCreate(item).catch((e: any) => console.error(`[hook] create ${table}:`, e.message)));
       return c.json(item, 201);
     } catch (e) { return c.json({ error: (e as Error).message }, 400); }
   });
@@ -812,7 +812,7 @@ function crudRoutes(
       const u = await resolveCrmUser(c);
       const item = await crud.update(c.req.param("id"), body, { regiaoActiva, role: u?.role });
       if (!item) return c.json({ error: "Não encontrado" }, 404);
-      hooks.onUpdate?.(item, body).catch((e: any) => console.error(`[hook] update ${table}:`, e.message));
+      if (hooks.onUpdate) emSegundoPlano(hooks.onUpdate(item, body).catch((e: any) => console.error(`[hook] update ${table}:`, e.message)));
       return c.json(item);
     } catch (e) { return c.json({ error: (e as Error).message }, 400); }
   });
@@ -825,6 +825,16 @@ function crudRoutes(
       return c.json({ ok: true });
     } catch (e) { return c.json({ error: (e as Error).message }, 500); }
   });
+}
+
+// Trabalho que corre depois da resposta (hooks). Na Edge Function, o processo é
+// encerrado logo a seguir à resposta e cortava a meio o que ainda estava a
+// correr (13/12/2026: a pasta do Drive mudou, mas o projeto do Pé de Cão nunca
+// foi criado). EdgeRuntime.waitUntil mantém-no vivo até a promessa acabar.
+function emSegundoPlano(p: Promise<unknown>) {
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(p);
+  return p;
 }
 
 // Mapa estado do imóvel → categoria de negocio (port de routes.js 280-285)
@@ -925,7 +935,7 @@ const HOOKS_IMOVEIS = {
     // Ficha do imóvel: deixou de ser gerada ao criar (20/10/2026); gera-se ao abrir.
     // Se o imóvel é criado já num estado de modelo de negócio, auto-criar projecto
     if (ESTADO_IMOVEL_PARA_CATEGORIA[item.estado]) {
-      autoCriarNegocioDeImovel(item, item.estado).catch((e: any) => console.error("[auto-negocio] onCreate:", e.message));
+      await autoCriarNegocioDeImovel(item, item.estado).catch((e: any) => console.error("[auto-negocio] onCreate:", e.message));
     }
     // Auto-scrape fotos do link do anuncio
     if (item.link && item.link.startsWith("http")) {
@@ -959,18 +969,20 @@ const HOOKS_IMOVEIS = {
       }
     }
     if (body.estado) {
-      // Mover pasta no Drive
-      if (driveConfigured()) {
-        await moveImovelFolder(item.id, body.estado);
-      }
-      // Auto-criar projecto quando estado é um modelo de negócio.
+      // Auto-criar projecto quando estado é um modelo de negócio. Vem antes do
+      // Drive e é esperado: o projeto é o que importa e não pode ficar à mercê
+      // de uma falha ou demora do Drive.
       // A idempotência interna de autoCriarNegocioDeImovel garante zero duplicados —
       // não comparamos com o estado anterior porque o item devolvido pelo crud.update
       // já vem merged com body, tornando a comparação sempre falsa.
       if (ESTADO_IMOVEL_PARA_CATEGORIA[body.estado]) {
-        autoCriarNegocioDeImovel({ ...item, ...body }, body.estado).catch((e: any) =>
+        await autoCriarNegocioDeImovel({ ...item, ...body }, body.estado).catch((e: any) =>
           console.error("[auto-negocio] onUpdate:", e.message)
         );
+      }
+      // Mover pasta no Drive
+      if (driveConfigured()) {
+        await moveImovelFolder(item.id, body.estado).catch((e: any) => console.error("[drive] mover pasta:", e.message));
       }
       // Documentos da fase: deixaram de ser gerados automaticamente (decisão do
       // João, 20/10/2026 — acumulavam PDFs que ninguém abria). São gerados só ao
@@ -4214,7 +4226,7 @@ app.post("/imoveis/:id/follow-up", async (c: any) => {
     if (motivo !== undefined) patch.motivo_follow_up = (motivo || "").trim() || null;
     if (fase.mover) patch.estado = fase.mover;
     const item = await Imoveis.update(id, patch);
-    if (fase.mover && item) HOOKS_IMOVEIS.onUpdate(item, { estado: fase.mover }).catch((e: any) => console.error("[hook] follow-up imoveis:", e.message));
+    if (fase.mover && item) emSegundoPlano(HOOKS_IMOVEIS.onUpdate(item, { estado: fase.mover }).catch((e: any) => console.error("[hook] follow-up imoveis:", e.message)));
     const tarefaId = noContacto
       ? noContacto.tarefa_id
       : await agendarFollowUpImovelManual(id, { semSucesso: !!sem_sucesso, motivo, quando: quando || null, user });
