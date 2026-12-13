@@ -170,9 +170,10 @@ export async function propagarParaImovel(imovelId: string, calculados: any, inpu
         const quotaSomnium = caepResult
           ? caepResult.quota_somnium
           : Math.round(lucroBruto * (split / 100) * 100) / 100;
-        // A parte ativa (quota_somnium) divide-se por 3 e a Somnium fica com 2/3
-        // (decisão do João, 13/12/2026, Lages incluído). A faturação estimada é
-        // essa parte; quota_somnium guarda a parte ativa inteira.
+        // A Somnium fica com parte_somnium_pct da parte ativa (quota_somnium):
+        // 66,67% por defeito; o Lages é exceção, com 100% (decisão do João,
+        // 13/12/2026). A faturação estimada é essa parte; quota_somnium guarda
+        // a parte ativa inteira.
         lucroEstimado = parteDaSomnium(quotaSomnium, neg.parte_somnium_pct);
         await pool.query("UPDATE negocios SET quota_somnium = $1 WHERE id = $2", [quotaSomnium, neg.id]);
         // Sincroniza comissao_pct no negocio quando vem do perc_somnium da análise

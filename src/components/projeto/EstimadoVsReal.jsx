@@ -25,6 +25,18 @@ const EUR2 = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 
 const n = v => Number(v) || 0
 const round2 = x => Math.round((x + Number.EPSILON) * 100) / 100
 
+// Imposto da Somnium: IRC 19% + derrama de Gaia 1,25% (calcEngine, regra única
+// desde 27/11/2026). O lucro líquido do quadro é a faturação da Somnium sem ele.
+const TAXA_IMPOSTO_SOMNIUM = 20.25
+const liquidoDe = bruto => bruto > 0 ? round2(bruto * (1 - TAXA_IMPOSTO_SOMNIUM / 100)) : round2(bruto)
+
+// CAEP: a parte ativa da Somnium divide-se por 3 e a Somnium fica com 2/3
+// (13/12/2026). Mesma regra que parteDaSomnium em src/db/analiseRoutes.js.
+function fracaoSomniumCaep(partePct) {
+  const p = Number(partePct)
+  return partePct == null || partePct === '' || !Number.isFinite(p) || Math.abs(p - 66.67) < 0.01 ? 2 / 3 : p / 100
+}
+
 // Rubricas e regras do custo final: módulo partilhado com o Dashboard.
 export { RUBRICAS, RUBRICA_EXTRA, GRUPOS, GRUPO_VENDA_DEDUCAO, rubricaDe } from '../../../supabase/functions/_shared/rubricasAnalise.js'
 import { RUBRICAS, RUBRICA_EXTRA, GRUPOS, GRUPO_VENDA_DEDUCAO, rubricaDe, custoFinalPrevisto, erosaoLucro } from '../../../supabase/functions/_shared/rubricasAnalise.js'
@@ -139,11 +151,15 @@ export function QuadroConsultoria({ negocioId, faturacao }) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
         <KpiCard size="sm" icon={Landmark} tone="gold" label="Honorário acordado" value={EUR(honorario)} sub="Soma das tranches" />
         <KpiCard size="sm" icon={Wallet} tone={faturado > 0 ? 'green' : 'gray'} label="Faturado" value={EUR(faturado)} sub={`${pctFaturado}% · tranches confirmadas`} />
         <KpiCard size="sm" icon={Receipt} tone="amber" label="Despesas próprias" value={EUR(calc.total)} sub={`${EUR(round2(calc.total - calc.pagas))} pendente`} />
         <KpiCard size="sm" icon={Calculator} tone={margem < 0 ? 'red' : 'green'} label="Margem" value={EUR(margem)} sub={honorario > 0 ? `${margemPct}% do honorário` : '—'} />
+        <div title={`${EUR2(margem)} de margem\n− ${EUR2(round2(margem - liquidoDe(margem)))} de IRC (19%) e derrama (1,25%)\n= ${EUR2(liquidoDe(margem))}`}>
+          <KpiCard size="sm" icon={TrendingUp} tone={margem < 0 ? 'red' : 'green'} label="Lucro líquido"
+            value={EUR(liquidoDe(margem))} sub="Margem após IRC + derrama (20,25%)" className="h-full" />
+        </div>
       </div>
 
       <Card.Footer className="flex items-center justify-between gap-3 flex-wrap">
@@ -300,9 +316,16 @@ export function QuadroEstimadoVsReal({ negocioId, negocio, analise, faturacao, r
   const execPct = calc.despesasEstimadas > 0 ? Math.round((calc.despesasReais / calc.despesasEstimadas) * 100) : 0
   // Faturação = o que a Somnium fatura (fee, comissão ou % do lucro); o real vem
   // só das tranches confirmadas. O lucro total do negócio fica no painel de desvios.
-  const fatExp = n(faturacao?.somniumExpectavel)
+  const isCaep = negocio?.categoria === 'CAEP'
+  const parteAtiva = n(faturacao?.somniumExpectavel)
+  const fracaoCaep = isCaep ? fracaoSomniumCaep(negocio?.parte_somnium_pct) : 1
+  const fatExp = isCaep ? round2(parteAtiva * fracaoCaep) : parteAtiva
+  const lucroLiquido = liquidoDe(fatExp)
   const fatReal = n(faturacao?.somniumReal)
   const percSomnium = n(faturacao?.percSomnium)
+  const fatSub = isCaep
+    ? `${fracaoCaep === 2 / 3 ? '2/3' : `${round2(fracaoCaep * 100).toLocaleString('pt-PT')}%`} de ${EUR(parteAtiva)} (${percSomnium.toLocaleString('pt-PT')}% do lucro)`
+    : percSomnium > 0 && percSomnium < 100 ? `Somnium · ${percSomnium.toLocaleString('pt-PT')}% do lucro` : 'Parte da Somnium'
   const fatPct = fatExp > 0 ? Math.round((fatReal / fatExp) * 100) : 0
   const despPendentes = round2(calc.despesasReais - calc.despesasPagas)
   const capital = n(faturacao?.capitalValor)
@@ -338,13 +361,17 @@ export function QuadroEstimadoVsReal({ negocioId, negocio, analise, faturacao, r
         )}
 
         {/* KPIs */}
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           <div title={calc.capitalEstimado > 0 ? `${EUR(capital)} de capital para ${EUR(calc.capitalEstimado)} a financiar` : undefined}>
             <KpiCard size="sm" icon={Landmark} tone={calc.capitalEstimado > 0 && !capitalCobre ? 'red' : 'gold'} label={faturacao?.capitalLabel || 'Capital alocado'}
               value={EUR(capital)} sub={capitalSub} className="h-full" />
           </div>
           <KpiCard size="sm" icon={TrendingUp} tone="indigo" label="Faturação estimada"
-            value={EUR(fatExp)} sub={percSomnium > 0 && percSomnium < 100 ? `Somnium · ${percSomnium.toLocaleString('pt-PT')}% do lucro` : 'Parte da Somnium'} />
+            value={EUR(fatExp)} sub={fatSub} />
+          <div title={`${EUR2(fatExp)} de faturação estimada\n− ${EUR2(round2(fatExp - lucroLiquido))} de IRC (19%) e derrama (1,25%)\n= ${EUR2(lucroLiquido)}`}>
+            <KpiCard size="sm" icon={TrendingUp} tone={lucroLiquido < 0 ? 'red' : 'green'} label="Lucro líquido"
+              value={EUR(lucroLiquido)} sub="Após IRC + derrama (20,25%)" className="h-full" />
+          </div>
           <KpiCard size="sm" icon={Wallet} tone={fatReal > 0 ? 'green' : 'gray'} label="Faturação real"
             value={EUR(fatReal)} sub={`${fatPct}% · tranches confirmadas`} />
           <div title={despEstDetalhe}>
