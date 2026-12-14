@@ -1,7 +1,8 @@
 // Classificação A–D de investidores (SOP 23 v3.1, secção 4.4).
 //
-// Fonte única da regra: scorecard de qualificação (6 critérios de 0 a 2,
-// total de 0 a 12), conversão total → classe, elegibilidade para apresentação
+// Fonte única da regra: scorecard de qualificação (5 critérios de 0 a 2,
+// total de 0 a 10; o critério Compromisso saiu a 14/12/2026 com o fim do
+// teste de compromisso, SOP-2.2 v1.5), conversão total → classe, elegibilidade para apresentação
 // e apresentações a desmarcar.
 // Decisão de 17/11/2026 (Alexandre Mendes): a classe é AUTOMÁTICA. Cada
 // contacto analisado (call gravada ou reunião, incluindo videochamadas
@@ -24,7 +25,6 @@ export const CRITERIOS_DISCOVERY = [
   { chave: 'perfil', label: 'Perfil coerente', niveis: ['Indefinido', 'Escolhido, sinais não batem', 'Claro e coerente com os sinais'] },
   { chave: 'expectativa', label: 'Expectativa', niveis: ['Incompatível com a gama interna', 'Por apurar ou próxima', 'Dentro da gama interna'] },
   { chave: 'decisor', label: 'Decisor', niveis: ['Ausente e sem acesso', 'Partilhado, vem à Close Call', 'Decide sozinho'] },
-  { chave: 'compromisso', label: 'Compromisso', niveis: ['Recusou o teste', 'Aceitou, por cumprir', 'Cumprido'] },
 ]
 // Gama interna de retorno e de divisão de lucro: pendente no SOP 23 v3.1 (4.4).
 // Até estar definida por escrito, a Expectativa vale 1 ("por apurar"), decisão
@@ -38,10 +38,12 @@ export const CHAVES_DISCOVERY = CRITERIOS_DISCOVERY.map((c) => c.chave)
 export const PONTUACAO_MAX_DISCOVERY = CRITERIOS_DISCOVERY.length * 2
 
 export const CLASSES = {
-  A: { label: 'Prioritário', min: 11, max: 12, apresentavel: true, consequencia: 'Pode ser apresentado; primeiro na partilha de oportunidades' },
-  B: { label: 'Elegível', min: 9, max: 10, apresentavel: true, consequencia: 'Pode ser apresentado' },
-  C: { label: 'Observação', min: 7, max: 8, apresentavel: false, consequencia: 'Não é apresentado; fica em Follow Up a 6 meses' },
-  D: { label: 'Não Elegível', min: 0, max: 6, apresentavel: false, consequencia: 'Não é apresentado; fica em Follow Up a 6 meses ou é descartado, com motivo' },
+  // 14/12/2026 (PRC-2 v1.4): qualquer classe em Aguardar Oportunidades pode
+  // ser apresentada; a classe só define a prioridade na chamada de oportunidade.
+  A: { label: 'Prioritário', min: 9, max: 10, apresentavel: true, consequencia: 'Primeiro na chamada de oportunidade; Follow Up a 1 mês' },
+  B: { label: 'Elegível', min: 7, max: 8, apresentavel: true, consequencia: 'Segundo na chamada de oportunidade; Follow Up a 3 meses' },
+  C: { label: 'Observação', min: 5, max: 6, apresentavel: true, consequencia: 'Terceiro na chamada de oportunidade; Follow Up a 6 meses' },
+  D: { label: 'Não Elegível', min: 0, max: 4, apresentavel: true, consequencia: 'Último na chamada de oportunidade; Follow Up a 6 meses ou Descartado, com motivo' },
 }
 
 export const STATUS_CLASSE_PROPOSTA = 'Por contactar'
@@ -91,12 +93,10 @@ export const TESTE_COMPROMISSO = {
   recusado: 'Recusou o teste',
 }
 export const testeCumprido = (inv) => ['nda_assinado', 'criterios_confirmados'].includes(inv?.teste_compromisso) || Number(inv?.nda_assinado) === 1
-// Lança ErroClassificacao se a edição põe o investidor em Aguardar Oportunidades sem o teste cumprido.
-export function validarEntradaAguardar(body, inv) {
-  if (!body || body.status !== ESTADO_AGUARDAR || inv?.status === ESTADO_AGUARDAR) return
-  if (testeCumprido({ ...inv, ...body })) return
-  throw new ErroClassificacao('Aguardar Oportunidades exige o teste de compromisso cumprido: NDA assinado ou critérios confirmados por email (SOP 23, 3.11). Sem isso, fica em Follow Up a 3 dias.')
-}
+// Teste de compromisso abolido a 14/12/2026 (PRC-2 v1.4): entra em Aguardar
+// Oportunidades quem mostrou interesse, em qualquer classe. Mantido como no-op
+// para não partir as rotas que o chamam.
+export function validarEntradaAguardar(_body, _inv) {}
 
 export const ORIGEM_LEGADO = 'legado'
 export const ORIGEM_DISCOVERY = 'discovery'
@@ -133,7 +133,7 @@ export function calcularClasseDiscovery(notas = {}) {
     if (n === null) emFalta.push(k)
   }
   if (emFalta.length) {
-    // Classe provisória (só indicativa, não grava): com 4 ou 5 critérios, o intervalo possível.
+    // Classe provisória (só indicativa, não grava): com 1 ou 2 critérios em falta, o intervalo possível.
     let provisoria = null
     if (emFalta.length <= 2) {
       const parcial = CHAVES_DISCOVERY.reduce((s, k) => s + (limpas[k] ?? 0), 0)
@@ -146,11 +146,11 @@ export function calcularClasseDiscovery(notas = {}) {
   return { notas: limpas, total, classe: classeDoTotal(total), em_falta: [] }
 }
 
-// Pode ser apresentado a oportunidades? Só A ou B com classe definitiva.
+// Pode ser apresentado a oportunidades? Qualquer classe definitiva (14/12/2026).
 // Classe legada (anterior ao SOP 23) continua a valer até à reclassificação
 // (decisão de 16/11/2026). Classe em validação não é apresentada.
 export function podeSerApresentado(inv) {
-  if (!inv || !['A', 'B'].includes(inv.classificacao)) return false
+  if (!inv || !['A', 'B', 'C', 'D'].includes(inv.classificacao)) return false
   if (inv.classificacao_estado === 'proposta') return false
   if (inv.classificacao_origem === ORIGEM_DISCOVERY) return inv.classificacao_estado === 'validada'
   return true

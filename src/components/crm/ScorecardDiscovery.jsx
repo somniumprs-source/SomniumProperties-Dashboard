@@ -12,7 +12,7 @@ import { apiFetch } from '../../lib/api.js'
 import { useToast } from '../ui/Toast.jsx'
 import {
   CRITERIOS_DISCOVERY, CLASSES, AVISO_LEGADO, PONTUACAO_MAX_DISCOVERY, calcularClasseDiscovery,
-  GAMA_INTERNA_DEFINIDA, NOTA_EXPECTATIVA_SEM_GAMA, TESTE_COMPROMISSO,
+  GAMA_INTERNA_DEFINIDA, NOTA_EXPECTATIVA_SEM_GAMA,
 } from '../../../supabase/functions/_shared/classeInvestidor.js'
 
 const fmtData = (v) => (v ? new Date(v).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—')
@@ -66,7 +66,7 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
     const j = await r.json().catch(() => ({}))
     setBusy(false)
     if (!r.ok) return toast(j.error || 'Erro ao guardar', 'error')
-    toast(j.completo ? `Classe ${j.classe} definida (${j.total}/12).` : `Scorecard guardado. Faltam ${j.em_falta.length} critério(s) para haver classe.`, 'success')
+    toast(j.completo ? `Classe ${j.classe} definida (${j.total}/${PONTUACAO_MAX_DISCOVERY}).` : `Scorecard guardado. Faltam ${j.em_falta.length} critério(s) para haver classe.`, 'success')
     setAlerta(j.alerta_apresentacao || null)
     await carregar(); onUpdate?.()
   }
@@ -109,7 +109,7 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
           <p className="text-[11px] text-ink-muted">Classe actual (automática)</p>
           <div className="mt-1"><ClassePill classe={d.classificacao} /></div>
           <p className="text-[11px] text-ink-muted mt-1">
-            {d.classificacao_origem === 'discovery' ? `${d.pontuacao_discovery ?? '—'}/12 · ${d.validada_por || 'Automática'} · ${fmtData(d.validada_em || d.classificacao_definida_em)}`
+            {d.classificacao_origem === 'discovery' ? `${d.pontuacao_discovery ?? '—'}/${PONTUACAO_MAX_DISCOVERY} · ${d.validada_por || 'Automática'} · ${fmtData(d.validada_em || d.classificacao_definida_em)}`
               : d.classificacao_origem === 'legado' ? `Legado (pontuação antiga ${d.pontuacao_antiga ?? 0}/100): muda no próximo contacto com os 6 critérios` : 'Ainda sem os 6 critérios avaliados'}
           </p>
         </div>
@@ -121,7 +121,6 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
         <div className="rounded-lg border border-line bg-surface-raised p-3">
           <p className="text-[11px] text-ink-muted">Status</p>
           <p className="text-sm font-medium text-ink mt-1">{d.status}</p>
-          <p className="text-[11px] text-ink-muted mt-1">Teste de compromisso: {TESTE_COMPROMISSO[d.teste_compromisso] || 'sem registo'}</p>
           {d.apresentacao_marcada && <p className="text-[11px] text-ink-muted mt-1">Apresentação de negócio marcada</p>}
         </div>
       </div>
@@ -137,9 +136,9 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
           </div>
           <div className="text-right">
             <p className="text-2xl font-semibold num text-ink">{calc?.total ?? '—'}<span className="text-sm text-ink-muted">/{PONTUACAO_MAX_DISCOVERY}</span></p>
-            <p className="text-[11px] text-ink-muted">{calc?.classe ? <>Classe: <ClassePill classe={calc.classe} /></> : `Faltam ${calc?.em_falta.length ?? 6} critério(s)`}</p>
+            <p className="text-[11px] text-ink-muted">{calc?.classe ? <>Classe: <ClassePill classe={calc.classe} /></> : `Faltam ${calc?.em_falta.length ?? CRITERIOS_DISCOVERY.length} critério(s)`}</p>
             {calc?.provisoria && (
-              <p className="text-[11px] text-warning mt-0.5">Provisória: classe {calc.provisoria.texto} ({calc.provisoria.parcial} pts com {6 - calc.em_falta.length}/6)</p>
+              <p className="text-[11px] text-warning mt-0.5">Provisória: classe {calc.provisoria.texto} ({calc.provisoria.parcial} pts com {CRITERIOS_DISCOVERY.length - calc.em_falta.length}/{CRITERIOS_DISCOVERY.length})</p>
             )}
           </div>
         </div>
@@ -196,7 +195,7 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
         </label>
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <p className="text-[11px] text-ink-muted">
-            {calc?.classe ? `Ao guardar, a classe ${calc.classe} fica definida logo (sem validação) e entra no histórico.` : 'Sem os 6 critérios não há classe.'}
+            {calc?.classe ? `Ao guardar, a classe ${calc.classe} fica definida logo (sem validação) e entra no histórico.` : `Sem os ${CRITERIOS_DISCOVERY.length} critérios não há classe.`}
           </p>
           <button type="button" onClick={guardar} disabled={busy || !d.migracao_aplicada}
             className="px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-accent-foreground hover:brightness-[1.04] disabled:opacity-50">

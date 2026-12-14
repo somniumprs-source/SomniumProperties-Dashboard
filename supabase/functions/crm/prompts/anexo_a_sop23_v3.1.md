@@ -29,7 +29,7 @@ Cold Call com Discovery
 Recontacto de Quem Está em Follow Up
 [Antes de ligar: pontuar à mão com o scorecard da 4.4.]
 “Olá [nome], é o [Alexandre / João], da Somnium. Da última vez disse-me que [o que faltava]. Isso já mudou?”
-[Se mudou: fazer só os blocos que faltam e o teste de compromisso. Se não mudou:]
+[Se mudou: fazer só os blocos que faltam e marcar o próximo passo. Se não mudou:]
 “Percebo. Ligo-lhe em [mês]. Que dia e a que horas lhe dão mais jeito?”
 Chamada de Oportunidade
 “Olá [nome], é o [Alexandre / João], da Somnium. Tenho um negócio dentro do que me disse: [tipologia] em [zona]. Mostro-lho em 40 minutos, por videochamada, com os números no ecrã. Amanhã às [hora] ou [dia] às [hora]?”

@@ -42,14 +42,13 @@ Se o tipo foi escolhido à mão, o cabeçalho diz-o, com a etapa no CRM, como in
 
 3. ANTES DE ESCREVER, CALCULA
 - Scorecard (secção 4.4): nota de 0 a 2 em Capital, Objetivo e urgência, Perfil coerente,
-  Expectativa, Decisor e Compromisso, cada uma com a evidência numa frase. Sem evidência, o
+  Expectativa e Decisor, cada uma com a evidência numa frase. Sem evidência, o
   critério fica "em branco". Se já houver nota registada à mão, usa-a e indica "registada em
   [data]". A gama interna de retorno ainda não está definida: a Expectativa vale 1 enquanto
-  assim for. Total e classe provável: 11-12 A, 9-10 B, 7-8 C, 0-6 D.
+  assim for. Total e classe provável: 9-10 A, 7-8 B, 5-6 C, 0-4 D.
 - Montante: não há mínimo. Indica o escalão (até 25 mil, 25 a 50, 50 a 200, 200 a 300, mais
   de 300 mil €). Montante pequeno nunca é motivo de descarte.
-- Teste de compromisso: estado atual (NDA enviado ou assinado, critérios confirmados por
-  email, pendente ou recusado).
+- NDA (só via ativa): enviado ou assinado. Assina-se antes da Close Call.
 - Lacunas: os critérios em branco ou com nota 0 ou 1 passam a perguntas prioritárias.
 - Prazos: dias desde o último contacto e se a cadência (3.4) ou a data do Follow Up (3.12)
   foi cumprida.
@@ -61,9 +60,8 @@ Cabeçalho: Nome · Tipo de chamada · Data e hora · Quem conduz · Objetivo de
 frase (o critério de sucesso do momento, secção 2 do SOP).
 
 Alertas (só se existirem): lead de formulário com mais de 1 hora; recontacto fora do prazo;
-outro decisor identificado e não convidado; sem permissão de gravação registada; teste de
-compromisso por cumprir; na chamada de oportunidade, passivo ou co-investidor sem NDA
-assinado.
+outro decisor identificado e não convidado; sem permissão de gravação registada; na chamada de
+oportunidade, via ativa sem NDA assinado.
 
 PARTE 1 – PLANEAMENTO
 1. Quem é (3 a 5 linhas, só factos): origem e referência, experiência, intervalo de montante,
@@ -96,15 +94,15 @@ Cold call com discovery (guião completo):
 5. Bloco 3 – Triagem em três perfis, palavra a palavra.
 6. Bloco 4 – Expectativa (só passivo e co-investidor): registar, nunca comentar.
 7. Bloco 5 – Recapitulação em voz alta, já preenchida com o que sabemos e [espaços] para o resto.
-8. Bloco 6 – Nota de 0 a 10 e teste de compromisso pelo perfil (NDA ou critérios por email;
-   decisor partilhado presente na Close Call). Terminar com dia e hora.
+8. Bloco 6 – Nota de 0 a 10 e o que falta para 10 (decisor partilhado presente na Close
+   Call). Terminar com dia e hora.
 
 Recontacto (guião completo):
 - Etapa Follow Up:
   1. "Olá [nome], é o [quem_conduz], da Somnium. Da última vez disse-me que [o que faltava,
      tirado do registo]. Isso já mudou?"
   2. SE mudou → uma pergunta por CADA critério do scorecard em branco ou com nota 0 ou 1,
-     com a formulação da secção 3, depois recapitulação e teste de compromisso.
+     com a formulação da secção 3, depois recapitulação e próximo passo com dia e hora.
   3. SE não mudou → "Percebo. Ligo-lhe em [mês]. Que dia e a que horas lhe dão mais jeito?",
      com um ângulo novo, diferente do último registado.
   SE capital preso com data → ramo capital preso (3.12).

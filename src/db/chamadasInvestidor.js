@@ -37,7 +37,7 @@ const PASSOS_COLD_CALL = [
   { chave: 'perfil', label: 'Bloco 3: Quem somos, perfil e via', guia: 'Descrição da empresa em 30 segundos no máximo, só factos e sem retornos. Triagem em três perfis (só capital; capital e acompanhar decisões; comprar e gerir a obra) e é o investidor que escolhe. Faz as perguntas do ramo (A: tempo por mês e o que precisa de ver para confiar; B: decisões a acompanhar e frequência de informação; C: tipologia e zona, teto de compra mais obra, margem mínima, posição ou parceria, prazo de decisão) e confirma com os sinais. Se não batem, di-lo como consultor.' },
   { chave: 'expectativa', label: 'Bloco 4: Expectativa', guia: 'Só nos perfis passivo e co-investidor: pergunta que retorno e em que prazo lhe faria sentido e como imagina a divisão do lucro, e regista. Nunca responde com a nossa divisão nem com números nossos, nem comenta se é alto ou baixo. No perfil ativo, nota null.' },
   { chave: 'recapitulacao', label: 'Bloco 5: Recapitulação em voz alta', guia: 'Recapitula em voz alta: intervalo de capital e disponibilidade, decisor, objetivo e motivo, desafio, perfil e o que procura; termina com "Está certo? Há algo importante que me esteja a escapar?". Os dados críticos só contam se forem ditos aqui.' },
-  { chave: 'teste_compromisso', label: 'Bloco 6: Teste de compromisso', guia: 'Pergunta de 0 a 10 quanto lhe faz sentido receber negócios e o que faltava para 10; pergunta o que o impediria de avançar se o negócio estiver dentro do que disse; faz o teste: passivo ou co-investidor, NDA enviado hoje e assinado até um dia concreto; ativo, critérios enviados hoje por email para confirmar; decisor partilhado, o outro decisor na reunião.' },
+  { chave: 'teste_compromisso', label: 'Bloco 6: Fecho', guia: 'Pergunta de 0 a 10 quanto lhe faz sentido receber negócios e o que faltava para 10; pergunta o que o impediria de avançar se o negócio estiver dentro do que disse; decisor partilhado, o outro decisor na Close Call; termina com o próximo passo com dia e hora. Sem teste de compromisso (abolido a 14/12/2026).' },
   { chave: 'sem_numeros', label: 'Sem números antes da Close Call', guia: 'Não diz números, retornos, margens, divisão do lucro nem projetos concretos; não diz "está salvaguardado", "é seguro" ou "não há risco"; não envia nem promete o dossiê antes da Close Call. Meta: zero chamadas com números.' },
   { chave: 'regra_70_30', label: 'Regra 70/30', guia: 'Quem liga fala 30% do tempo ou menos: uma pergunta de cada vez e depois cala. Se passar de metade, está a apresentar cedo demais.' },
   { chave: 'objeccoes', label: 'Objeções (secção 5)', guia: 'Responde com a resposta da secção 5 do SOP 23 v3.1 (capital preso, "agora não posso", "quanto rende?", "mande por email", outro decisor, "nada fica em meu nome", "quero controlar a obra", "vou pensar", montante pequeno, "é seguro?"…), uma tentativa por objeção e sem urgência inventada. Se não houve objeções, nota null.' },
@@ -51,7 +51,7 @@ export const PASSOS_INV = {
   follow_up: [
     { chave: 'retoma', label: 'Retoma do que faltava', guia: 'Abre com o que faltava da última vez: "Da última vez disse-me que [o que faltava]. Isso já mudou?". Personaliza; nunca o mesmo texto do contacto anterior.' },
     { chave: 'angulo_novo', label: 'Razão nova', guia: 'Leva uma razão nova para falar (projeto concluído, zona nova, mudança no que o investidor disse), sem números de retorno. Quem está em Aguardar Oportunidades há um mês sem negócio: confirma se os critérios se mantêm.' },
-    { chave: 'so_o_que_falta', label: 'Só os blocos que faltam', guia: 'Se mudou, faz só os blocos em falta (critérios em branco ou baixos do scorecard 4.4), recapitula e faz o teste de compromisso. Não refaz a conversa toda.' },
+    { chave: 'so_o_que_falta', label: 'Só os blocos que faltam', guia: 'Se mudou, faz só os blocos em falta (critérios em branco ou baixos do scorecard 4.4), recapitula e marca o próximo passo com dia e hora. Não refaz a conversa toda.' },
     { chave: 'capital_preso', label: 'Ramo capital preso com data', guia: 'Se o capital está preso até uma data: confirma a data, pergunta se o quer a trabalhar logo e propõe assinar já o NDA e ligar 30 dias antes dessa data. Se não se aplica, nota null.' },
     { chave: 'sem_numeros', label: 'Sem números antes da Close Call', guia: 'Não mostra oportunidades concretas nem fala de números, retornos ou divisão do lucro.' },
     { chave: 'objeccoes', label: 'Objeções (secção 5)', guia: 'Uma tentativa por objeção, sem urgência inventada. Se não houve objeções, nota null.' },
@@ -307,7 +307,7 @@ export function buildPrompt(tipo, investidor, opts = {}) {
   return `És um analista comercial sénior da Somnium Properties (investimento imobiliário em Coimbra, Gaia e Porto: via ativa por cessão da posição contratual, via passiva como associado num CAEP). Recebes a transcrição de uma ${nomeTipo} entre a nossa equipa (Alexandre Mendes ou João Abreu) e um potencial investidor. Avalia-a contra o SOP 23 v3.1 (Contacto e Qualificação de Investidores), para treinar a equipa e registar no CRM o que o investidor disse.
 
 REGRAS DO SOP 23 v3.1
-- Três momentos, um objetivo cada. Cold call com discovery: qualificar e perceber objetivo, dor e perfil, com sucesso = teste de compromisso feito e próximo passo com dia e hora. Chamada de oportunidade: avisar do negócio sem números e marcar a Close Call na mesma chamada, no máximo a 48 horas. Close Call de 40 min por videochamada (SOP 11, fora desta avaliação). Recontacto: perceber se o que faltava mudou, sempre com razão nova.
+- Três momentos, um objetivo cada. Cold call com discovery: qualificar e perceber objetivo, dor e perfil, com sucesso = scorecard preenchido e próximo passo com dia e hora. Chamada de oportunidade: avisar do negócio sem números e marcar a Close Call na mesma chamada, no máximo a 48 horas. Close Call de 40 min por videochamada (SOP 11, fora desta avaliação). Recontacto: perceber se o que faltava mudou, sempre com razão nova.
 - O primeiro contacto é sempre por telefone. Mensagens escritas só confirmam uma hora já combinada.
 - Nenhuma chamada termina sem o próximo passo marcado com dia e hora.
 - Não se mostram oportunidades concretas nem se fala de números, retornos, margens ou divisão do lucro antes da Close Call; nunca "está salvaguardado", "é seguro" ou "não há risco"; nunca se envia o dossiê antes da reunião; nunca urgências inventadas.
@@ -316,7 +316,7 @@ REGRAS DO SOP 23 v3.1
 - Perfis: passivo (só capital, CAEP), co-investidor (capital e acompanhar decisões) e ativo (compra e gere a obra, por cessão da posição). É o investidor que escolhe; o comercial só intervém se os sinais não baterem.
 - Expectativa (só passivo e co-investidor): pergunta-se e regista-se, nunca se comenta nem se contrapõe.
 - Recapitulação em voz alta antes do fecho; os dados críticos só contam se forem ditos nela.
-- Teste de compromisso: passivo ou co-investidor, NDA enviado e assinado até um dia concreto; ativo, critérios confirmados por email; decisor partilhado, o outro decisor na reunião.
+- Não há teste de compromisso (abolido a 14/12/2026). O NDA da via ativa assina-se antes da Close Call. Decisor partilhado: o outro decisor na Close Call.
 - Estados: teste cumprido => Aguardar Oportunidades; teste pendente => Follow Up a 3 dias com dia e hora; falta capital, decisor ou timing => Follow Up com data, motivo e ângulo (prazo por defeito pela classe: A 1 mês, B 3 meses, C e D 6 meses); "não" => Descartado com motivo. Parceria só com capital transferido.
 - Sinais de adiar (4.3): capital dependente de uma venda sem data, "estou só a ver", recusa em trazer o outro decisor, recusa do teste. Não se descarta de vez: Follow Up com data, motivo e ângulo.
 - Regra 70/30 em todas as chamadas: quem liga fala 30% do tempo ou menos.
@@ -518,7 +518,6 @@ REGRAS:
 - Perfil coerente: passivo (só capital), co-investidor (capital e acompanhar decisões) ou ativo (compra e gere a obra). 2 se o perfil escolhido bate com os sinais (tempo, experiência em obra, vontade de controlo, dor principal); 1 se escolheu mas os sinais não batem; 0 se indefinido.
 - Expectativa: a gama interna ainda não está definida, por isso a nota é sempre 1.
 - Decisor: decide sozinho = 2; decisão partilhada com alguém que pode vir à Close Call = 1; quem decide está ausente e sem acesso = 0.
-- Compromisso: nestas chamadas ainda não havia teste de compromisso. 2 só se a ficha indicar NDA assinado (${Number(inv?.nda_assinado) === 1 ? 'a ficha indica NDA assinado' : 'a ficha não indica NDA assinado'}); 1 se aceitou receber oportunidades, o NDA ou enviar critérios; 0 se recusou; null se não se falou disso.
 - A experiência deixou de pontuar.
 
 Responde APENAS com JSON:
@@ -756,9 +755,9 @@ Responde APENAS com JSON válido, sem markdown:
   "diagnostico": "3-5 frases: onde estamos a falhar e porquê, com base nos números",
   "prioridades": [{ "titulo": "mudança concreta", "porque": "evidência nos dados", "accao": "o que fazer já na próxima chamada" }],
   "objeccoes_frequentes": [{ "objeccao": "objecção agrupada", "frequencia": numero, "melhor_resposta": "resposta recomendada, conforme a secção 5 do SOP 23" }],
-  "script_cold_call": { "abertura": "abertura de 20 segundos a usar (3.6)", "qualificacao": ["perguntas dos blocos 1 a 3, fechadas e por intervalos, pela ordem"], "fecho": "recapitulação e teste de compromisso com dia e hora (3.11)" },
+  "script_cold_call": { "abertura": "abertura de 20 segundos a usar (3.6)", "qualificacao": ["perguntas dos blocos 1 a 3, fechadas e por intervalos, pela ordem"], "fecho": "recapitulação, nota de 0 a 10 e próximo passo com dia e hora" },
   "follow_up": ["recomendações para a cadência D+3/D+7/D+12/D+15 e para os recontactos (o que faltava, razão nova, ramo capital preso)"],
-  "discovery": ["recomendações para os blocos da cold call com discovery e para as chamadas de oportunidade (regra 70/30, recapitulação, teste de compromisso, Close Call marcada na mesma chamada)"]
+  "discovery": ["recomendações para os blocos da cold call com discovery e para as chamadas de oportunidade (regra 70/30, recapitulação, próximo passo com dia e hora, Close Call marcada na mesma chamada)"]
 }
 No máximo 5 prioridades e 6 objecções. Português de Portugal, directo. Sem promessas de rentabilidade, sem números de retorno e sem urgências inventadas nos textos sugeridos.` } }
 }

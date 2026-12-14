@@ -29,7 +29,7 @@ export const TIPO_LABEL = {
 }
 const CRITERIOS = [
   ['capital', 'Capital'], ['objetivo_urgencia', 'Objetivo e urgência'], ['perfil', 'Perfil coerente'],
-  ['expectativa', 'Expectativa'], ['decisor', 'Decisor'], ['compromisso', 'Compromisso'],
+  ['expectativa', 'Expectativa'], ['decisor', 'Decisor'],
 ]
 
 // ── Utilitários ────────────────────────────────────────────────
@@ -172,7 +172,6 @@ export function fichaInvestidor(dados) {
     ['Último contacto', fmtDataHora(inv.data_ultimo_contacto)],
     ['Scorecard da discovery', scorecardTexto(inv)],
     ['Pontuação (0 a 12)', inv.pontuacao_discovery],
-    ['Teste de compromisso', inv.teste_compromisso],
     ['Capital disponível a partir de', fmtDataHora(inv.capital_disponivel_em)],
     ['Classe proposta', inv.classificacao_proposta ? `${inv.classificacao_proposta}${inv.classificacao_proposta_em ? ` (${fmtDataHora(inv.classificacao_proposta_em)})` : ''}` : null],
     ['Classe validada', inv.classificacao_estado === 'validada' ? `${inv.classificacao_proposta || inv.classificacao} por ${inv.classificacao_validada_por} em ${fmtDataHora(inv.classificacao_validada_em)}` : null],

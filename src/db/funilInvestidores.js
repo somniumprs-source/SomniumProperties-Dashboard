@@ -72,7 +72,6 @@ export async function funilSop23(pool, { semanas = 8 } = {}) {
       SELECT count(*) FILTER (WHERE status = 'Por contactar' AND created_at < (now() - interval '14 days')::text)::int AS por_contactar_14d,
              count(*) FILTER (WHERE status = 'Follow Up' AND NULLIF(data_proxima_acao, '') IS NOT NULL AND left(data_proxima_acao, 10) < to_char(now() AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD'))::int AS follow_atrasado,
              count(*) FILTER (WHERE status = 'Follow Up' AND NULLIF(data_proxima_acao, '') IS NULL)::int AS follow_sem_data,
-             count(*) FILTER (WHERE status = 'Aguardar Oportunidades' AND COALESCE(teste_compromisso, 'por_confirmar') = 'por_confirmar')::int AS teste_por_confirmar,
              count(*) FILTER (WHERE classificacao IS NOT NULL AND COALESCE(classificacao_estado, '') <> 'validada')::int AS classes_por_validar,
              count(*) FILTER (WHERE NULLIF(btrim(origem), '') IS NULL)::int AS sem_origem
       FROM investidores`),

@@ -63,7 +63,6 @@ export function FunilSop23() {
     'Enviada mensagem landing page': '1.ª etapa',
     'Por contactar': a.por_contactar_14d ? `${a.por_contactar_14d} há mais de 14 dias` : null,
     'Follow Up': (a.follow_atrasado || a.follow_sem_data) ? `${a.follow_atrasado} em atraso · ${a.follow_sem_data} sem data` : null,
-    'Aguardar Oportunidades': a.teste_por_confirmar ? `${a.teste_por_confirmar} com teste de compromisso por confirmar` : null,
     'Parceria': d.capital_parceria ? `${EUR(d.capital_parceria)} investidos` : null,
   }
   const alerta = { 'Por contactar': a.por_contactar_14d, 'Aguardar Oportunidades': a.teste_por_confirmar }
