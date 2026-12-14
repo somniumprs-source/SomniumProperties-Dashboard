@@ -109,15 +109,15 @@ export function FunilSop23() {
         <table className="w-full text-xs">
           <thead>
             <tr className="text-ink-muted border-b border-line">
-              <th className="text-left font-medium px-3 py-2">Indicador</th>
-              {semanas.map(s => <th key={s.semana} className="text-right font-medium px-2 py-2">{fmtSemana(s.semana)}</th>)}
-              <th className="text-right font-medium px-3 py-2">Meta semanal</th>
+              <th className="text-left font-semibold px-3 py-2">Indicador</th>
+              {semanas.map(s => <th key={s.semana} className="text-right font-semibold px-2 py-2">{fmtSemana(s.semana)}</th>)}
+              <th className="text-right font-semibold px-3 py-2">Meta semanal</th>
             </tr>
           </thead>
           <tbody>
             {LINHAS.map(l => (
               <tr key={l.rotulo} className="border-b border-line last:border-0">
-                <td className="px-3 py-2 text-ink">{l.rotulo}</td>
+                <td className="px-3 py-2 font-semibold text-ink">{l.rotulo}</td>
                 {semanas.map(s => (
                   <td key={s.semana} className={`px-2 py-2 text-right num ${l.bool ? '' : cor(s[l.feito], l.meta ? metas[l.meta] : null)}`}>
                     {l.bool ? (s[l.feito] ? 'Sim' : s[l.feito] === false ? 'Não' : '—') : `${s[l.feito] ?? 0}${l.total ? ` / ${s[l.total] ?? 0}` : ''}`}
@@ -145,13 +145,13 @@ export function FunilSop23() {
           <thead>
             <tr className="text-ink-muted border-b border-line">
               {['Origem', 'Entradas', 'Contactados', 'Aguardar + Parceria', 'Parceria', 'Capital'].map((h, i) =>
-                <th key={h} className={`font-medium px-3 py-2 ${i ? 'text-right' : 'text-left'}`}>{h}</th>)}
+                <th key={h} className={`font-semibold px-3 py-2 ${i ? 'text-right' : 'text-left'}`}>{h}</th>)}
             </tr>
           </thead>
           <tbody>
             {d.origens.map(o => (
               <tr key={o.origem} className="border-b border-line last:border-0">
-                <td className={`px-3 py-2 ${o.origem === 'Sem origem' ? 'text-red-600' : 'text-ink'}`}>{o.origem}</td>
+                <td className={`px-3 py-2 font-semibold ${o.origem === 'Sem origem' ? 'text-red-600' : 'text-ink'}`}>{o.origem}</td>
                 <td className="px-3 py-2 text-right num">{o.entradas}</td>
                 <td className="px-3 py-2 text-right num">{o.contactados}</td>
                 <td className="px-3 py-2 text-right num">{o.aguardar}</td>
