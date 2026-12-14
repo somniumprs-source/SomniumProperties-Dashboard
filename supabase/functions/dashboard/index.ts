@@ -2,7 +2,7 @@
 // Traducao mecanica: logica de negocio identica; so muda a camada wrapper (Express req/res -> Hono).
 import { INICIO_CONTAGEM_CONTACTOS, diasContados, horasContadas, ultimoContactoContado, proximoContactoContado } from "../_shared/alertasContacto.js";
 import { createApp } from "../_shared/hono.ts";
-import { pendentesSegundaMensagem, metricasComPerfis } from "../_shared/pesquisaInvestidores.js";
+import { pendentesSegundaMensagem, metricasComPerfis, funilLanding } from "../_shared/pesquisaInvestidores.js";
 import { prepararCall, ehCallInvestidor, corrigirTipoCall, CATEGORIAS_CALL_INV } from "../_shared/preparacaoCall.ts";
 import { espelharTarefaContacto } from "../_shared/contactoPessoa.ts";
 import { requireAuth } from "../_shared/auth.ts";
@@ -1587,8 +1587,13 @@ app.get("/comercial/dashboard", endpointCache(120000), async (c: any) => {
       novosConsultores: consultores.filter((cc: any) => inP(cc.dataInicio, prevStart, prevEnd)).length,
     };
 
+    // Funil da landing page (SOP-2.1), pela data de envio.
+    const landing = await funilLanding(pool, start.toISOString().slice(0, 10), end.toISOString().slice(0, 10))
+      .catch((e: any) => { console.error("[dashboard] funil landing:", e.message); return null; });
+
     return c.json({
       periodo,
+      landing,
       intervalo: { de: start.toISOString().slice(0, 10), ate: end.toISOString().slice(0, 10) },
       fecho: { negociosFechados: comEscrituras ? dealsPeriodo : null },
       obras: {

@@ -32,6 +32,35 @@ export function contarMetricas(m = {}) {
   }
 }
 
+// Funil da landing page para o Dashboard (Comercial > Investidores).
+// Conta as fichas pela data de envio (landing_enviada_em) dentro de [de, ate].
+// À espera = ainda no estado; descartadas = descarte automático dos 14 dias;
+// responderam = todas as outras (preencheram e seguiram no pipeline).
+export async function funilLanding(pool, de, ate) {
+  const { rows } = await pool.query(
+    `SELECT origem,
+            (landing_enviada_em - ((EXTRACT(DOW FROM landing_enviada_em)::int + 1) % 7))::text AS semana,
+            CASE WHEN status = 'Enviada mensagem landing page' THEN 'espera'
+                 WHEN status = 'Descartado' AND motivo_inatividade LIKE 'Não preencheu a landing page%' THEN 'descartada'
+                 ELSE 'respondeu' END AS fim
+       FROM investidores
+      WHERE landing_enviada_em >= $1::date AND landing_enviada_em <= $2::date`, [de, ate])
+  const vazio = () => ({ enviadas: 0, responderam: 0, espera: 0, descartadas: 0 })
+  const soma = (o, r) => { o.enviadas++; if (r.fim === 'espera') o.espera++; else if (r.fim === 'descartada') o.descartadas++; else o.responderam++ }
+  const total = vazio(), canais = {}, semanas = {}
+  for (const r of rows) {
+    soma(total, r)
+    soma(canais[r.origem || 'Outro'] ||= vazio(), r)
+    soma(semanas[r.semana] ||= vazio(), r)
+  }
+  const taxa = (o) => (o.responderam + o.descartadas ? Math.round(o.responderam / (o.responderam + o.descartadas) * 1000) / 10 : null)
+  return {
+    ...total, taxa: taxa(total),
+    canais: Object.entries(canais).map(([canal, o]) => ({ canal, ...o, taxa: taxa(o) })).sort((a, b) => b.enviadas - a.enviadas),
+    semanas: Object.entries(semanas).map(([semana, o]) => ({ semana, ...o, taxa: taxa(o) })).sort((a, b) => a.semana.localeCompare(b.semana)),
+  }
+}
+
 // Fichas criadas na Ficha Rápida (CRM > Investidores) que contam para a sessão
 // que começa em `inicio`: envios desse dia até à véspera da sessão seguinte.
 // Conta pela data de envio, por isso não muda quando a pessoa passa de estado.

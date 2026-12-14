@@ -2126,8 +2126,14 @@ app.get('/api/comercial/dashboard', endpointCache(120000), async (req, res) => {
       novosConsultores:  consultores.filter(c => inP(c.dataInicio, prevStart, prevEnd)).length,
     }
 
+    // Funil da landing page (SOP-2.1), pela data de envio.
+    const landing = await (await import('./supabase/functions/_shared/pesquisaInvestidores.js'))
+      .funilLanding(pool, start.toISOString().slice(0,10), end.toISOString().slice(0,10))
+      .catch(e => { console.error('[dashboard] funil landing:', e.message); return null })
+
     res.json({
       periodo,
+      landing,
       intervalo: { de: start.toISOString().slice(0,10), ate: end.toISOString().slice(0,10) },
       fecho: { negociosFechados: comEscrituras ? dealsPeriodo : null },
       obras: {

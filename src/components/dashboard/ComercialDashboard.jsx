@@ -6,6 +6,7 @@ import { PainelRedeConsultores } from '../crm/RedeConsultores.jsx'
 import { Subdivisoes, Bloco, Numeros, PrecisaAcao, RankList, fmtNum, pctOuNulo, numOuNulo } from './_shared.jsx'
 import { Indicador, PorMedir } from './Indicador.jsx'
 import { PeriodSelector } from './PeriodSelector.jsx'
+import { FunilLanding } from './FunilLanding.jsx'
 
 // Departamento Comercial: as três entidades que gere, cada uma na sua vista.
 const SUBDIVISOES = [
@@ -108,6 +109,7 @@ export function ComercialDashboard({ data: d, comKpis, alertas, periodo, onPerio
             <Indicador id="G20" value={pctOuNulo(ca?.saidaInvestidores)} tone={ca?.saidaInvestidores > 0 ? 'red' : 'green'} />
           </Numeros>
         </Bloco>
+        <FunilLanding dados={d?.landing} nota={notaPeriodo} acao={seletor} />
       </>}
 
       {sub === 'consultores' && <>
