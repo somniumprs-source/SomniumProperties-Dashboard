@@ -138,3 +138,75 @@ export async function funilSop23(pool, { semanas = 8 } = {}) {
     metas_rotulos: METAS_SOP23,
   }
 }
+
+// Capital e disciplina comercial (14/12/2026). Sem capital ponderado (decisão do Alexandre).
+// • Declarado = capital_max; confirmado = capital_confirmado; investido = montante_investido.
+// • Follow-up em atraso: data_follow_up ultrapassada, fora de Descartado.
+// • Calls realizadas: tarefas já passadas (8 semanas); «Não compareceu» conta à parte.
+const ESTADOS_CAPITAL = ['Por contactar', 'Follow Up', 'Aguardar Oportunidades', 'Parceria']
+const CAT_CALLS = [['Cold calls', ['Cold Call a Investidores']], ['Follow-ups', ['Follow-up de Investidores']], ['Discovery calls', ['Discovery Call a Investidores']]]
+
+export async function capitalDisciplina(pool, { semanas = 8 } = {}) {
+  const hoje = "to_char(now() AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD')"
+  const [porEstado, investidos, atraso, semAcao, incompletas, calls] = await Promise.all([
+    pool.query(`
+      SELECT status AS estado, count(*)::int AS n,
+             count(*) FILTER (WHERE capital_max > 0)::int AS com_capital,
+             COALESCE(sum(capital_max) FILTER (WHERE capital_max > 0), 0)::float AS declarado,
+             count(*) FILTER (WHERE capital_confirmado > 0)::int AS com_confirmado,
+             COALESCE(sum(capital_confirmado) FILTER (WHERE capital_confirmado > 0), 0)::float AS confirmado,
+             count(*) FILTER (WHERE montante_investido > 0)::int AS com_investido,
+             COALESCE(sum(montante_investido) FILTER (WHERE montante_investido > 0), 0)::float AS investido
+      FROM investidores WHERE status = ANY($1) GROUP BY status`, [ESTADOS_CAPITAL]),
+    pool.query(`SELECT id, nome, status, montante_investido::float AS valor FROM investidores WHERE montante_investido > 0 ORDER BY montante_investido DESC`),
+    pool.query(`
+      SELECT id, nome, status, classificacao, left(data_follow_up, 10) AS data,
+             (${hoje}::date - left(data_follow_up, 10)::date)::int AS dias
+      FROM investidores
+      WHERE data_follow_up ~ '^\\d{4}-\\d{2}-\\d{2}' AND left(data_follow_up, 10) < ${hoje} AND status <> 'Descartado'
+      ORDER BY data_follow_up`),
+    pool.query(`
+      SELECT status AS estado, count(*)::int AS n FROM investidores
+      WHERE status IN ('Por contactar', 'Follow Up', 'Aguardar Oportunidades') AND NULLIF(btrim(data_proxima_acao), '') IS NULL
+      GROUP BY status`),
+    pool.query(`
+      SELECT count(*) FILTER (WHERE status <> 'Descartado')::int AS ativos,
+             count(*) FILTER (WHERE status <> 'Descartado' AND NULLIF(btrim(origem), '') IS NULL)::int AS origem,
+             count(*) FILTER (WHERE status NOT IN ('Descartado', 'Enviada mensagem landing page') AND NULLIF(btrim(classificacao), '') IS NULL)::int AS classe,
+             count(*) FILTER (WHERE status <> 'Descartado' AND NULLIF(btrim(telemovel), '') IS NULL)::int AS telemovel,
+             count(*) FILTER (WHERE status IN ('Follow Up', 'Aguardar Oportunidades', 'Parceria') AND COALESCE(capital_max, 0) = 0)::int AS capital
+      FROM investidores`),
+    pool.query(`
+      SELECT categoria, count(*)::int AS agendadas,
+             count(*) FILTER (WHERE status IN ('Concluída', 'Concluida'))::int AS concluidas,
+             count(*) FILTER (WHERE status = 'Não compareceu')::int AS faltas
+      FROM tarefas
+      WHERE inicio ~ '^\\d{4}-\\d{2}-\\d{2}' AND COALESCE(arquivada, false) = false AND tarefa NOT LIKE 'Cancelada:%'
+        AND inicio::timestamptz < now() AND inicio::timestamptz >= now() - ($1::int * interval '7 days')
+      GROUP BY categoria`, [semanas]),
+  ])
+  const est = ESTADOS_CAPITAL.map(e => porEstado.rows.find(r => r.estado === e) || { estado: e, n: 0, com_capital: 0, declarado: 0, com_confirmado: 0, confirmado: 0, com_investido: 0, investido: 0 })
+  const soma = k => est.reduce((s, r) => s + (r[k] || 0), 0)
+  const totalInv = investidos.rows.reduce((s, r) => s + r.valor, 0)
+  const top3 = investidos.rows.slice(0, 3).reduce((s, r) => s + r.valor, 0)
+  const linhasCalls = CAT_CALLS.map(([tipo, cats]) => {
+    const rs = calls.rows.filter(r => cats.includes(r.categoria))
+    return { tipo, agendadas: rs.reduce((s, r) => s + r.agendadas, 0), concluidas: rs.reduce((s, r) => s + r.concluidas, 0), faltas: rs.reduce((s, r) => s + r.faltas, 0) }
+  })
+  const tot = linhasCalls.reduce((a, r) => ({ agendadas: a.agendadas + r.agendadas, concluidas: a.concluidas + r.concluidas, faltas: a.faltas + r.faltas }), { agendadas: 0, concluidas: 0, faltas: 0 })
+  return {
+    capital: {
+      por_estado: est,
+      total: { n: soma('n'), com_capital: soma('com_capital'), declarado: soma('declarado'), com_confirmado: soma('com_confirmado'), confirmado: soma('confirmado'), com_investido: soma('com_investido'), investido: soma('investido') },
+      investidos: investidos.rows.map(r => ({ ...r, pct: totalInv ? Math.round(r.valor / totalInv * 1000) / 10 : 0 })),
+      total_investido: totalInv,
+      concentracao_top3: totalInv ? Math.round(top3 / totalInv * 1000) / 10 : null,
+    },
+    disciplina: {
+      follow_atraso: atraso.rows,
+      sem_acao: ['Por contactar', 'Follow Up', 'Aguardar Oportunidades'].map(e => ({ estado: e, n: semAcao.rows.find(r => r.estado === e)?.n || 0 })),
+      incompletas: incompletas.rows[0],
+      calls: { semanas, linhas: linhasCalls, total: tot },
+    },
+  }
+}

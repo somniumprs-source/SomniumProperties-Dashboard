@@ -17,7 +17,7 @@ import { assertSafeUpload, AUDIO_ALLOWED_EXT, OFFICE_ALLOWED_EXT, checkUploadRat
 import { ROLE_MODULES, RECORD_RESTRICTED_ROLES, NON_ID_SEGS } from "../_shared/roles.ts";
 import { resolveOrProvisionUser } from "../_shared/userResolve.ts";
 import pool from "../_shared/pg.ts";
-import { funilSop23, gravarMetas } from "../_shared/funilInvestidores.ts";
+import { funilSop23, gravarMetas, capitalDisciplina } from "../_shared/funilInvestidores.ts";
 import { auditMiddleware, getAuditUser, perfisDaSessao } from "../_shared/audit.ts";
 import {
   Imoveis, Investidores, Consultores, Negocios, Despesas, Tarefas,
@@ -1406,7 +1406,7 @@ crudRoutes("/investidores", Investidores, {
       const { rows: [atual] } = await pool.query("SELECT status, classificacao, follow_up_meses, data_proxima_acao FROM investidores WHERE id = $1", [id]);
       const { rows: [ag] } = await pool.query(
         `SELECT min(COALESCE(NULLIF(substr(inicio::text,1,10),''), substr(data_limite::text,1,10))) dia FROM tarefas
-          WHERE origem_tipo = 'investidor' AND origem_id = $1 AND COALESCE(status,'') NOT IN ('Concluída','Concluida','Cancelada')
+          WHERE origem_tipo = 'investidor' AND origem_id = $1 AND COALESCE(status,'') NOT IN ('Concluída','Concluida','Cancelada','Não compareceu')
             AND COALESCE(arquivada,false) = false AND categoria ~* '(call|follow|contact|reuni|chamad)'`, [id]);
       aplicarPrazoFollowUp(body, atual, ag?.dia || null);
     }
@@ -2288,7 +2288,7 @@ app.get("/tarefas/count-atrasadas", async (c: any) => {
     const now = Date.now();
     if (now < _countAtrasadasCache.exp) return c.json({ atrasadas: _countAtrasadasCache.n });
     // «Atrasada» é calculada pelo prazo (auditoria D11)
-    const { rows: abertas } = await pool.query(`SELECT status, inicio, data_limite, arquivada FROM tarefas WHERE status <> 'Concluída' AND COALESCE(arquivada, false) = false AND COALESCE(por_aprovar, false) = false`);
+    const { rows: abertas } = await pool.query(`SELECT status, inicio, data_limite, arquivada FROM tarefas WHERE status NOT IN ('Concluída', 'Não compareceu') AND COALESCE(arquivada, false) = false AND COALESCE(por_aprovar, false) = false`);
     const rows = [{ n: abertas.filter((t: any) => tarefaAtrasada(t)).length }];
     const n = rows[0]?.n ?? 0;
     _countAtrasadasCache = { exp: now + 30_000, n };
@@ -3188,6 +3188,11 @@ const APLICADORES_IA: Record<string, (pedido: any, texto: string) => Promise<any
 // Funil SOP 23 v3.1 e actividade semanal (Dashboard > Comercial > Investidores).
 app.get("/funil-sop23", requireModule("crm.investidores"), async (c: any) => {
   try { return c.json(await funilSop23(pool)); }
+  catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+// Capital e disciplina comercial (14/12/2026).
+app.get("/capital-disciplina", requireModule("crm.investidores"), async (c: any) => {
+  try { return c.json(await capitalDisciplina(pool)); }
   catch (e) { return c.json({ error: (e as Error).message }, 500); }
 });
 app.put("/metas-comerciais", requireModule("crm.investidores"), async (c: any) => {
@@ -5559,7 +5564,7 @@ app.post("/auto-task", async (c: any) => {
     const origemTipo = entity === "consultores" ? "consultor" : "investidor";
     const { rows: [aberta] } = await pool.query(
       `SELECT id FROM tarefas WHERE ((origem_tipo = $1 AND origem_id = $2) OR lower(trim(tarefa)) = lower(trim($3)))
-         AND status NOT IN ('Concluída', 'Concluida') AND COALESCE(arquivada, false) = false LIMIT 1`,
+         AND status NOT IN ('Concluída', 'Concluida', 'Não compareceu') AND COALESCE(arquivada, false) = false LIMIT 1`,
       [origemTipo, entityId || "", tarefa],
     );
     if (aberta) return c.json({ ok: true, created: false, reason: "A pessoa já tem uma tarefa aberta" });

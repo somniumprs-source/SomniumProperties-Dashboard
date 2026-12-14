@@ -666,7 +666,7 @@ export async function gerarTarefasSugestao(pool, sugestoes) {
     const campo = `sugestao_${s.tipo}`
     const { rows: [ja] } = await pool.query(
       `SELECT id FROM tarefas WHERE origem_tipo = 'consultor' AND origem_id = $1 AND origem_campo = $2
-          AND status NOT IN ('Concluída', 'Concluida') AND COALESCE(arquivada, false) = false LIMIT 1`, [s.consultor_id, campo])
+          AND status NOT IN ('Concluída', 'Concluida', 'Não compareceu') AND COALESCE(arquivada, false) = false LIMIT 1`, [s.consultor_id, campo])
     if (ja) continue
     const hoje = agora().slice(0, 10)
     await pool.query(

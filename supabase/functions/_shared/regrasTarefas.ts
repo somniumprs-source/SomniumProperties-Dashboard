@@ -11,6 +11,11 @@ export const ESTADOS_TAREFA = ['A fazer', 'Em andamento', 'Concluída']
 
 export const tarefaConcluida = t => t?.status === 'Concluída' || t?.status === 'Concluida'
 
+// «Não compareceu» (14/12/2026): só para calls e reuniões com investidores.
+// Fecha a tarefa (não fica atrasada) mas não conta como realizada.
+export const ESTADO_NAO_COMPARECEU = 'Não compareceu'
+export const tarefaFechada = t => tarefaConcluida(t) || t?.status === ESTADO_NAO_COMPARECEU
+
 export const normalizarEstadoTarefa = s => (s === 'Atrasada' ? 'A fazer' : s)
 
 export function prazoTarefa(t) {
@@ -28,14 +33,14 @@ export function prazoTarefa(t) {
 
 export function tarefaAtrasada(t, agora = new Date()) {
   // Por aprovar ainda não é tarefa da Agenda: não conta como atrasada.
-  if (!t || tarefaConcluida(t) || t.arquivada || t.por_aprovar) return false
+  if (!t || tarefaFechada(t) || t.arquivada || t.por_aprovar) return false
   const p = prazoTarefa(t)
   return !!p && p < agora
 }
 
 // O que falta a uma tarefa aberta (null = está completa).
 export function faltaNaTarefa(t) {
-  if (!t || tarefaConcluida(t)) return null
+  if (!t || tarefaFechada(t)) return null
   const falta = []
   if (!String(t.funcionario ?? '').trim()) falta.push('o responsável')
   if (!prazoTarefa(t)) falta.push('a data ou o prazo')

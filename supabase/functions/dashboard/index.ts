@@ -16,7 +16,7 @@ import { alertasDocumentosEmpresa } from "../_shared/documentosEmpresa.ts";
 import { juntarResponsavel, donosDasRegioes } from "../_shared/responsavelRegiao.ts";
 import { alertasDeDespesas } from "../_shared/regrasDespesas.ts";
 import { estadoContabilidade, alertasContabilidade } from "../_shared/contabilidade.ts";
-import { normalizarEstadoTarefa, faltaNaTarefa, tarefaConcluida, tarefaAtrasada, faltaRegistoInvestidor } from "../_shared/regrasTarefas.ts";
+import { normalizarEstadoTarefa, faltaNaTarefa, tarefaConcluida, tarefaAtrasada, faltaRegistoInvestidor, ESTADO_NAO_COMPARECEU, CATEGORIAS_CONTACTO_INVESTIDOR } from "../_shared/regrasTarefas.ts";
 import { auditMiddleware } from "../_shared/audit.ts";
 import {
   getNegócios as _getNegócios,
@@ -3306,6 +3306,8 @@ app.put("/tarefas/:id", async (c: any) => {
     const final = { ...atual, ...Object.fromEntries(Object.entries({ status, inicio, funcionario }).filter(([, v]) => v !== undefined)) };
     const falta = faltaNaTarefa(final);
     if (falta) return c.json({ error: falta }, 400);
+    if (status === ESTADO_NAO_COMPARECEU && !CATEGORIAS_CONTACTO_INVESTIDOR.includes(categoria ?? atual.categoria))
+      return c.json({ error: "«Não compareceu» só se usa em calls e reuniões com investidores" }, 400);
     const semRegisto = await faltaRegistoInvestidor(pool, atual, { ...final, categoria: categoria ?? atual.categoria });
     if (semRegisto) return c.json({ error: semRegisto }, 400);
     const now = new Date().toISOString();
@@ -4035,7 +4037,7 @@ app.get("/alertas", endpointCache(300000), async (c: any) => {
 
     // Tarefas abertas sem responsável ou sem prazo (auditoria D11)
     try {
-      const { rows: abertas } = await pool.query(`SELECT id, tarefa, status, inicio, data_limite, funcionario FROM tarefas WHERE status <> 'Concluída' AND COALESCE(arquivada, false) = false AND COALESCE(por_aprovar, false) = false`);
+      const { rows: abertas } = await pool.query(`SELECT id, tarefa, status, inicio, data_limite, funcionario FROM tarefas WHERE status NOT IN ('Concluída', 'Não compareceu') AND COALESCE(arquivada, false) = false AND COALESCE(por_aprovar, false) = false`);
       for (const t of abertas) {
         const falta = faltaNaTarefa(t);
         if (!falta) continue;

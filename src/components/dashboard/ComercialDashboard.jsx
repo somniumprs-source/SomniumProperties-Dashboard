@@ -8,6 +8,7 @@ import { Indicador, PorMedir } from './Indicador.jsx'
 import { PeriodSelector } from './PeriodSelector.jsx'
 import { FunilLanding } from './FunilLanding.jsx'
 import { FunilSop23 } from './FunilSop23.jsx'
+import { CapitalDisciplina } from './CapitalDisciplina.jsx'
 
 // Departamento Comercial: as três entidades que gere, cada uma na sua vista.
 const SUBDIVISOES = [
@@ -89,6 +90,7 @@ export function ComercialDashboard({ data: d, comKpis, alertas, periodo, onPerio
           { valor: alertas?.investSemContacto, texto: 'investidores sem contacto há mais de 14 dias', para: '/crm' },
         ]} />
         <FunilSop23 />
+        <CapitalDisciplina />
         <Bloco titulo="Situação atual">
           <Numeros>
             <Indicador id="I10" value={ca?.parceria ? `${ca.parceria.porEstado} / ${ca.parceria.comAporte}` : null} sub="por estado / com capital" tone="green" />

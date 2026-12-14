@@ -19,7 +19,7 @@
 const randomUUID = () => crypto.randomUUID()
 
 const CAMPO = 'proximo_contacto'
-const ABERTA = "status NOT IN ('Concluída', 'Concluida') AND COALESCE(arquivada, false) = false"
+const ABERTA = "status NOT IN ('Concluída', 'Concluida', 'Não compareceu') AND COALESCE(arquivada, false) = false"
 // Contacto marcado (proximo_contacto): por fazer até se registar o resultado.
 // Concluir a tarefa na Agenda não o fecha; registar (Feito ou Sem sucesso) tira-a
 // de proximo_contacto.

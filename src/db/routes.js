@@ -23,7 +23,7 @@ const supabaseStorage = SUPABASE_SERVICE_KEY ? createClient(SUPABASE_URL, SUPABA
 export { supabaseStorage }
 import { Imoveis, Investidores, Consultores, Negocios, Despesas, Tarefas, ConsultorInteracoes, InvestidorInteracoes, DocumentosInvestidor, Visitas, Empreiteiros, Parceiros, getDashboardStats } from './crud.js'
 import pool from './pg.js'
-import { funilSop23, gravarMetas } from './funilInvestidores.js'
+import { funilSop23, gravarMetas, capitalDisciplina } from './funilInvestidores.js'
 import { agendarPassoImovel, sincronizarTarefaVisita } from './agendaEngine.js'
 import { agendarFollowUpImovelManual, registarFollowUpFeito } from './followUpImovel.js'
 import { lerContactoPessoa, agendarContactoPessoa, registarContactoPessoa, editarContacto, apagarContacto, anotarPessoa, lerContactosDoImovel, juntarImovelAoContacto } from './contactoPessoa.js'
@@ -905,7 +905,7 @@ crudRoutes('/investidores', Investidores, {
       const { rows: [atual] } = await pool.query('SELECT status, classificacao, follow_up_meses, data_proxima_acao FROM investidores WHERE id = $1', [id])
       const { rows: [ag] } = await pool.query(
         `SELECT min(COALESCE(NULLIF(substr(inicio::text,1,10),''), substr(data_limite::text,1,10))) dia FROM tarefas
-          WHERE origem_tipo = 'investidor' AND origem_id = $1 AND COALESCE(status,'') NOT IN ('Concluída','Concluida','Cancelada')
+          WHERE origem_tipo = 'investidor' AND origem_id = $1 AND COALESCE(status,'') NOT IN ('Concluída','Concluida','Cancelada','Não compareceu')
             AND COALESCE(arquivada,false) = false AND categoria ~* '(call|follow|contact|reuni|chamad)'`, [id])
       aplicarPrazoFollowUp(body, atual, ag?.dia || null)
     }
@@ -1692,7 +1692,7 @@ router.get('/tarefas/count-atrasadas', async (_req, res) => {
     const now = Date.now()
     if (now < _countAtrasadasCache.exp) return res.json({ atrasadas: _countAtrasadasCache.n })
     // «Atrasada» é calculada pelo prazo (auditoria D11)
-    const { rows: abertas } = await pool.query(`SELECT status, inicio, data_limite, arquivada FROM tarefas WHERE status <> 'Concluída' AND COALESCE(arquivada, false) = false AND COALESCE(por_aprovar, false) = false`)
+    const { rows: abertas } = await pool.query(`SELECT status, inicio, data_limite, arquivada FROM tarefas WHERE status NOT IN ('Concluída', 'Não compareceu') AND COALESCE(arquivada, false) = false AND COALESCE(por_aprovar, false) = false`)
     const rows = [{ n: abertas.filter(t => tarefaAtrasada(t)).length }]
     const n = rows[0]?.n ?? 0
     _countAtrasadasCache = { exp: now + 30_000, n }
@@ -2071,6 +2071,9 @@ const APLICADORES_IA = {
 // Funil SOP 23 v3.1 e actividade semanal (Dashboard > Comercial > Investidores).
 router.get('/funil-sop23', async (_req, res) => {
   try { res.json(await funilSop23(pool)) } catch (e) { res.status(500).json({ error: e.message }) }
+})
+router.get('/capital-disciplina', async (_req, res) => {
+  try { res.json(await capitalDisciplina(pool)) } catch (e) { res.status(500).json({ error: e.message }) }
 })
 router.put('/metas-comerciais', async (req, res) => {
   try { res.json(await gravarMetas(pool, req.body?.metas || {}, req.user?.nome || null)) } catch (e) { res.status(400).json({ error: e.message }) }
@@ -4515,7 +4518,7 @@ router.post('/auto-task', async (req, res) => {
     const origemTipo = entity === 'consultores' ? 'consultor' : 'investidor'
     const { rows: [aberta] } = await pool.query(
       `SELECT id FROM tarefas WHERE ((origem_tipo = $1 AND origem_id = $2) OR lower(trim(tarefa)) = lower(trim($3)))
-         AND status NOT IN ('Concluída', 'Concluida') AND COALESCE(arquivada, false) = false LIMIT 1`,
+         AND status NOT IN ('Concluída', 'Concluida', 'Não compareceu') AND COALESCE(arquivada, false) = false LIMIT 1`,
       [origemTipo, entityId || '', tarefa]
     )
     if (aberta) return res.json({ ok: true, created: false, reason: 'A pessoa já tem uma tarefa aberta' })

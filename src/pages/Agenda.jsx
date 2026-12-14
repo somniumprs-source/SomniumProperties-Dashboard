@@ -38,7 +38,7 @@ import { REGIOES } from '../constants.js'
 import { confirmar } from '../components/ui/ConfirmDialog.jsx'
 import { AnimatePresence } from 'framer-motion'
 import { useResponsaveisRegiao } from '../hooks/useResponsaveisRegiao.js'
-import { ESTADOS_TAREFA, tarefaAtrasada, faltaNaTarefa } from '../constants/regrasTarefas.js'
+import { ESTADOS_TAREFA, tarefaAtrasada, faltaNaTarefa, ESTADO_NAO_COMPARECEU, CATEGORIAS_CONTACTO_INVESTIDOR } from '../constants/regrasTarefas.js'
 
 const FUNCIONARIOS = ['João Abreu', 'Alexandre Mendes']
 // Calls com investidores: têm documento de preparação (SOP 4).
@@ -62,9 +62,13 @@ const CATEGORIAS = GRUPOS_CATEGORIAS.flatMap(g => g.itens)
 const CATEGORIAS_COM_REGIAO = new Set(GRUPOS_CATEGORIAS.filter(g => g.regiao).flatMap(g => g.itens))
 // «Atrasada» não se escolhe: é calculada pelo prazo (src/constants/regrasTarefas.js, D11).
 const STATUS_OPTIONS = ESTADOS_TAREFA
-const STATUS_COLOR = { 'A fazer': 'bg-surface-muted text-ink-muted', 'Em andamento': 'bg-surface-muted text-ink', 'Concluída': 'bg-success/15 text-success', 'Atrasada': 'bg-danger/15 text-danger' }
+// «Não compareceu» só aparece em calls e reuniões com investidores.
+const opcoesEstado = categoria => CATEGORIAS_CONTACTO_INVESTIDOR.includes(categoria) ? [...ESTADOS_TAREFA, ESTADO_NAO_COMPARECEU] : ESTADOS_TAREFA
+const STATUS_COLOR = { 'A fazer': 'bg-surface-muted text-ink-muted', 'Em andamento': 'bg-surface-muted text-ink', 'Concluída': 'bg-success/15 text-success', 'Atrasada': 'bg-danger/15 text-danger', [ESTADO_NAO_COMPARECEU]: 'bg-warning/15 text-warning' }
 const STATUS_DOT = { 'A fazer': 'bg-ink-muted/40', 'Em andamento': 'bg-ink-muted', 'Concluída': 'bg-success', 'Atrasada': 'bg-danger' }
-const concluida = t => t.status === 'Concluída' || t.status === 'Concluida'
+// Fechada: concluída ou «Não compareceu» (sai das colunas abertas, não fica atrasada).
+const concluida = t => t.status === 'Concluída' || t.status === 'Concluida' || t.status === ESTADO_NAO_COMPARECEU
+const estadoVisivel = t => (t.status === 'Concluida' ? 'Concluída' : t.status)
 const HRS = v => v == null ? '—' : `${Number(v).toFixed(1)}h`
 
 // ── Tempo (hora local em texto) ──────────────────────────────────
@@ -358,7 +362,7 @@ function TarefaModal({ modal, saving, onClose, onSave, onDelete }) {
         <div>
           <label className={rotulo}>Estado</label>
           <select value={f.status} onChange={e => set('status', e.target.value)} className={campo}>
-            {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+            {opcoesEstado(f.categoria).map(s => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
         <div>
@@ -881,8 +885,8 @@ function TarefasTab({ tarefas, guardar, eliminar, eliminarVarias, accao, abrir }
                     </td>
                     <td className="py-2 px-3 text-xs">{t.categoria ? <span className="px-1.5 py-0.5 bg-surface-muted text-ink rounded">{t.categoria}</span> : <span className="text-ink-muted/70">—</span>}</td>
                     <td className="py-2 px-3">
-                      <select value={concluida(t) ? 'Concluída' : t.status} onChange={e => mudarEstado(t, e.target.value)} className={`px-2 py-0.5 rounded text-xs font-medium border-0 cursor-pointer ${STATUS_COLOR[concluida(t) ? 'Concluída' : t.status] || 'bg-surface-muted'}`}>
-                        {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                      <select value={estadoVisivel(t)} onChange={e => mudarEstado(t, e.target.value)} className={`px-2 py-0.5 rounded text-xs font-medium border-0 cursor-pointer ${STATUS_COLOR[estadoVisivel(t)] || 'bg-surface-muted'}`}>
+                        {opcoesEstado(t.categoria).map(s => <option key={s} value={s}>{s}</option>)}
                       </select>
                     </td>
                     <td className="py-2 px-3 text-xs text-ink-muted">{t.funcionario || 'Por atribuir'}</td>

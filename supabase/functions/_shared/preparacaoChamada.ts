@@ -43,7 +43,7 @@ export async function ensurePreparacoesChamada(pool) {
   _tabela = true
 }
 
-const ABERTA = "status NOT IN ('Concluída', 'Concluida') AND COALESCE(arquivada, false) = false AND tarefa NOT LIKE 'Cancelada:%'"
+const ABERTA = "status NOT IN ('Concluída', 'Concluida', 'Não compareceu') AND COALESCE(arquivada, false) = false AND tarefa NOT LIKE 'Cancelada:%'"
 const diaIso = (d) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' }).format(d)
 const vazioQ = { rows: [] }
 

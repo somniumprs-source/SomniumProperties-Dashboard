@@ -60,7 +60,7 @@ const DIAS_JANELA = 14
 const RE_ERRO_TRANSITORIO = /usage|limit|rate|overload|timeout|ETIMEDOUT|ECONN|503|529/i
 
 const agora = () => new Date().toISOString()
-const ABERTA = "status NOT IN ('Concluída', 'Concluida') AND COALESCE(arquivada, false) = false AND tarefa NOT LIKE 'Cancelada:%'"
+const ABERTA = "status NOT IN ('Concluída', 'Concluida', 'Não compareceu') AND COALESCE(arquivada, false) = false AND tarefa NOT LIKE 'Cancelada:%'"
 const NORMALIZA = (col) => `translate(lower(${col}), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')`
 const normaliza = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
 

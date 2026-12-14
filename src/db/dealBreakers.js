@@ -43,7 +43,7 @@ export async function carregarDadosEntrada(query, id) {
     query('SELECT data_hora, created_at, estado, investidor_id, ficha FROM visitas WHERE imovel_id = $1', [id]),
     query(`SELECT t.inicio, t.data_limite FROM tarefas t
             WHERE t.origem_tipo = 'imovel' AND t.origem_id = $1 AND t.origem_campo IN ('proxima_chamada', 'data_follow_up')
-              AND t.status <> 'Concluída' AND COALESCE(t.arquivada, false) = false
+              AND t.status NOT IN ('Concluída', 'Não compareceu') AND COALESCE(t.arquivada, false) = false
            UNION ALL
            SELECT t.inicio, t.data_limite FROM contacto_assuntos a JOIN tarefas t ON t.id = a.origem_id
             WHERE a.origem = 'tarefa' AND a.imovel_id = $1 AND t.origem_campo = 'proximo_contacto'

@@ -85,7 +85,7 @@ export const TIPO_POR_CATEGORIA_INV = {
   'Chamada de Oportunidade a Investidores': 'oportunidade',
   'Discovery Call a Investidores': 'cold_call',
 }
-const FECHADA = ['Concluída', 'Concluida']
+const FECHADA = ['Concluída', 'Concluida', 'Não compareceu']
 
 // Calls deste investidor para escolher ao carregar o áudio: dos últimos 14 dias
 // até amanhã, mais recentes primeiro, com a gravação já ligada (se houver).
