@@ -81,13 +81,20 @@ export async function estadoIA(pool, tipo, ref_id) {
 
 export const emFilaIA = (r) => ['aguarda', 'a_processar'].includes(r?.estado)
 
+export const TIPOS_MADRUGADA = ['extracao_investidor', 'reuniao_investidor']
+
 // Worker: pedidos por correr (ou presos em a_processar há >30 min).
 export async function pedidosIAPendentes(pool) {
   await ensureFilaIA(pool)
+  // Extracções de investidores (calls e reuniões): só de madrugada, 01h-07h em
+  // Lisboa, todos os dias até não haver pendentes (14/12/2026).
+  const hora = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', hour12: false }).format(new Date()), 10)
+  const madrugada = hora >= 1 && hora < 7
   const { rows } = await pool.query(
     `SELECT id, tipo, ref_id, modelo, prompt, ficheiro FROM ia_fila
-     WHERE estado = 'aguarda' OR (estado = 'a_processar' AND updated_at < $1)
-     ORDER BY created_at ASC LIMIT 5`, [new Date(Date.now() - 30 * 60_000).toISOString()])
+     WHERE (estado = 'aguarda' OR (estado = 'a_processar' AND updated_at < $1))
+       AND ($2::boolean OR tipo <> ALL($3::text[]))
+     ORDER BY created_at ASC LIMIT 5`, [new Date(Date.now() - 30 * 60_000).toISOString(), madrugada, TIPOS_MADRUGADA])
   return rows
 }
 

@@ -17,6 +17,7 @@ import { assertSafeUpload, AUDIO_ALLOWED_EXT, OFFICE_ALLOWED_EXT, checkUploadRat
 import { ROLE_MODULES, RECORD_RESTRICTED_ROLES, NON_ID_SEGS } from "../_shared/roles.ts";
 import { resolveOrProvisionUser } from "../_shared/userResolve.ts";
 import pool from "../_shared/pg.ts";
+import { funilSop23, gravarMetas } from "../_shared/funilInvestidores.ts";
 import { auditMiddleware, getAuditUser, perfisDaSessao } from "../_shared/audit.ts";
 import {
   Imoveis, Investidores, Consultores, Negocios, Despesas, Tarefas,
@@ -3183,6 +3184,18 @@ const APLICADORES_IA: Record<string, (pedido: any, texto: string) => Promise<any
     total_analisados: pedido.contexto?.total_analisados ?? null,
   }),
 };
+
+// Funil SOP 23 v3.1 e actividade semanal (Dashboard > Comercial > Investidores).
+app.get("/investidores/funil-sop23", async (c: any) => {
+  try { return c.json(await funilSop23(pool)); }
+  catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+app.put("/metas-comerciais", async (c: any) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    return c.json(await gravarMetas(pool, body?.metas || {}, getAuditUser().userNome || null));
+  } catch (e) { return c.json({ error: (e as Error).message }, 400); }
+});
 
 app.get("/ia-fila/pendentes", async (c: any) => {
   try {

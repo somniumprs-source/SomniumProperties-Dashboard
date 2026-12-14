@@ -11,15 +11,8 @@ import { buscarOportunidadesIdealista } from './apifyIdealista.js'
 
 const TIMEZONE = 'Europe/Lisbon'
 
-// ── JOB 1: Follow-up diário (08:00) — DESLIGADO ─────────────
-// Escrevia sozinho a data do próximo follow-up de cada consultor, conforme a
-// classe. Desligado a 11/10/2026: o próximo contacto passa a ser sempre marcado
-// por quem regista o contacto (contactoPessoa), nunca aparece uma data que
-// ninguém escolheu. A função fica vazia porque o agendamento de produção
-// (cron-followup) e a rota manual ainda a chamam.
-async function runFollowUp() {
-  console.log('[cron] Follow-up diário desligado — o próximo contacto marca-se à mão')
-}
+// Follow-up automático, reclassificação semanal e Auto-Inactivo removidos a 14/12/2026.
+
 
 // ── JOB 2: Relatório diário Pré-aprovação (19:00) ──────────
 async function runRelatorioDiario() {
@@ -182,37 +175,6 @@ async function runRelatorioSemanal() {
   }
 }
 
-// ── JOB 4: Reclassificação semanal de investidores (Domingos 10:00) ──
-async function runReclassificacaoInvestidores() {
-  // Desactivado (SOP 23, 4.10): a classe A–D só muda pelo scorecard da
-  // discovery validado pelo outro CEO (_shared/classeInvestidor.js). A
-  // penalização por dias sem contacto despromovia classes validadas.
-  console.log('[cron] Reclassificação semanal de investidores desactivada (SOP 23)')
-}
-
-// ── JOB 5: Auto-Inactivo (diário 07:00) ─────────────────────
-// Passa investidores em "Follow Up" sem actividade > 90d para "Inactivo".
-async function runAutoInactivoInvestidores() {
-  console.log('[cron] Auto-Inactivo investidores — a correr')
-  try {
-    const { rowCount } = await pool.query(
-      `UPDATE investidores SET
-         status = 'Descartado',
-         motivo_inatividade = COALESCE(NULLIF(motivo_inatividade, ''), 'Follow Up em atraso há mais de 90 dias sem contacto'),
-         updated_at = NOW()::TEXT
-       WHERE status = 'Follow Up'
-         -- Follow Up tem prazo (1/3/6 meses): só descarta quem tem o próximo
-         -- contacto em atraso há 90 dias, não quem está à espera do prazo.
-         AND COALESCE(NULLIF(substr(data_proxima_acao, 1, 10), ''), '2000-01-01') < TO_CHAR(NOW() - INTERVAL '90 days', 'YYYY-MM-DD')
-         -- contagem reiniciada a 17/11/2026 (ver supabase/functions/_shared/alertasContacto.js)
-         AND GREATEST(COALESCE(data_ultimo_contacto, data_primeiro_contacto, created_at), '2026-11-17')
-             < TO_CHAR(NOW() - INTERVAL '90 days', 'YYYY-MM-DD')`
-    )
-    console.log(`[cron] Auto-Descartado: ${rowCount} investidores movidos para Descartado`)
-  } catch (e) {
-    console.error('[cron] Erro auto-Inactivo:', e.message)
-  }
-}
 
 // ── JOB 6: Arquivar relatório mensal de obra (dia 1, 06:00) ──
 async function runArquivoRelatoriosObra() {
@@ -275,11 +237,9 @@ export function startCronJobs() {
   console.log('[cron] Relatório semanal registado → Domingos 09:00 Europe/Lisbon')
 
   // Reclassificação semanal investidores Domingos às 10:00
-  cron.schedule('0 10 * * 0', runReclassificacaoInvestidores, { timezone: TIMEZONE })
   console.log('[cron] Reclassificação investidores registada → Domingos 10:00 Europe/Lisbon')
 
   // Auto-Inactivo investidores diário às 07:00
-  cron.schedule('0 7 * * *', runAutoInactivoInvestidores, { timezone: TIMEZONE })
   console.log('[cron] Auto-Inactivo investidores registado → 07:00 Europe/Lisbon')
 
   // Arquivo mensal de relatórios de obra — Dia 1 de cada mês às 06:00
@@ -330,4 +290,4 @@ async function runProcuraImoveis() {
 }
 
 // Exports para execução manual via API
-export { runFollowUp, runRelatorioDiario, runRelatorioSemanal, runReclassificacaoInvestidores, runAutoInactivoInvestidores, runArquivoRelatoriosObra, runProcuraImoveis }
+export { runRelatorioDiario, runRelatorioSemanal, runArquivoRelatoriosObra, runProcuraImoveis }

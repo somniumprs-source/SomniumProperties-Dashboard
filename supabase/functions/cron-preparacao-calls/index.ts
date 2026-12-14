@@ -1,7 +1,7 @@
-// Preparação das calls com investidores (SOP 23 v3.1): de hora a hora, garante que
-// todas as calls dos próximos 14 dias têm documento de preparação e regenera
-// as da véspera (D-1, SOP 10) e do próprio dia se o contexto mudou. O texto é
-// gerado no Mac (fila IA); aqui só se classifica, junta o CRM e põe na fila.
+// Preparação das calls com investidores (SOP 23 v3.1), semanal: à segunda às
+// 05:00 (Lisboa) prepara as calls da semana. Cold calls não têm preparação
+// (script de cold call); as outras têm uma versão curta, a partir da última
+// conversa. O texto é gerado no Mac (fila IA).
 import pool from "../_shared/pg.ts";
 import { sincronizarPreparacoes, regenerarPreparacoes } from "../_shared/preparacaoCall.ts";
 import { pedirBackfill } from "../_shared/autopreenchimento.ts";
@@ -46,6 +46,10 @@ Deno.serve(async (req) => {
     try { return Response.json({ ok: true, fn: "cron-preparacao-calls", regenerar: await regenerarPreparacoes(pool, { desde: url.searchParams.get("desde"), ate: url.searchParams.get("ate"), tarefas: (url.searchParams.get("tarefas") || "").split(",").filter(Boolean) }) }); }
     catch (e) { return Response.json({ ok: false, error: (e as Error).message }, { status: 500 }); }
   }
+  // Janela: segunda-feira às 05h em Lisboa (o pg_cron chama às 04h e 05h UTC por causa da hora de verão).
+  const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Lisbon", weekday: "short", hour: "2-digit", hour12: false }).formatToParts(new Date());
+  const wd = p.find((x) => x.type === "weekday")?.value, hr = parseInt(p.find((x) => x.type === "hour")?.value || "-1");
+  if (wd !== "Mon" || hr !== 5) return Response.json({ ok: true, ran: false, reason: "fora da janela (segunda 05h)", fn: "cron-preparacao-calls" });
   // Lease de 10 min (ver migração 0103): o advisory lock através do pooler
   // podia ficar preso noutra ligação e bloquear o cron para sempre.
   const { rows } = await pool.query(

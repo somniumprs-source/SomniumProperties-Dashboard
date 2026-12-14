@@ -38,7 +38,7 @@ export const TIPO_FILA_PREPARACAO = 'preparacao_call'
 export const TIPO_FILA_RESUMO = 'resumo_reuniao'
 // Preparações e resumos de reunião não precisam do Sonnet: o Haiku gasta bem menos do plano.
 export const MODELO_LEVE = 'haiku'
-const VERSAO_PROMPT = 'v5' // v5: SOP 23 v3.1 (muda a impressão digital: as preparações abertas regeneram-se)
+const VERSAO_PROMPT = 'v6' // v6: preparação curta (14/12/2026) // v5: SOP 23 v3.1 (muda a impressão digital: as preparações abertas regeneram-se)
 // Objetivo de cada tipo de call segundo o SOP 23 v3.1. A antiga Discovery Call
 // é a mesma cold call com discovery.
 const OBJETIVO_COLD_CALL = 'Cold call com discovery (SOP 23 v3.1, secção 3, 15 a 20 min, obrigatória por telefone). Abertura de 20 segundos com a frase de origem e permissão para gravar (3.6); bloco 1, capital: experiência, montante por intervalos sem mínimo (até 25 mil, 25 a 50, 50 a 200, 200 a 300, mais de 300), disponibilidade e decisor; bloco 2, objetivo, urgência e dor, aprofundando até um motivo específico; bloco 3, triagem em três perfis (passivo, co-investidor, ativo) confirmada com os sinais; bloco 4, expectativa de retorno e divisão (só passivo e co-investidor), registada e nunca comentada; bloco 5, recapitulação em voz alta; bloco 6, nota de 0 a 10 e teste de compromisso (NDA para passivo e co-investidor, critérios por email para ativo). Sem números, retornos nem negócios concretos: isso é a Close Call (SOP 11). Critério de sucesso: teste de compromisso feito e próximo passo com dia e hora. Teste cumprido => Aguardar Oportunidades; teste pendente => Follow Up a 3 dias com dia e hora; falta capital, decisor ou timing => Follow Up com data, motivo e ângulo (A 1 mês, B 3 meses, C e D 6 meses); não => Descartado com motivo.'
@@ -570,85 +570,59 @@ function resumoGravacao(g) {
   }
 }
 
+// Última conversa com o investidor (gravação atendida, reunião ou contacto
+// feito). A preparação curta parte só daqui (poupança de tokens).
+function ultimaConversa(ctx) {
+  const cands = []
+  for (const g of ctx.gravacoes || []) {
+    if (['nao_atendeu', 'numero_errado'].includes(g.resultado)) continue
+    const a = g.analise || {}
+    cands.push({ data: dia(g.data_chamada), canal: 'Chamada', resumo: a.resumo || g.notas || null, dados_recolhidos: a.dados_recolhidos || null,
+      objeccoes: a.objeccoes || [], proximo_passo: g.proximo_passo || a.sugestao_proximo_passo || a.proximo_passo || null })
+  }
+  for (const r of ctx.reunioes || []) {
+    cands.push({ data: dia(r.data), canal: 'Reunião', resumo: r.resumo_ia?.resumo || r.resumo || null, action_items: r.action_items || null })
+  }
+  for (const x of ctx.interacoes || []) {
+    if (x.resultado !== 'Feito' || x.canal === 'Nota' || x.origem_ref || !String(x.notas || '').trim()) continue
+    cands.push({ data: dia(x.data_hora), canal: x.canal || 'Contacto', resumo: String(x.notas).replace(/\s+/g, ' ').slice(0, 600) })
+  }
+  return cands.filter(c => c.data).sort((a, b) => b.data.localeCompare(a.data))[0] || null
+}
+
+// Prompt curto (14/12/2026): só para calls que não são cold call. Base: o que
+// foi dito na última conversa e o que falta perguntar. A cold call não tem
+// preparação (aplica-se o script de cold call do SOP 23).
 function promptPreparacao(ctx, base, transcricoesBrutas) {
   const inv = ctx.investidor
   const ficha = {}
-  for (const k of ['nome', 'status', 'classificacao', 'pontuacao_discovery', 'origem', 'tipo_principal', 'tipo_investidor', 'estrategia', 'capital_min', 'capital_max',
-    'capital_confirmado', 'perfil_risco', 'roi_pretendido', 'roi_anualizado_pretendido', 'experiencia_imobiliario', 'numero_negocios', 'regioes_preferidas',
-    'localizacao_preferida', 'tipo_imovel_preferido', 'equipa_obras', 'preferencia_contacto', 'profissao', 'horizonte_investimento', 'origem_capital',
-    'data_primeiro_contacto', 'data_ultimo_contacto', 'data_reuniao', 'motivo_inatividade', 'motivo_nao_aprovacao', 'proxima_acao', 'notas',
-    'zona_residencia', 'horario_contacto', 'capital_disponivel_em', 'capital_proprio_ou_financiado', 'ticket_por_operacao',
-    'prazo_maximo_retencao_meses', 'roi_minimo_aceitavel', 'tolerancia_imprevistos', 'tolerancia_imprevistos_nota', 'grau_interferencia',
-    'investimentos_atuais', 'negocios_concluidos', 'negocios_concluidos_nota', 'motivacao', 'objecoes', 'compromissos', 'decisores',
-    'contexto_relacional', 'data_entrevista_estrategica', 'scorecard_discovery', 'pontuacao_discovery', 'classificacao_proposta',
-    'classificacao_estado', 'classificacao_origem']) {
+  for (const k of ['status', 'classificacao', 'perfil', 'intervalo_montante', 'expectativa', 'decisores', 'capital_disponivel_em',
+    'follow_up_motivo', 'proximo_angulo', 'teste_compromisso', 'objecoes', 'compromissos']) {
     if (!vazio(inv[k])) ficha[k] = inv[k]
   }
-  const reunioes = ctx.reunioes.map(r => ({
-    data: dia(r.data), titulo: r.titulo, organizador: r.organizador, duracao_min: r.duracao_min,
-    resumo_estruturado: r.resumo_ia || null, resumo_fireflies: r.resumo || null, action_items: r.action_items || null,
-  }))
+  const sc = inv.scorecard_discovery || {}
+  const scorecardEmFalta = CRITERIOS_DISCOVERY.filter(c => sc?.[c.chave]?.nota == null).map(c => c.label)
   const dados = {
-    call: { dia: base.cabecalho.dia, hora: base.cabecalho.hora, tipo: base.cabecalho.tipo, lead_quente: base.cabecalho.lead_quente, motivo_tipo: base.cabecalho.motivo, responsavel: base.cabecalho.responsavel },
-    hoje: lisboa().dia,
+    call: { dia: base.cabecalho.dia, tipo: base.cabecalho.tipo_label, responsavel: base.cabecalho.responsavel },
     ficha,
-    historial: base.historial,
-    reunioes,
-    chamadas_gravadas: ctx.gravacoes.map(resumoGravacao),
-    tarefas_antigas: ctx.tarefas.map(t => ({ tarefa: t.tarefa, categoria: t.categoria, estado: t.status, data: dia(t.inicio || t.data_limite) })),
-    documentos: ctx.documentos.map(d => ({ tipo: d.tipo, nome: d.nome, direcao: d.direcao, data: dia(d.created_at) })),
-    participacoes_deste_investidor: ctx.participacoes,
-    o_que_mudou_na_somnium: base.mudou_somnium,
-    campos_forms_em_falta: base.dados_em_falta,
-    incoerencias_detetadas: base.incoerencias,
+    ultima_conversa: ultimaConversa(ctx),
+    scorecard_em_falta: scorecardEmFalta,
+    campos_em_falta: base.dados_em_falta,
   }
-  const scorecardTxt = CRITERIOS_DISCOVERY.map(c => `- ${c.chave} (${c.label}): 0 = ${c.niveis[0]}; 1 = ${c.niveis[1]}; 2 = ${c.niveis[2]}`).join('\n')
-  const qualificado = /qualificado em carteira|parceria|negocia/i.test(inv.status || '')
-  const tipo = base.cabecalho.tipo
-  const objetivoPadrao = qualificado
-    ? 'O investidor já está qualificado (classe validada): esta call segue o SOP 11 (apresentação de negócios). Não refaças a qualificação; confirma a data da apresentação ou a reativação com um negócio dentro dos critérios dele.'
-    : OBJETIVO_SOP23[tipo] || OBJETIVO_SOP23.cold_call
-  return `És o diretor comercial da Somnium Properties (investimento imobiliário em Coimbra, Gaia e Porto: via ativa por cessão da posição contratual, via passiva como associado num CAEP). Prepara a ${TIPO_CALL_LABEL[tipo] || 'call'} de ${fmtData(base.cabecalho.dia)}${base.cabecalho.hora ? ` às ${base.cabecalho.hora}` : ''} com o investidor ${inv.nome}, conduzida por ${base.cabecalho.responsavel}, segundo o SOP 23 v3.1 (Contacto e Qualificação de Investidores, que integrou o antigo SOP 9).
+  return `Prepara em poucas linhas a ${TIPO_CALL_LABEL[base.cabecalho.tipo] || 'call'} com o investidor ${inv.nome} (Somnium Properties, SOP 23 v3.1), conduzida por ${base.cabecalho.responsavel}.
+Regras: usa só os dados abaixo, não inventes nada. Sem números de retorno, sem promessas, sem nomes de outros investidores. Português de Portugal, frases curtas, sem emojis.
 
-OBJETIVO DESTA CALL (SOP 23)
-${objetivoPadrao}
-
-SCORECARD DE QUALIFICAÇÃO (SOP 23 v3.1, 4.4): 0 a 2 por critério, total 0 a 12 (11-12 A, 9-10 B, 7-8 C, 0-6 D). A gama interna de retorno ainda não está definida: a expectativa vale 1 enquanto assim for.
-${scorecardTxt}
-
-REGRAS OBRIGATÓRIAS
-- Usa só os dados abaixo. Não inventes factos, números, datas nem citações. Quando um dado não existe, escreve "não registado".
-- Os números (capital, ROI, datas) vêm do CRM, tal como estão.
-- Nunca menciones nomes nem montantes de outros investidores. Nunca prometas rentabilidades.
-- Citações só se estiverem literalmente nos resumos ou nas notas.
-- Neste SOP não se fala de números, retornos, margens nem divisão do lucro: nem na abertura, nem nas perguntas, nem no próximo passo. Na chamada de oportunidade só a tipologia e a zona do negócio. Os retornos só na Close Call (SOP 11). Nunca urgências inventadas. A expectativa do investidor regista-se e nunca se comenta.
-- Abertura na voz de quem conduz (primeiro nome do responsável). Nunca "tem 2 minutos?". Cold call: abertura de 20 segundos da 3.6 ("Bom dia, [nome]. Fala o [nome], da Somnium Properties." + uma frase de origem: formulário, diretório ou referência + "Ligo para lhe fazer umas perguntas e perceber se faz sentido trabalharmos juntos. Pode ser agora?"); com lead de formulário, se passou muito tempo, assume a demora. Recontacto: guião da 3.12 ("Olá [nome], é o [nome], da Somnium. Da última vez disse-me que [o que faltava]. Isso já mudou?"), com o que faltava concreto tirado do historial; em Aguardar Oportunidades, razão nova e confirmação dos critérios. Chamada de oportunidade: fala da 4.1, com a Close Call marcada na mesma chamada.
-- Perguntas sempre fechadas e por intervalos. Montante, sem mínimo: "Com que montante se sentiria confortável num primeiro negócio connosco? Até 25 mil, 25 a 50, 50 a 200, 200 a 300, ou mais de 300?". Nunca "quanto dinheiro tem". Montante pequeno nunca é motivo de descarte.
-- Follow-up estratégico, nunca repetitivo: traz um ângulo novo real (o que mudou na Somnium, sem números de retorno, ou uma mudança no que o investidor disse que faltava).
-- "scorecard_mao": pontua à mão os 6 critérios do scorecard com o que JÁ se sabe (ficha, chamadas, reuniões). Critério sem informação => nota null, e passa a ser uma pergunta em "perguntas". Nunca adivinhes. Numa cold call sem conversa anterior, todos null.
-- Se o perfil (passivo, co-investidor, ativo) ainda não está definido, não o escolhas pelo investidor: a escolha é dele, na triagem (3.10).
-- A Close Call só se marca numa chamada de oportunidade, com um negócio concreto. Na cold call e no recontacto o próximo passo é o teste de compromisso e uma data com dia e hora.
-- "correcoes_crm": só valores errados ou incoerentes (ex.: ficha diz Coimbra, a pessoa vive na Maia; capital "30,0005 €") e reuniões sem notas. NÃO incluas campos vazios: esses já vão para "perguntas".
-- No "historial", o canal é o que está nos dados: o primeiro contacto usa a origem da ficha (Skool, Landing Page, Grupos Whatsapp...). Não inventes canais nem contactos.
-- Português de Portugal, direto, frases curtas. Sem emojis. Sem travessões longos.
-
-DADOS DO CRM (JSON)
+DADOS (JSON)
 ${JSON.stringify(dados)}
-${transcricoesBrutas ? `\nEXCERTOS DE TRANSCRIÇÕES SEM RESUMO\n${transcricoesBrutas}\n` : ''}
-Responde APENAS com JSON válido, sem markdown:
+${transcricoesBrutas ? `\nEXCERTO DA ÚLTIMA REUNIÃO\n${String(transcricoesBrutas).slice(0, 3000)}\n` : ''}
+Responde APENAS com JSON válido:
 {
-  "objetivo_curto": "objetivo da call em até 8 palavras, para a tabela-resumo",
-  "quem_e": "o que sabemos da pessoa (profissão, onde vive, investimentos atuais, situação familiar só se foi ela a contar e for relevante) ou \\"não registado\\"",
-  "historial": [{ "data": "YYYY-MM-DD", "canal": "Reunião|Chamada|Email|WhatsApp|Nota|Tarefa|Landing page|Forms", "essencial": "o essencial do que foi dito ou feito, 1-2 frases" }],
-  "combinado": [{ "quem": "investidor|somnium", "o_que": "compromisso", "quando": "prazo ou null", "citacao": "frase literal ou null" }],
-  "objecoes_alertas": [{ "tipo": "objecao|alerta|contradicao", "texto": "descrição concreta" }],
-  "abertura": "1 ou 2 frases para abrir a call, entre aspas, na voz de quem liga",
-  "antes_de_ligar": ["o que preparar ou confirmar internamente antes da call (num follow-up: o scorecard pontuado à mão e o que faltava; numa cold call: frase de origem, NDA pronto para passivo e co-investidor, email de critérios para ativo; numa chamada de oportunidade: tipologia e zona do negócio e espaços no calendário para a Close Call em 48 horas)"],
-  "perguntas": ["perguntas do guião do SOP 23 a fazer, pela ordem, fechadas e por intervalos, incluindo os critérios do scorecard em branco, os dados em falta e as contradições"],
-  "scorecard_mao": [{ "criterio": "capital|objetivo_urgencia|perfil|expectativa|decisor|compromisso", "nota": 0-2 ou null, "porque": "o que se sabe e de onde vem, ou o que perguntar" }],
-  "objetivo": "objetivo da call segundo o SOP 23, com o critério de sucesso (ex.: teste de compromisso feito e próximo passo com dia e hora)",
-  "proximo_passo": "próximo passo concreto a propor no fim da call, com data (nunca terminar sem ele)",
-  "correcoes_crm": [{ "campo": "campo da ficha ou 'reunião'", "atual": "valor atual ou null", "correto": "valor provável ou ação", "fonte": "de onde vem (reunião de DD/MM, nota, landing page)" }]
+  "versao": "curta",
+  "objetivo_curto": "objetivo da call em até 8 palavras",
+  "dito_ultima_call": ["até 4 pontos do que foi dito na última conversa, com a data; se não houver, 'não registado'"],
+  "abertura": "1 ou 2 frases para abrir, na voz de quem liga, ligadas ao que ficou da última conversa",
+  "perguntas": ["até 5 perguntas fechadas sobre o que falta saber (scorecard e campos em falta), pela ordem"],
+  "proximo_passo": "próximo passo a propor, com data"
 }`
 }
 
@@ -657,6 +631,17 @@ export function renderMarkdown(base, conteudo) {
   const c = conteudo || {}
   const h = base.cabecalho
   const L = []
+  if (c.versao === 'curta') {
+    L.push(`# ${h.tipo_label || 'Call'}: ${h.nome}`)
+    L.push(`**${fmtData(h.dia)}${h.hora ? ` às ${h.hora}` : ''}** · Classe ${h.classe || 's/ classe'} · ${h.responsavel}`)
+    const dito = Array.isArray(c.dito_ultima_call) ? c.dito_ultima_call : []
+    L.push(`\n## Dito na última call\n${dito.length ? dito.map(x => `- ${x}`).join('\n') : 'não registado'}`)
+    L.push(`\n## O que dizer\n${c.abertura || 'não gerada'}`)
+    const perg = Array.isArray(c.perguntas) ? c.perguntas : []
+    L.push(`\n## Falta perguntar\n${perg.length ? perg.map(x => `- ${x}`).join('\n') : 'Nada em falta.'}`)
+    if (c.proximo_passo) L.push(`\n## Próximo passo\n${c.proximo_passo}`)
+    return L.join('\n')
+  }
   L.push(`# Preparação da call: ${h.nome}`)
   L.push(`**${fmtData(h.dia)}${h.hora ? ` às ${h.hora}` : ''}** · ${h.tipo_label}${h.lead_quente && h.tipo === 'cold_call' ? ' (lead quente)' : ''} · Classe ${h.classe || 's/ classe'}${h.pontuacao != null ? ` (${h.pontuacao} pts)` : ''} · Capital ${h.capital} · Responsável: ${h.responsavel}`)
   L.push(`> Tipo: ${h.motivo}`)
@@ -693,7 +678,8 @@ async function lerPrep(pool, tarefaId) {
 // opcoes.gerar: pôr o texto na fila da IA se o contexto mudou (sem ela, só
 //   atualiza a classificação e os dados do CRM e marca "desatualizado").
 // opcoes.forcar: gerar mesmo sem mudanças (botão "Regenerar").
-export async function prepararCall(pool, tarefaId, { gerar = true, forcar = false } = {}) {
+// opcoes.semanal: só o cron de segunda às 05:00 gera texto sozinho (14/12/2026).
+export async function prepararCall(pool, tarefaId, { gerar = true, forcar = false, semanal = false } = {}) {
   await ensurePreparacaoTables(pool)
   const { rows: [tarefa] } = await pool.query('SELECT * FROM tarefas WHERE id = $1', [tarefaId])
   if (!ehCallInvestidor(tarefa)) return null
@@ -744,6 +730,12 @@ export async function prepararCall(pool, tarefaId, { gerar = true, forcar = fals
     prep = atual
   }
 
+  // Cold call: sem preparação, aplica-se o script de cold call (SOP 23). Nada vai para a IA.
+  if (tipoFinal === 'cold_call' || tipoFinal === 'discovery_call') {
+    if (prep.estado !== 'cold_call') prep = (await pool.query(`UPDATE preparacao_calls SET estado = 'cold_call', erro = NULL, updated_at = $2 WHERE id = $1 RETURNING *`, [prep.id, agora()])).rows[0]
+    return prep
+  }
+
   // 3. Texto pela IA (só se o contexto mudou).
   // Pedido que falhou por limite de uso do Claude (ou que ficou sem nada em
   // fila) não conta como feito: volta a pedir-se.
@@ -756,7 +748,8 @@ export async function prepararCall(pool, tarefaId, { gerar = true, forcar = fals
   }
   const jaPedido = !travado && prep.hash_gerado === hash && ['gerado', 'a_gerar', 'aguarda_resumos'].includes(prep.estado)
   if (jaPedido && !forcar) return prep
-  if (!gerar && !forcar) {
+  // Fora do cron semanal, só o botão "Regenerar" (forcar) gera texto.
+  if ((!gerar || !semanal) && !forcar) {
     // Sem texto ainda: fica só com as secções do CRM até à véspera (poupança de tokens).
     if (!prep.conteudo_json) return prep
     if (prep.estado !== 'desatualizado') prep = (await pool.query(`UPDATE preparacao_calls SET estado = 'desatualizado' WHERE id = $1 RETURNING *`, [prep.id])).rows[0]
@@ -940,24 +933,20 @@ export async function tipoChamadaSugerido(pool, investidorId) {
 // "desatualizado" (regenera na véspera, ou pelo botão).
 export async function sincronizarPreparacoes(pool) {
   await ensurePreparacaoTables(pool)
+  // Corre à segunda às 05:00 (cron-preparacao-calls): prepara as calls desta semana.
   const hoje = lisboa().dia
-  const amanha = lisboa(new Date(Date.now() + 86400000)).dia
-  const fim = lisboa(new Date(Date.now() + DIAS_JANELA * 86400000)).dia
+  const fim = lisboa(new Date(Date.now() + 6 * 86400000)).dia
   const { rows } = await pool.query(
     `SELECT id, inicio, data_limite FROM tarefas WHERE origem_tipo = 'investidor' AND categoria = ANY($1) AND ${ABERTA}
        AND left(COALESCE(inicio, data_limite), 10) BETWEEN $2 AND $3`,
     [Object.keys(CATEGORIAS_CALL_INV), hoje, fim])
-  const res = { total: rows.length, geradas: 0, desatualizadas: 0, erros: 0 }
+  const res = { total: rows.length, geradas: 0, cold_calls: 0, erros: 0 }
   for (const t of rows) {
     try {
       const antes = await lerPrep(pool, t.id)
-      const d = quandoDaTarefa(t).dia
-      // Poupança de tokens: texto pela IA só para as calls de hoje e amanhã (D-1,
-      // SOP 10). As mais distantes ficam com as secções do CRM até à véspera
-      // (antes geravam-se 2 vezes: ao serem marcadas e outra vez na véspera).
-      const p = await prepararCall(pool, t.id, { gerar: d <= amanha })
-      if (p && ['a_gerar', 'aguarda_resumos'].includes(p.estado) && p.hash_gerado !== antes?.hash_gerado) res.geradas++
-      if (p?.estado === 'desatualizado') res.desatualizadas++
+      const p = await prepararCall(pool, t.id, { gerar: true, semanal: true })
+      if (p?.estado === 'cold_call') res.cold_calls++
+      else if (p && ['a_gerar', 'aguarda_resumos'].includes(p.estado) && p.hash_gerado !== antes?.hash_gerado) res.geradas++
     } catch (e) { res.erros++; console.error('[preparacao cron]', t.id, e.message) }
   }
   return res

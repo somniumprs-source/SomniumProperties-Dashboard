@@ -448,7 +448,7 @@ try {
   }
 
   try {
-    const { runFollowUp, runRelatorioDiario, runRelatorioSemanal, runProcuraImoveis } = await import('./src/db/cronJobs.js')
+    const { runRelatorioDiario, runRelatorioSemanal, runProcuraImoveis } = await import('./src/db/cronJobs.js')
     const { startCronJobs } = await import('./src/db/cronJobs.js')
 
     // Endpoint para processar comando de voz (Speech → Claude API → Accao no CRM)
@@ -463,9 +463,6 @@ try {
     })
 
     // Endpoints para execução manual de cron jobs
-    app.post('/api/cron/followup', async (_req, res) => {
-      try { await runFollowUp(); res.json({ ok: true }) } catch (e) { res.status(500).json({ error: e.message }) }
-    })
     app.post('/api/cron/relatorio-diario', async (_req, res) => {
       try { await runRelatorioDiario(); res.json({ ok: true }) } catch (e) { res.status(500).json({ error: e.message }) }
     })
@@ -4611,78 +4608,7 @@ if (gcal && !backgroundJobsDisabled) {
   console.log('[gcal-sync] Auto-sync bidirecional ativo (~15 min)')
 }
 
-// ── Auto-sync Fireflies (a cada 15 min) ──────────────────────
-try {
-  const { isConfigured } = await import('./src/db/firefliesSync.js')
-  if (isConfigured() && backgroundJobsDisabled) skipJob('auto-sync Fireflies')
-  else if (isConfigured()) {
-    const FF_SYNC_INTERVAL = 16 * 60 * 1000
-    let _ffRunning = false
-    async function autoSyncFireflies() {
-      if (_ffRunning) { console.warn('[fireflies] Auto-sync: ainda a correr, skip'); return }
-      _ffRunning = true
-      try {
-        const { syncFireflies } = await import('./src/db/firefliesSync.js')
-        const { pedirAnaliseReuniao } = await import('./src/db/meetingAnalysis.js')
-        const pgPool = (await import('./src/db/pg.js')).default
-
-        const result = await syncFireflies()
-        if (result.created > 0) {
-          console.log(`[fireflies] Auto-sync: ${result.created} novas reuniões importadas`)
-
-          // Auto-analisar e preencher entidades (investidores + consultores)
-          const { rows: novas } = await pgPool.query(
-            "SELECT id, entidade_tipo FROM reunioes WHERE entidade_tipo IN ('investidores','consultores') AND entidade_id IS NOT NULL AND analise_completa IS NULL ORDER BY created_at DESC LIMIT $1",
-            [result.created]
-          )
-          let invFill = 0, consFill = 0
-          const fillResults = await Promise.allSettled(novas.map(r => {
-            if (r.entidade_tipo === 'investidores') return pedirAnaliseReuniao(r.id).then(() => 'inv')
-            if (r.entidade_tipo === 'consultores') return pedirAnaliseReuniao(r.id).then(() => 'cons')
-            return Promise.resolve(null)
-          }))
-          fillResults.forEach((res, i) => {
-            if (res.status === 'fulfilled') {
-              if (res.value === 'inv') invFill++
-              else if (res.value === 'cons') consFill++
-            } else {
-              console.warn(`[fireflies] Auto-fill falhou para ${novas[i]?.id}:`, res.reason?.message)
-            }
-          })
-          if (invFill > 0) console.log(`[fireflies] Auto-fill: ${invFill} investidores actualizados`)
-          if (consFill > 0) console.log(`[fireflies] Auto-fill: ${consFill} consultores actualizados`)
-
-          // Auto-gerar/actualizar Relatorios Semanais Administracao se houver
-          // novas reunioes "Reuniao Semanal" entre as importadas
-          const { rows: novasSemanais } = await pgPool.query(
-            "SELECT 1 FROM reunioes WHERE titulo ILIKE '%reuni%semanal%' AND created_at >= NOW() - INTERVAL '20 minutes' LIMIT 1"
-          )
-          if (novasSemanais.length > 0) {
-            try {
-              const { autoGerarRelatoriosSemanaisPendentes } = await import('./src/db/relatorioSemanalAggregator.js')
-              const rs = await autoGerarRelatoriosSemanaisPendentes()
-              if (rs.criados > 0 || rs.actualizados > 0) {
-                console.log(`[fireflies] Relatorios Semanais: ${rs.criados} criados, ${rs.actualizados} actualizados (~EUR ${rs.custoEur})`)
-              }
-              for (const e of rs.erros) console.warn(`[fireflies] Erro relatorio ${e.semana}: ${e.erro}`)
-            } catch (e) {
-              console.error('[fireflies] Auto-relatorios semanais erro:', e.message)
-            }
-          }
-        }
-      } catch (e) {
-        console.error('[fireflies] Auto-sync erro:', e.message)
-      } finally {
-        _ffRunning = false
-      }
-    }
-    setTimeout(autoSyncFireflies, 60000) // primeiro sync 1 min após arranque
-    setInterval(autoSyncFireflies, FF_SYNC_INTERVAL + Math.random() * 30000) // ~16 min + jitter
-    console.log('[fireflies] Auto-sync ativo (~16 min)')
-  }
-} catch (e) {
-  console.warn('[fireflies] Auto-sync não disponível:', e.message)
-}
+// Auto-sync Fireflies removido a 14/12/2026 (sincronização apagada).
 
 // ════════════════════════════════════════════════════════════════
 // OKRs — Objectivos e Key Results editáveis

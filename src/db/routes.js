@@ -23,6 +23,7 @@ const supabaseStorage = SUPABASE_SERVICE_KEY ? createClient(SUPABASE_URL, SUPABA
 export { supabaseStorage }
 import { Imoveis, Investidores, Consultores, Negocios, Despesas, Tarefas, ConsultorInteracoes, InvestidorInteracoes, DocumentosInvestidor, Visitas, Empreiteiros, Parceiros, getDashboardStats } from './crud.js'
 import pool from './pg.js'
+import { funilSop23, gravarMetas } from './funilInvestidores.js'
 import { agendarPassoImovel, sincronizarTarefaVisita } from './agendaEngine.js'
 import { agendarFollowUpImovelManual, registarFollowUpFeito } from './followUpImovel.js'
 import { lerContactoPessoa, agendarContactoPessoa, registarContactoPessoa, editarContacto, apagarContacto, anotarPessoa, lerContactosDoImovel, juntarImovelAoContacto } from './contactoPessoa.js'
@@ -2066,6 +2067,14 @@ const APLICADORES_IA = {
     total_analisados: pedido.contexto?.total_analisados ?? null,
   }),
 }
+
+// Funil SOP 23 v3.1 e actividade semanal (Dashboard > Comercial > Investidores).
+router.get('/investidores/funil-sop23', async (_req, res) => {
+  try { res.json(await funilSop23(pool)) } catch (e) { res.status(500).json({ error: e.message }) }
+})
+router.put('/metas-comerciais', async (req, res) => {
+  try { res.json(await gravarMetas(pool, req.body?.metas || {}, req.user?.nome || null)) } catch (e) { res.status(400).json({ error: e.message }) }
+})
 
 router.get('/ia-fila/pendentes', async (req, res) => {
   try {

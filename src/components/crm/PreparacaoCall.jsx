@@ -131,6 +131,17 @@ export function PreparacaoDocumento({ prep, onAtualizar, compacto = false }) {
       </div>
 
       <div className="px-4 py-2 space-y-2">
+        {(prep.estado === 'cold_call' || prep.tipo_final === 'cold_call') ? (
+          <Linha rotulo="Cold call">Sem preparação: aplicar o script de cold call (SOP 23, Anexo A).</Linha>
+        ) : c?.versao === 'curta' ? (<>
+          {EM_CURSO.includes(prep.estado) && <div className="flex gap-2 items-center text-xs text-ink-muted mt-2"><Loader2 className="w-3.5 h-3.5 animate-spin" />Em preparação no Mac.</div>}
+          <Linha rotulo="Dito na última call">{Array.isArray(c.dito_ultima_call) && c.dito_ultima_call.length ? <Lista itens={c.dito_ultima_call} /> : 'não registado'}</Linha>
+          <Linha rotulo="O que dizer">{c.abertura || 'não gerada'}</Linha>
+          <Linha rotulo="Falta perguntar">{Array.isArray(c.perguntas) && c.perguntas.length ? <Lista itens={c.perguntas} /> : 'Nada em falta.'}</Linha>
+          {c.proximo_passo && <Linha rotulo="Próximo passo">{c.proximo_passo}</Linha>}
+        </>) : !c && !EM_CURSO.includes(prep.estado) && prep.estado !== 'erro' ? (
+          <Linha rotulo="Preparação">Gerada à segunda às 05:00 para as calls da semana. Usa "Regenerar" para a pedir já.</Linha>
+        ) : (<>
         {prep.tipo_corrigido_em && prep.tipo_origem !== 'manual' && prep.tipo_agendado !== prep.tipo_final && (
           <div className="flex gap-2 items-start text-xs rounded-md bg-warning/10 border border-warning/30 text-warning px-3 py-2 mt-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -152,7 +163,7 @@ export function PreparacaoDocumento({ prep, onAtualizar, compacto = false }) {
           <div className="text-xs rounded-md bg-danger/10 border border-danger/30 text-danger px-3 py-2 mt-2">A IA falhou ({prep.erro || 'sem detalhe'}). O documento mostra só os dados do CRM. Usa "Regenerar" para tentar de novo.</div>
         )}
         {prep.estado === 'desatualizado' && (
-          <div className="text-xs text-ink-muted mt-2">Houve novidades no CRM desde que isto foi gerado. É regenerado na véspera da call, ou já, com "Regenerar".</div>
+          <div className="text-xs text-ink-muted mt-2">Houve novidades no CRM desde que isto foi gerado. É regenerado na segunda às 05:00, ou já, com "Regenerar".</div>
         )}
 
         <Linha rotulo="Tipo de call">
@@ -206,6 +217,7 @@ export function PreparacaoDocumento({ prep, onAtualizar, compacto = false }) {
           </Linha>
         )}
         {correcoes.length > 0 && <Linha rotulo="Correções ao CRM"><Lista itens={correcoes} /></Linha>}
+        </>)}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-line">

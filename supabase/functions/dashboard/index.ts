@@ -9,6 +9,7 @@ import { requireAuth } from "../_shared/auth.ts";
 import { RECORD_RESTRICTED_ROLES } from "../_shared/roles.ts";
 import { resolveOrProvisionUser } from "../_shared/userResolve.ts";
 import pool from "../_shared/pg.ts";
+import { funilSop23 } from "../_shared/funilInvestidores.ts";
 import { alertasClassificacao } from "../_shared/classificacaoInvestidor.ts";
 import { alertasConservacao } from "../_shared/consentimentos.ts";
 import { alertasDocumentosEmpresa } from "../_shared/documentosEmpresa.ts";
@@ -2109,6 +2110,8 @@ app.get("/metricas", async (c: any) => {
     const comCapital = investidores.filter((i) => i.montanteInvestido > 0).length;
     const emParceria = investidores.filter((i) => ESTADOS_PARCERIA.has(i.status));
     const comProposta = investidores.filter((i) => ESTADOS_PROPOSTA_INV.has(i.status)).length;
+    // Funil pelas etapas do SOP 23 v3.1 (14/12/2026), em vez de reunião/proposta/NDA.
+    const funilSop = await funilSop23(pool).catch(() => null);
 
     const capitalCaptado = round2(investidores.reduce((s, i) => s + i.montanteInvestido, 0));
     const investClassif = investidores.filter((i) => i.classificacao.some((c2: string) => ["A", "B"].includes(c2)));
@@ -3158,13 +3161,9 @@ app.get("/metricas", async (c: any) => {
         taxaRealizacao: negocios.length > 0 ? round2(negocios.filter((n) => n.fase === "Vendido").length / negocios.length * 100) : 0,
       },
       pipeline3: {
-        funil: [
-          { label: "Contactos prospetados", value: total },
-          { label: "Reunião realizada", value: comReuniao },
-          { label: "Proposta enviada", value: comProposta },
-          { label: "Contrato / NDA", value: comNDA },
-          { label: "Capital transferido", value: comCapital },
-        ],
+        funil: funilSop
+          ? funilSop.funil.map((e: any) => ({ label: e.label, value: e.value }))
+          : [{ label: "Contacto com sucesso", value: total }, { label: "Parceria (capital entregue)", value: comCapital }],
         capitalCaptado,
         investidoresAtivos: emParceria.length,
         ticketMedio,
