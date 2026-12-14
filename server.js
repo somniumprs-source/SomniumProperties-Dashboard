@@ -4399,17 +4399,6 @@ app.get('/api/tarefas', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
-// SOP-2.1: quem recebeu o link na sessao anterior e nao preencheu a landing page.
-app.get('/api/tarefas/:id/pesquisa-pendentes', async (req, res) => {
-  try {
-    const pgPool = (await import('./src/db/pg.js')).default
-    const { pendentesSegundaMensagem } = await import('./supabase/functions/_shared/pesquisaInvestidores.js')
-    const r = await pendentesSegundaMensagem(pgPool, req.params.id)
-    if (!r) return res.status(404).json({ error: 'Não encontrada' })
-    res.json(r)
-  } catch (e) { res.status(500).json({ error: e.message }) }
-})
-
 app.post('/api/tarefas', async (req, res) => {
   try {
     const pgPool = (await import('./src/db/pg.js')).default
@@ -4448,7 +4437,7 @@ app.put('/api/tarefas/:id', async (req, res) => {
   try {
     const pgPool = (await import('./src/db/pg.js')).default
     const { updateGCalEvent, pushTarefaToGCal } = await import('./src/db/calendarSync.js')
-    const { tarefa, categoria, inicio, fim, funcionario, tempo_horas, regiao, por_aprovar, metricas, d2_enviado_em, d1_confirmado_em } = req.body
+    const { tarefa, categoria, inicio, fim, funcionario, tempo_horas, regiao, por_aprovar, d2_enviado_em, d1_confirmado_em } = req.body
     const status = req.body.status === undefined ? undefined : normalizarEstadoTarefa(req.body.status)
     // Tarefa aberta tem responsável e prazo (auditoria D11): vale o resultado final.
     const { rows: [atual] } = await pgPool.query('SELECT * FROM tarefas WHERE id = $1', [req.params.id])
@@ -4473,8 +4462,6 @@ app.put('/api/tarefas/:id', async (req, res) => {
     if (horas !== undefined) { sets.push(`tempo_horas = $${params.length + 1}`); params.push(horas) }
     // Aprovar uma tarefa criada sozinha (pré-aprovação, migration 0089).
     if (por_aprovar !== undefined) { sets.push(`por_aprovar = $${params.length + 1}`); params.push(!!por_aprovar) }
-    // Números registados na própria tarefa (ex.: Pesquisa de Investidores, SOP-2.1).
-    if (metricas !== undefined) { sets.push(`metricas = $${params.length + 1}`); params.push(metricas ? JSON.stringify(await (await import('./supabase/functions/_shared/pesquisaInvestidores.js')).metricasComPerfis(pgPool, req.params.id, metricas)) : null) }
     // Close Call (SOP 2.3): D-2 enviado e D-1 confirmado, marcados à mão. D-1 só depois de D-2.
     if (d1_confirmado_em && !(d2_enviado_em ?? atual.d2_enviado_em)) return res.status(400).json({ error: 'Marca primeiro o D-2 enviado' })
     if (d2_enviado_em !== undefined) { sets.push(`d2_enviado_em = $${params.length + 1}`); params.push(d2_enviado_em || null) }

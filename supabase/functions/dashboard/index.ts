@@ -2,7 +2,7 @@
 // Traducao mecanica: logica de negocio identica; so muda a camada wrapper (Express req/res -> Hono).
 import { INICIO_CONTAGEM_CONTACTOS, diasContados, horasContadas, ultimoContactoContado, proximoContactoContado } from "../_shared/alertasContacto.js";
 import { createApp } from "../_shared/hono.ts";
-import { pendentesSegundaMensagem, metricasComPerfis, funilLanding } from "../_shared/pesquisaInvestidores.js";
+import { funilLanding } from "../_shared/pesquisaInvestidores.js";
 import { prepararCall, ehCallInvestidor, corrigirTipoCall, CATEGORIAS_CALL_INV } from "../_shared/preparacaoCall.ts";
 import { espelharTarefaContacto } from "../_shared/contactoPessoa.ts";
 import { requireAuth } from "../_shared/auth.ts";
@@ -3265,17 +3265,6 @@ app.get("/tarefas", async (c: any) => {
   }
 });
 
-// SOP-2.1: quem recebeu o link na sessao anterior e nao preencheu a landing page.
-app.get("/tarefas/:id/pesquisa-pendentes", async (c: any) => {
-  try {
-    const r = await pendentesSegundaMensagem(pool, c.req.param("id"));
-    if (!r) return c.json({ error: "Não encontrada" }, 404);
-    return c.json(r);
-  } catch (e: any) {
-    return c.json({ error: e.message }, 500);
-  }
-});
-
 app.post("/tarefas", async (c: any) => {
   try {
     const body = await c.req.json().catch(() => ({}));
@@ -3310,7 +3299,7 @@ app.post("/tarefas", async (c: any) => {
 app.put("/tarefas/:id", async (c: any) => {
   try {
     const body = await c.req.json().catch(() => ({}));
-    const { tarefa, categoria, inicio, fim, funcionario, tempo_horas, regiao, por_aprovar, metricas, d2_enviado_em, d1_confirmado_em } = body;
+    const { tarefa, categoria, inicio, fim, funcionario, tempo_horas, regiao, por_aprovar, d2_enviado_em, d1_confirmado_em } = body;
     const status = body.status === undefined ? undefined : normalizarEstadoTarefa(body.status);
     // Tarefa aberta tem responsável e prazo (auditoria D11): vale o resultado final.
     const { rows: [atual] } = await pool.query("SELECT * FROM tarefas WHERE id = $1", [c.req.param("id")]);
@@ -3336,8 +3325,6 @@ app.put("/tarefas/:id", async (c: any) => {
     if (regiao !== undefined) { sets.push(`regiao = $${params.length + 1}`); params.push(regiao || null); }
     // Aprovar uma tarefa criada sozinha (pré-aprovação, migration 0089).
     if (por_aprovar !== undefined) { sets.push(`por_aprovar = $${params.length + 1}`); params.push(!!por_aprovar); }
-    // Números registados na própria tarefa (ex.: Pesquisa de Investidores, SOP-2.1).
-    if (metricas !== undefined) { sets.push(`metricas = $${params.length + 1}`); params.push(metricas ? JSON.stringify(await metricasComPerfis(pool, c.req.param("id"), metricas)) : null); }
     // Close Call (SOP 2.3): D-2 enviado e D-1 confirmado, marcados à mão. D-1 só depois de D-2.
     if (d1_confirmado_em && !(d2_enviado_em ?? atual.d2_enviado_em)) return c.json({ error: "Marca primeiro o D-2 enviado" }, 400);
     if (d2_enviado_em !== undefined) { sets.push(`d2_enviado_em = $${params.length + 1}`); params.push(d2_enviado_em || null); }
