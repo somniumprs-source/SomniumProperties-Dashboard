@@ -630,6 +630,12 @@ export function DetailPanel({ type, id, onClose, onSave, onNavigate, defaultEdit
       const { negocios, consultores, imoveis, tarefas, timeline, analises, documentos, checklist, interacoes, montante_investido, dados_empresa, titular_capital, objecoes, compromissos, investimentos_atuais, ...rest } = form
       // Remover campos virtuais (prefixo _) que vêm da lista enriquecida e não existem na BD
       const cleanForm = { ...Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('_'))), ...extra }
+      // Listas do perfil editadas à mão: vão como string JSON e só se mudaram.
+      if (type === 'Investidores') {
+        for (const [k, v] of [['objecoes', objecoes], ['compromissos', compromissos], ['investimentos_atuais', investimentos_atuais]]) {
+          if (JSON.stringify(listaJson(v)) !== JSON.stringify(listaJson(data?.[k]))) cleanForm[k] = JSON.stringify(listaJson(v))
+        }
+      }
       // Entrada numa fase de follow-up: a fase, o motivo e a tarefa vão pela
       // porta única do follow-up (abaixo), não por este PUT.
       const followUp = type === 'Imóveis' && entraEmFollowUp(form, data)
@@ -2772,7 +2778,13 @@ function InvestidorEditSections({ data, form, setField }) {
       <EF label="Decisores" field="decisores" form={form} set={setField} />
       <EF label="Contexto relacional" field="contexto_relacional" form={form} set={setField} />
       <EF label="Entrevista Estratégica" field="data_entrevista_estrategica" form={form} set={setField} type="date" />
-      <p className="col-span-2 md:col-span-3 text-xs text-ink-muted">Objeções, compromissos e investimentos atuais vêm das calls e reuniões e geram-se nas sugestões da IA.</p>
+      <ListaPerfilEditor titulo="Investimentos atuais" field="investimentos_atuais" form={form} set={setField}
+        colunas={[{ k: 'descricao', l: 'Descrição', w: 'flex-1' }, { k: 'valor', l: 'Valor (€)', w: 'w-28', type: 'number' }]} />
+      <ListaPerfilEditor titulo="Compromissos" field="compromissos" form={form} set={setField}
+        colunas={[{ k: 'quem', l: 'Quem', w: 'w-32', options: [{ v: 'somnium', l: 'Somnium' }, { v: 'investidor', l: 'Investidor' }] },
+          { k: 'o_que', l: 'O quê', w: 'flex-1' }, { k: 'ate_quando', l: 'Até quando', w: 'w-36', type: 'date' }, { k: 'cumprido', l: 'Cumprido', type: 'checkbox' }]} />
+      <ListaPerfilEditor titulo="Objeções" field="objecoes" form={form} set={setField}
+        colunas={[{ k: 'objecao', l: 'Objeção', w: 'flex-1' }, { k: 'resolvida', l: 'Resolvida', type: 'checkbox' }]} />
     </Section>
 
     {/* 8. Bloqueios — só se já tem dados ou se status sugere */}
@@ -2797,6 +2809,38 @@ function listaJson(v) {
   if (Array.isArray(v)) return v
   if (typeof v === 'string' && v.trim().startsWith('[')) { try { return JSON.parse(v) } catch { return [] } }
   return []
+}
+function ListaPerfilEditor({ titulo, field, form, set, colunas }) {
+  const itens = listaJson(form[field])
+  const upd = (i, k, v) => set(field, itens.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
+  const novo = () => set(field, [...itens, { data: new Date().toISOString().slice(0, 10), origem: 'manual', ...(field === 'compromissos' ? { quem: 'somnium' } : {}) }])
+  const inp = 'px-2 py-1 text-sm border border-line rounded bg-surface text-ink'
+  return (
+    <div className="col-span-2 md:col-span-3">
+      <p className="text-xs text-ink-muted mb-1">{titulo}</p>
+      <div className="space-y-1">
+        {itens.map((x, i) => (
+          <div key={i} className="flex items-center gap-2">
+            {colunas.map(c => c.type === 'checkbox' ? (
+              <label key={c.k} className="flex items-center gap-1 text-xs text-ink-muted whitespace-nowrap">
+                <input type="checkbox" checked={!!x[c.k]} onChange={e => upd(i, c.k, e.target.checked)} />{c.l}
+              </label>
+            ) : c.options ? (
+              <select key={c.k} value={x[c.k] || ''} onChange={e => upd(i, c.k, e.target.value)} className={`${inp} ${c.w || ''}`}>
+                {c.options.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
+              </select>
+            ) : (
+              <input key={c.k} type={c.type || 'text'} placeholder={c.l} value={x[c.k] ?? ''}
+                onChange={e => upd(i, c.k, c.type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value)}
+                className={`${inp} ${c.w || ''} min-w-0`} />
+            ))}
+            <button type="button" onClick={() => set(field, itens.filter((_, j) => j !== i))} className="text-xs text-danger px-1" title="Remover">Remover</button>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={novo} className="mt-1 text-xs text-ink-muted hover:text-ink underline">+ Adicionar</button>
+    </div>
+  )
 }
 function FieldIA({ label, value, info }) {
   return (
