@@ -3186,11 +3186,11 @@ const APLICADORES_IA: Record<string, (pedido: any, texto: string) => Promise<any
 };
 
 // Funil SOP 23 v3.1 e actividade semanal (Dashboard > Comercial > Investidores).
-app.get("/investidores/funil-sop23", async (c: any) => {
+app.get("/funil-sop23", requireModule("crm.investidores"), async (c: any) => {
   try { return c.json(await funilSop23(pool)); }
   catch (e) { return c.json({ error: (e as Error).message }, 500); }
 });
-app.put("/metas-comerciais", async (c: any) => {
+app.put("/metas-comerciais", requireModule("crm.investidores"), async (c: any) => {
   try {
     const body = await c.req.json().catch(() => ({}));
     return c.json(await gravarMetas(pool, body?.metas || {}, getAuditUser().userNome || null));

@@ -2069,7 +2069,7 @@ const APLICADORES_IA = {
 }
 
 // Funil SOP 23 v3.1 e actividade semanal (Dashboard > Comercial > Investidores).
-router.get('/investidores/funil-sop23', async (_req, res) => {
+router.get('/funil-sop23', async (_req, res) => {
   try { res.json(await funilSop23(pool)) } catch (e) { res.status(500).json({ error: e.message }) }
 })
 router.put('/metas-comerciais', async (req, res) => {

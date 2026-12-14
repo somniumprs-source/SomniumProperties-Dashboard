@@ -1,7 +1,7 @@
 /**
  * Funil de investidores pelas etapas do SOP 23 v3.1, estado da carteira,
  * actividade semanal do SOP com metas editáveis e conversão por origem.
- * Dados: GET /api/crm/investidores/funil-sop23. Metas: PUT /api/crm/metas-comerciais.
+ * Dados: GET /api/crm/funil-sop23. Metas: PUT /api/crm/metas-comerciais.
  */
 import { useEffect, useState } from 'react'
 import { Pencil, Check, X } from 'lucide-react'
@@ -34,7 +34,7 @@ export function FunilSop23() {
   const [rascunho, setRascunho] = useState({})
   const [aGravar, setAGravar] = useState(false)
 
-  const carregar = () => apiFetch('/api/crm/investidores/funil-sop23')
+  const carregar = () => apiFetch('/api/crm/funil-sop23')
     .then(r => r.json()).then(j => { if (j.error) throw new Error(j.error); setD(j); setErro(null) })
     .catch(e => setErro(e.message))
   useEffect(() => { carregar() }, [])
