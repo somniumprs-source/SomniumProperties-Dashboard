@@ -183,7 +183,7 @@ export const CLASS_COLOR = { A: 'bg-green-500', B: 'bg-blue-500', C: 'bg-yellow-
 
 // ── Origens ──────────────────────────────────────────────────
 export const ORIGENS_IMOVEIS = ['Idealista', 'Imovirtual', 'Supercasa', 'Consultor', 'Referência', 'Outro']
-export const ORIGENS_INVESTIDORES = ['Landing Page', 'Skool', 'Grupos Whatsapp', 'Referenciação', 'LinkedIn', 'Eventos Networking', 'Outro']
+export const ORIGENS_INVESTIDORES = ['Skool', 'Grupos Whatsapp', 'Referenciação', 'LinkedIn', 'Eventos Networking', 'Outro']
 export const MODELOS_NEGOCIO = ['Wholesaling', 'Fix and Flip', 'CAEP', 'Mediação Imobiliária', 'Consultoria/Assessoria']
 
 // ── Despesas — Categorias ────────────────────────────────────

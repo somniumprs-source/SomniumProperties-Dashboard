@@ -1951,7 +1951,7 @@ const FIELD_DEFS = {
     { key: 'status', label: 'Status', type: 'select', options: (form) => invStatusFor(form.tipo_principal) },
     { key: 'follow_up_meses', label: 'Prazo Follow Up (meses)', type: 'select', options: ['1','3','6'] },
     { key: 'classificacao', label: 'Classificação', type: 'select', options: ['A','B','C','D'] },
-    { key: 'origem', label: 'Origem', type: 'select', options: ['Landing Page','Skool','Grupos Whatsapp','Referenciação','LinkedIn','Eventos Networking','Outro'] },
+    { key: 'origem', label: 'Origem', type: 'select', options: ['Skool','Grupos Whatsapp','Referenciação','LinkedIn','Eventos Networking','Outro'] },
     { key: 'landing_enviada_em', label: 'Landing page enviada em', type: 'date' },
     { key: 'landing_onde', label: 'Onde foi encontrado (grupo / publicação)', type: 'text' },
     { key: 'landing_perfil', label: 'Link do perfil', type: 'text' },

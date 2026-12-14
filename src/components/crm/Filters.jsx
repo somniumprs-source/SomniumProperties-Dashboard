@@ -70,7 +70,7 @@ export function Filters({ tab, filters, onChange, regiao }) {
         </select>
         <select value={filters.origem ?? ''} onChange={e => set('origem', e.target.value)} className={selectClass}>
           <option value="">Todas as origens</option>
-          {['Landing Page','Skool','Grupos Whatsapp','Referenciação','LinkedIn','Eventos Networking','Outro'].map(o =>
+          {['Skool','Grupos Whatsapp','Referenciação','LinkedIn','Eventos Networking','Outro'].map(o =>
             <option key={o} value={o}>{o}</option>
           )}
         </select>

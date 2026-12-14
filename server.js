@@ -351,7 +351,6 @@ try {
               capital_max: capitalNum,
               roi_investidor: retornoNum,
               roi_anualizado_investidor: roiNum,
-              origem: 'Landing Page',
               status: rows[0].status, // mantém status existente
               data_ultimo_contacto: today,
             })
@@ -364,7 +363,6 @@ try {
             email,
             telemovel: telemovel || null,
             status: 'Por contactar',
-            origem: 'Landing Page',
             capital_min: capitalNum,
             capital_max: capitalNum,
             roi_investidor: retornoNum,

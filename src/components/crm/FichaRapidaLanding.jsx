@@ -1,14 +1,15 @@
 import { useState, useEffect } from 'react'
 import { apiFetch } from '../../lib/api.js'
 import { confirmar } from '../ui/ConfirmDialog.jsx'
-import { INV_ESTADO_LANDING } from '../../constants.js'
+import { INV_ESTADO_LANDING, ORIGENS_INVESTIDORES } from '../../constants.js'
 import { nomesCorrespondem } from '../../../supabase/functions/_shared/pesquisaInvestidores.js'
 
 // SOP-2.1: Ficha Rápida em lote. Uma linha por pessoa a quem foi enviada a
 // mensagem com o link da landing page; um só "Criar" para todas. Cada linha
 // cria um investidor em "Enviada mensagem landing page".
 const inputClass = 'w-full px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-2 focus:ring-accent/40'
-const CANAIS = ['Skool', 'Grupos Whatsapp']
+// Canal onde se conheceu o investidor = origem (a landing é etapa, não origem).
+const CANAIS = ORIGENS_INVESTIDORES
 const vazia = () => ({ nome: '', canal: '', onde: '', contacto: '' })
 const hojeISO = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' })
 const pareceTelemovel = (s) => /^[+\d\s()-]{9,}$/.test(s)

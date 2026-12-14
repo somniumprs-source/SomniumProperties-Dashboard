@@ -109,7 +109,7 @@ export function tipoChamada(dados) {
   const status = String(dados?.investidor?.status || '').trim()
   if (status === 'Por contactar') return 'discovery'
   if (status === 'Follow Up' || status === 'Aguardar Oportunidades') return 'recontacto'
-  if (dados?.investidor?.origem === 'Landing Page' && !temConversa(dados)) return 'discovery'
+  if (status === 'Enviada mensagem landing page' && !temConversa(dados)) return 'discovery'
   return 'fora_sop23'
 }
 
