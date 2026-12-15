@@ -169,7 +169,7 @@ function createCRUD(table: string, { searchFields = ["nome"], defaultSort = "cre
           if (table === "investidores" && k === "tipo_principal") {
             // Também aceita o formato antigo (string simples, ex: 'Passivo').
             params.push(`%"${v}"%`, v);
-            whereParts.push(`(tipo_principal LIKE $${params.length - 1} OR tipo_principal = $${params.length})`);
+            whereParts.push(`(tipo_principal LIKE $${params.length - 1} OR tipo_principal = $${params.length} OR tipo_principal IS NULL OR tipo_principal IN ('', '[]'))`);
             continue;
           }
           params.push(v);

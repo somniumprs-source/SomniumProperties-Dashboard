@@ -2678,7 +2678,7 @@ function InvestidorEditSections({ data, form, setField }) {
         <EF label="Prazo Follow Up (meses)" field="follow_up_meses" form={form} set={setField} type="select" options={['1','3','6']} />
       )}
       {form.status === 'Descartado' && (
-        <EF label="Motivo do descarte *" field="motivo_inatividade" form={form} set={setField} />
+        <EF label="Motivo de Descarte *" field="motivo_inatividade" form={form} set={setField} />
       )}
       <div>
         <p className="text-xs text-ink-muted">Classificação</p>

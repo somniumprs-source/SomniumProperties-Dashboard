@@ -53,9 +53,10 @@ function parseTipoPrincipalArr(raw) {
   if (Array.isArray(raw)) return raw
   try { const v = JSON.parse(raw); return Array.isArray(v) ? v : [raw] } catch { return [raw] }
 }
+// Sem tipo (ainda não qualificado) aparece nas duas abas (15/12/2026).
 function tipoPrincipalIncludes(raw, val) {
   const arr = parseTipoPrincipalArr(raw)
-  return arr.length > 0 ? arr.includes(val) : val === 'Passivo'
+  return arr.length > 0 ? arr.includes(val) : true
 }
 // Área de atuação de um investidor ativo: 'AMP' (Porto) e/ou 'Coimbra'.
 // Junta regioes_preferidas e localizacao_preferida (distritos), que nalguns
@@ -632,7 +633,8 @@ export function CRM() {
     queryFn: async () => {
       // Geral (regiaoActiva = null) é válido — backend devolve sem filtro.
       // base_legal (RGPD) não é coluna: filtra-se no fim, a partir de /bases-legais.
-      const { base_legal: filtroBaseLegal, ...filtrosApi } = effectiveFilters
+      // landing_enviada (data do envio da landing, SOP-2.1) também se filtra no fim.
+      const { base_legal: filtroBaseLegal, landing_enviada: filtroLanding, ...filtrosApi } = effectiveFilters
       let items
       if (search) {
         const params = new URLSearchParams({ search })
@@ -664,6 +666,9 @@ export function CRM() {
       if (filtroBaseLegal && (tab === 'Investidores' || tab === 'Consultores')) {
         const mapa = await apiFetchJson(`/api/crm/${tab === 'Investidores' ? 'investidores' : 'consultores'}/bases-legais`)
         items = items.filter(i => (mapa[i.id] || 'sem') === filtroBaseLegal)
+      }
+      if (filtroLanding && tab === 'Investidores') {
+        items = items.filter(i => String(i.landing_enviada_em || '').slice(0, 10) === filtroLanding)
       }
       return { items, total: items.length }
     },
@@ -1008,11 +1013,6 @@ export function CRM() {
     // isolação regional e (nos imóveis) a sequência de REF Interna.
     if (isNew && TABS_REGIONAIS.has(tab) && !(item.regiao || regiaoActiva)) {
       toast('Escolhe Coimbra ou AMP antes de criar — em "Geral" não é possível atribuir região ao novo registo', 'error')
-      return
-    }
-    // Sem tipo, o investidor ficava fora das abas Passivo e Ativo.
-    if (tab === 'Investidores' && parseTipoPrincipalArr(item.tipo_principal).length === 0) {
-      toast('Escolhe o Tipo de Investidor (Ativo e/ou Passivo) antes de guardar', 'error')
       return
     }
     try {
@@ -1947,7 +1947,7 @@ const FIELD_DEFS = {
   'Investidores': [
     { key: 'nome', label: 'Nome', type: 'text', required: true },
     { key: 'ref_investidor', label: 'REF Investidor', type: 'text' },
-    { key: 'tipo_principal', label: 'Tipo de Investidor', type: 'multiselect', options: ['Ativo','Passivo'], required: true },
+    { key: 'tipo_principal', label: 'Tipo de Investidor', type: 'multiselect', options: ['Ativo','Passivo'] },
     { key: 'status', label: 'Status', type: 'select', options: (form) => invStatusFor(form.tipo_principal) },
     { key: 'follow_up_meses', label: 'Prazo Follow Up (meses)', type: 'select', options: ['1','3','6'] },
     { key: 'classificacao', label: 'Classificação', type: 'select', options: ['A','B','C','D'] },

@@ -70,8 +70,8 @@ export function FichaRapidaLanding({ regiao, tipo = 'Passivo', onCriados, onCanc
       const body = {
         nome: l.nome.trim(),
         status: INV_ESTADO_LANDING,
-        // Sem tipo não aparece em nenhuma aba: fica o da aba aberta (Passivos/Ativos).
-        tipo_principal: JSON.stringify([tipo]),
+        // Sem tipo (15/12/2026): só se sabe depois da qualificação (SOP-2.2).
+        // Sem tipo aparece nas duas abas (Passivos e Ativos).
         origem: l.canal || canalBase,
         landing_enviada_em: data,
         landing_onde: (l.onde || ondeBase).trim() || null,
@@ -99,7 +99,7 @@ export function FichaRapidaLanding({ regiao, tipo = 'Passivo', onCriados, onCanc
         <h2 className="text-sm font-semibold text-ink">Nova Ficha Rápida · envios da landing page</h2>
         <button type="button" onClick={onMostrarTodos} className="text-xs text-ink hover:underline whitespace-nowrap">Mostrar todos os campos (1 investidor)</button>
       </div>
-      <p className="text-xs text-ink-muted mb-4">Um nome por linha. Todos entram em <b>{INV_ESTADO_LANDING}</b>, como investidores {tipo === 'Ativo' ? 'ativos' : 'passivos'}. Canal e onde em branco usam os valores por defeito.</p>
+      <p className="text-xs text-ink-muted mb-4">Um nome por linha. Todos entram em <b>{INV_ESTADO_LANDING}</b>, sem tipo de investidor (define-se na qualificação). Canal e onde em branco usam os valores por defeito.</p>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4 p-3 rounded-lg bg-surface">
         <div><label className="block text-xs text-ink-muted mb-1">Data do envio</label>
