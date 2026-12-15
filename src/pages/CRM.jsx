@@ -1979,7 +1979,7 @@ const FIELD_DEFS = {
     { key: 'data_proxima_acao', label: 'Data Próxima Ação', type: 'date' },
     { key: 'proxima_acao', label: 'Próxima Ação', type: 'text' },
     { key: 'motivo_nao_aprovacao', label: 'Motivo Não Aprovação', type: 'text' },
-    { key: 'motivo_inatividade', label: 'Motivo Inatividade / Descarte', type: 'text' },
+    { key: 'motivo_inatividade', label: 'Motivo de Descarte', type: 'text' },
   ],
   'Consultores': [
     { key: 'nome', label: 'Nome', type: 'text', required: true },
