@@ -2729,6 +2729,14 @@ function InvestidorEditSections({ data, form, setField }) {
       <Toggle label="NDA Assinado" field="nda_assinado" form={form} set={setField} />
     </Section>
 
+    {/* Notas livres (SOP-2.1: quem referenciou um investidor que já existia) */}
+    <Section icon={ClipboardList} title="Notas" fields={['notas']} form={form} defaultOpen>
+      <div className="col-span-2 md:col-span-3">
+        <textarea value={form.notas || ''} onChange={e => setField('notas', e.target.value)} rows={4}
+          className="w-full px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-2 focus:ring-yellow-300" />
+      </div>
+    </Section>
+
     {/* 5. Timeline */}
     <Section icon={Calendar} title="Datas" fields={sec.timeline} form={form} defaultOpen>
       {/* Automáticos (BD): 1ª/última chamada com sucesso e próximo contacto agendado */}
@@ -2984,6 +2992,12 @@ function InvestidorReadSections({ data, ia = {} }) {
       <Field label="Pref. Contacto" value={data.preferencia_contacto} />
       <Field label="NDA" value={data.nda_assinado ? '✓ Assinado' : 'Não'} />
     </Section>
+
+    {data.notas && (
+      <Section icon={ClipboardList} title="Notas" fields={['notas']} form={data} defaultOpen>
+        <p className="col-span-2 md:col-span-3 text-sm text-ink whitespace-pre-wrap">{data.notas}</p>
+      </Section>
+    )}
 
     {/* 5. Timeline */}
     <Section icon={Calendar} title="Datas" fields={sec.timeline} form={data} defaultOpen>
