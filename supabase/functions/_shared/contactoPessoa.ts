@@ -351,6 +351,14 @@ async function registarContactoPessoaTx(pool, tipo, id, {
   if (COM_FINALIDADE.includes(tipo)) { cols.push('finalidade'); vals.push(['discovery', 'cold_call'].includes(finalidade) ? finalidade : 'follow_up') }
   await pool.query(`INSERT INTO ${cfg.interacoes} (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')})`, vals)
 
+  // Data do primeiro contacto = dia da primeira chamada com sucesso (SOP-2.2 v1.6,
+  // 15/12/2026). Não se grava ao criar a ficha nem ao preencher a landing page.
+  if (tipo === 'investidor' && !semSucesso && canal === 'Chamada') {
+    const dia = new Date(feitoEm).toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' })
+    await pool.query(`UPDATE investidores SET data_primeiro_contacto = $2
+      WHERE id = $1 AND (NULLIF(data_primeiro_contacto, '') IS NULL OR left(data_primeiro_contacto, 10) > $2)`, [id, dia])
+  }
+
   if (idsTratados.length) {
     await pool.query('UPDATE contacto_assuntos SET origem = $1, origem_id = $2 WHERE id = ANY($3)', [cfg.origem, interacaoId, idsTratados])
   }

@@ -211,8 +211,7 @@ function createCRUD(table, { searchFields = ['nome'], defaultSort = 'created_at 
 
       // Auto-fill dates on create
       if (table === 'imoveis' && !data.data_adicionado) data.data_adicionado = today
-      // "Enviada mensagem landing page" ainda não é contacto (só conta contacto com sucesso).
-      if (table === 'investidores' && !data.data_primeiro_contacto && data.status !== 'Enviada mensagem landing page') data.data_primeiro_contacto = today
+      // data_primeiro_contacto: só na primeira chamada com sucesso (contactoPessoa).
       if (table === 'consultores' && !data.data_inicio) data.data_inicio = today
       if (table === 'negocios' && !data.data) data.data = today
 
