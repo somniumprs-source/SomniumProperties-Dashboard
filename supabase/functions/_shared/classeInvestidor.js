@@ -118,13 +118,28 @@ export function classeDoTotal(total) {
   throw new ErroClassificacao(`Total sem classe: ${total}`)
 }
 
+// Investidor só ativo (tipo_principal com Ativo e sem Passivo): a Expectativa
+// não se aplica (divisão 50/50 é do passivo). Decisão de 15/12/2026 (SOP-2.2 v1.6):
+// pontua 4 critérios (0 a 8) e a soma é convertida para 0–10 (×10/8, arredondado),
+// para a tabela de classes ser a mesma para todos.
+export function perfilAtivo(inv) {
+  let t = inv?.tipo_principal
+  if (typeof t === 'string') { try { t = JSON.parse(t) } catch { t = [t] } }
+  const tipos = (Array.isArray(t) ? t : [t]).map((x) => String(x || '').toLowerCase())
+  return tipos.includes('ativo') && !tipos.includes('passivo')
+}
+export const chavesDoPerfil = (ativo) => (ativo ? CHAVES_DISCOVERY.filter((k) => k !== 'expectativa') : CHAVES_DISCOVERY)
+export const converterParaDez = (soma, ativo) => (ativo ? Math.round((soma * 10) / (chavesDoPerfil(true).length * 2)) : soma)
+
 // notas: { capital: 0..2, ... } ou { capital: { nota: 0..2, ... }, ... }.
-// Devolve { notas, total, classe, em_falta }. Com algum critério em falta,
-// total e classe ficam null. Nota fora de 0..2 lança ErroClassificacao.
-export function calcularClasseDiscovery(notas = {}) {
+// opcoes.ativo: investidor só ativo (ver perfilAtivo). Devolve { notas, total,
+// total_bruto, classe, em_falta }; total é sempre de 0 a 10. Com algum critério
+// em falta, total e classe ficam null. Nota fora de 0..2 lança ErroClassificacao.
+export function calcularClasseDiscovery(notas = {}, { ativo = false } = {}) {
+  const chaves = chavesDoPerfil(ativo)
   const limpas = {}
   const emFalta = []
-  for (const k of CHAVES_DISCOVERY) {
+  for (const k of chaves) {
     const bruto = notas?.[k]
     const valor = bruto && typeof bruto === 'object' ? bruto.nota : bruto
     let n = normalizarNota(valor, k)
@@ -136,14 +151,15 @@ export function calcularClasseDiscovery(notas = {}) {
     // Classe provisória (só indicativa, não grava): com 1 ou 2 critérios em falta, o intervalo possível.
     let provisoria = null
     if (emFalta.length <= 2) {
-      const parcial = CHAVES_DISCOVERY.reduce((s, k) => s + (limpas[k] ?? 0), 0)
-      const min = classeDoTotal(parcial), max = classeDoTotal(parcial + emFalta.length * 2)
+      const parcial = chaves.reduce((s, k) => s + (limpas[k] ?? 0), 0)
+      const min = classeDoTotal(converterParaDez(parcial, ativo)), max = classeDoTotal(converterParaDez(parcial + emFalta.length * 2, ativo))
       provisoria = { parcial, min, max, texto: min === max ? min : `${max} a ${min}` }
     }
-    return { notas: limpas, total: null, classe: null, em_falta: emFalta, provisoria }
+    return { notas: limpas, total: null, total_bruto: null, classe: null, em_falta: emFalta, provisoria, ativo }
   }
-  const total = CHAVES_DISCOVERY.reduce((s, k) => s + limpas[k], 0)
-  return { notas: limpas, total, classe: classeDoTotal(total), em_falta: [] }
+  const soma = chaves.reduce((s, k) => s + limpas[k], 0)
+  const total = converterParaDez(soma, ativo)
+  return { notas: limpas, total, total_bruto: soma, classe: classeDoTotal(total), em_falta: [], ativo }
 }
 
 // Pode ser apresentado a oportunidades? Qualquer classe definitiva (14/12/2026).

@@ -150,3 +150,24 @@ test('14/12/2026: sem teste de compromisso, Aguardar Oportunidades não é bloqu
   assert.doesNotThrow(() => validarEntradaAguardar(body, { status: 'Follow Up' }))
   assert.doesNotThrow(() => validarEntradaAguardar(body, { status: 'Por contactar', teste_compromisso: 'recusado' }))
 })
+
+// Investidor só ativo (15/12/2026, SOP-2.2 v1.6): sem Expectativa, 0–8 convertido para 0–10.
+import { perfilAtivo } from '../supabase/functions/_shared/classeInvestidor.js'
+test('perfil ativo: só com Ativo e sem Passivo', () => {
+  assert.equal(perfilAtivo({ tipo_principal: '["Ativo"]' }), true)
+  assert.equal(perfilAtivo({ tipo_principal: 'Ativo' }), true)
+  assert.equal(perfilAtivo({ tipo_principal: '["Ativo","Passivo"]' }), false)
+  assert.equal(perfilAtivo({ tipo_principal: '["Passivo"]' }), false)
+  assert.equal(perfilAtivo({ tipo_principal: null }), false)
+})
+test('ativo: Expectativa não conta e a soma 0–8 converte para 0–10', () => {
+  const base = { capital: 0, objetivo_urgencia: 0, perfil: 0, decisor: 0 }
+  const esperado = { 0: [0, 'D'], 3: [4, 'D'], 4: [5, 'C'], 5: [6, 'C'], 6: [8, 'B'], 7: [9, 'A'], 8: [10, 'A'] }
+  for (const [soma, [total, classe]] of Object.entries(esperado)) {
+    const notas = { ...base }; let resto = Number(soma)
+    for (const k of Object.keys(notas)) { const n = Math.min(2, resto); notas[k] = n; resto -= n }
+    const r = calcularClasseDiscovery({ ...notas, expectativa: 0 }, { ativo: true })
+    assert.equal(r.total, total, `soma ${soma}`); assert.equal(r.classe, classe, `soma ${soma}`); assert.equal(r.total_bruto, Number(soma))
+  }
+  assert.deepEqual(calcularClasseDiscovery({ capital: 2 }, { ativo: true }).em_falta, ['objetivo_urgencia', 'perfil', 'decisor'])
+})

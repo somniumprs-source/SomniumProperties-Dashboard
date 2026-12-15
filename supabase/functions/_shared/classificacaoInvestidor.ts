@@ -13,7 +13,7 @@
 
 import {
   VERSAO_SCORECARD, scorecardDesatualizado,
-  CRITERIOS_DISCOVERY, CHAVES_DISCOVERY, calcularClasseDiscovery, validarDecisao, validacaoAtrasada,
+  CRITERIOS_DISCOVERY, CHAVES_DISCOVERY, calcularClasseDiscovery, perfilAtivo, validarDecisao, validacaoAtrasada,
   temApresentacaoMarcada, precisaDesmarcarApresentacao, ehTarefaApresentacao,
   STATUS_CLASSE_PROPOSTA, ORIGEM_DISCOVERY, PRAZO_VALIDACAO_HORAS, ErroClassificacao, fundirScorecard,
 } from "./classeInvestidor.js"
@@ -72,6 +72,7 @@ export async function lerClassificacaoInvestidor(pool, investidorId) {
   const tarefas = (await tarefasApresentacao(pool, [inv]))[inv.id] || []
   return {
     criterios: CRITERIOS_DISCOVERY,
+    perfil_ativo: perfilAtivo(inv),
     migracao_aplicada: temColunas(inv),
     nome: inv.nome,
     status: inv.status,
@@ -110,7 +111,7 @@ export async function lerClassificacaoInvestidor(pool, investidorId) {
 // Aplica o scorecard ao investidor. Com os 6 critérios a classe fica definida
 // (automática, sem validação); incompleto, a classe anterior mantém-se.
 async function aplicarScorecard(pool, inv, scorecard, { por, origem, descricao, fonteTipo, fonteId }) {
-  const calc = calcularClasseDiscovery(scorecard)
+  const calc = calcularClasseDiscovery(scorecard, { ativo: perfilAtivo(inv) })
   const now = agora()
   if (!calc.classe) {
     await pool.query(`UPDATE investidores SET scorecard_discovery = $2, pontuacao_discovery = NULL, updated_at = $3 WHERE id = $1`,
@@ -130,7 +131,7 @@ async function aplicarScorecard(pool, inv, scorecard, { por, origem, descricao, 
     `INSERT INTO classificacao_historico (id, investidor_id, classificacao_anterior, classificacao_nova, pontuacao_anterior, pontuacao_nova, motivo, tipo, autor, created_at)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
     [crypto.randomUUID(), inv.id, antes, calc.classe, inv.pontuacao_discovery ?? null, calc.total,
-      `${descricao || 'Scorecard'}: ${calc.total}/12, classe ${calc.classe}${antes && antes !== calc.classe ? ` (era ${antes})` : ''}${fonteTipo ? ` [${fonteTipo}${fonteId ? `:${fonteId}` : ''}]` : ''}`,
+      `${descricao || 'Scorecard'}: ${calc.total}/10, classe ${calc.classe}${antes && antes !== calc.classe ? ` (era ${antes})` : ''}${fonteTipo ? ` [${fonteTipo}${fonteId ? `:${fonteId}` : ''}]` : ''}`,
       origem === 'manual' ? 'scorecard_manual' : 'automatica', por || (origem === 'manual' ? 'utilizador' : 'IA'), now])
   const tarefas = (await tarefasApresentacao(pool, [inv]))[inv.id] || []
   const depois = { ...inv, classificacao: calc.classe, classificacao_estado: 'validada', classificacao_origem: ORIGEM_DISCOVERY }
@@ -153,13 +154,13 @@ export async function classificarAutomaticamente(pool, investidorId, notas, font
     const { scorecard, alterados } = fundirScorecard(anterior, notas || {}, { data: fonte.data, tipo: fonte.tipo, id: fonte.id, descricao: fonte.descricao })
     if (!alterados.length && json(inv.scorecard_discovery)) {
       // Nada novo: a classe mantém-se, mas regista-se no histórico que este contacto a confirmou (com os 6 critérios).
-      const calc = calcularClasseDiscovery(scorecard)
+      const calc = calcularClasseDiscovery(scorecard, { ativo: perfilAtivo(inv) })
       if (calc.classe && fonte.descricao) {
         await pool.query(
           `INSERT INTO classificacao_historico (id, investidor_id, classificacao_anterior, classificacao_nova, pontuacao_anterior, pontuacao_nova, motivo, tipo, autor, created_at)
            VALUES ($1,$2,$3,$4,$5,$6,$7,'automatica','IA',$8)`,
           [crypto.randomUUID(), inv.id, inv.classificacao || null, calc.classe, inv.pontuacao_discovery ?? null, calc.total,
-            `${fonte.descricao}: sem prova nova, mantém ${calc.total}/12, classe ${calc.classe}`, agora()])
+            `${fonte.descricao}: sem prova nova, mantém ${calc.total}/10, classe ${calc.classe}`, agora()])
       }
       return { aplicado: !!calc.classe, classe: calc.classe, total: calc.total, alterados: [] }
     }
@@ -185,7 +186,7 @@ export async function guardarScorecardDiscovery(pool, investidorId, body, user) 
     const { rows: [inv] } = await pool.query('SELECT * FROM investidores WHERE id = $1', [investidorId])
     if (!inv) throw new ErroClassificacao('Investidor não encontrado')
     if (!temColunas(inv)) throw new ErroMigracao(MIGRACAO)
-    const calc = calcularClasseDiscovery(body?.notas || {})
+    const calc = calcularClasseDiscovery(body?.notas || {}, { ativo: perfilAtivo(inv) })
     const sugestoes = await sugestoesPendentes(pool, investidorId)
     const anterior = json(inv.scorecard_discovery) || {}
     const autor = autorDe(user)
@@ -195,7 +196,7 @@ export async function guardarScorecardDiscovery(pool, investidorId, body, user) 
     for (const k of CHAVES_DISCOVERY) {
       const n = calc.notas[k]
       const ant = anterior[k]
-      if (n === null) continue
+      if (n == null) continue
       if (ant && ant.nota === n) scorecard[k] = { ...ant }
       else scorecard[k] = { nota: n, origem: 'manual', data: hoje, fonte: `Manual (${autor || 'utilizador'})` }
     }

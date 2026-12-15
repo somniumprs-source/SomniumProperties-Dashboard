@@ -54,7 +54,9 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
   }, [investidorId, toast])
   useEffect(() => { carregar() }, [carregar])
 
-  const calc = useMemo(() => { try { return calcularClasseDiscovery(notas) } catch { return null } }, [notas])
+  const ativo = !!d?.perfil_ativo
+  const criterios = useMemo(() => CRITERIOS_DISCOVERY.filter(c => !(ativo && c.chave === 'expectativa')), [ativo])
+  const calc = useMemo(() => { try { return calcularClasseDiscovery(notas, { ativo }) } catch { return null } }, [notas, ativo])
 
   if (!d) return <div className="text-sm text-ink-muted">A carregar…</div>
 
@@ -131,20 +133,20 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
           <div>
             <h3 className="text-sm font-bold text-ink">Scorecard de qualificação</h3>
             <p className="text-xs text-ink-muted">
-              SOP 23 v3.1, 4.4: 6 critérios de 0 a 2, acumulados entre contactos (calls gravadas e reuniões). Cada nota mostra de que contacto veio; podes corrigir à mão. A Expectativa vale 1 enquanto a gama interna não estiver definida.
+              SOP-2.2: 5 critérios de 0 a 2, acumulados entre contactos (calls gravadas e reuniões). Cada nota mostra de que contacto veio; podes corrigir à mão. A Expectativa vale 1 enquanto a gama interna não estiver definida.{ativo ? ' Investidor ativo: a Expectativa não conta; 4 critérios (0 a 8) convertidos para 0 a 10.' : ''}
             </p>
           </div>
           <div className="text-right">
             <p className="text-2xl font-semibold num text-ink">{calc?.total ?? '—'}<span className="text-sm text-ink-muted">/{PONTUACAO_MAX_DISCOVERY}</span></p>
-            <p className="text-[11px] text-ink-muted">{calc?.classe ? <>Classe: <ClassePill classe={calc.classe} /></> : `Faltam ${calc?.em_falta.length ?? CRITERIOS_DISCOVERY.length} critério(s)`}</p>
+            <p className="text-[11px] text-ink-muted">{calc?.classe ? <>Classe: <ClassePill classe={calc.classe} /></> : `Faltam ${calc?.em_falta.length ?? criterios.length} critério(s)`}</p>
             {calc?.provisoria && (
-              <p className="text-[11px] text-warning mt-0.5">Provisória: classe {calc.provisoria.texto} ({calc.provisoria.parcial} pts com {CRITERIOS_DISCOVERY.length - calc.em_falta.length}/{CRITERIOS_DISCOVERY.length})</p>
+              <p className="text-[11px] text-warning mt-0.5">Provisória: classe {calc.provisoria.texto} ({calc.provisoria.parcial} pts com {criterios.length - calc.em_falta.length}/{criterios.length})</p>
             )}
           </div>
         </div>
 
         <div className="space-y-2">
-          {CRITERIOS_DISCOVERY.map(c => {
+          {criterios.map(c => {
             const s = d.sugestoes_ia?.[c.chave]
             const gravado = d.scorecard?.[c.chave]
             const evid = gravado?.origem && gravado.origem !== 'manual' && gravado.evidencia ? gravado : null
@@ -195,7 +197,7 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
         </label>
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <p className="text-[11px] text-ink-muted">
-            {calc?.classe ? `Ao guardar, a classe ${calc.classe} fica definida logo (sem validação) e entra no histórico.` : `Sem os ${CRITERIOS_DISCOVERY.length} critérios não há classe.`}
+            {calc?.classe ? `Ao guardar, a classe ${calc.classe} fica definida logo (sem validação) e entra no histórico.` : `Sem os ${criterios.length} critérios não há classe.`}
           </p>
           <button type="button" onClick={guardar} disabled={busy || !d.migracao_aplicada}
             className="px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-accent-foreground hover:brightness-[1.04] disabled:opacity-50">
