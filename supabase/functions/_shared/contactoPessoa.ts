@@ -28,7 +28,9 @@ export const CANAIS_CONTACTO = ['Chamada', 'WhatsApp', 'Email', 'Reunião']
 export const RESULTADOS_CONTACTO = ['Feito', 'Sem sucesso']
 
 // Tipo do contacto: decide a categoria e o título da tarefa na Agenda.
-export const TIPOS_CONTACTO = { cold_call: 'Cold Call', discovery_call: 'Discovery Call', follow_up: 'Follow-up' }
+export const TIPOS_CONTACTO = { cold_call: 'Cold Call', discovery_call: 'Discovery Call', follow_up: 'Follow-up', oportunidade: 'Chamada de Oportunidade', close_call: 'Close Call' }
+// Só os investidores têm Chamada de Oportunidade e Close Call (SOP-2.3, 16/12/2026).
+const tipoValido = (cfg, t) => !!TIPOS_CONTACTO[t] && !!cfg?.categorias?.[t]
 // Quem tem finalidade (Discovery / Follow Up) no contacto feito.
 const COM_FINALIDADE = ['consultor', 'investidor']
 
@@ -46,7 +48,8 @@ const PESSOAS = {
     tabela: 'investidores', interacoes: 'investidor_interacoes', fk: 'investidor_id', origem: 'investidor_interacao',
     espelho: 'data_proxima_acao', fase: 'status', fasesFollowUp: ['Follow Up'],
     tipoPorFase: { 'Por contactar': 'discovery_call' },
-    categorias: { cold_call: 'Cold Call a Investidores', discovery_call: 'Cold Call a Investidores', follow_up: 'Follow-up de Investidores' },
+    categorias: { cold_call: 'Cold Call a Investidores', discovery_call: 'Cold Call a Investidores', follow_up: 'Follow-up de Investidores',
+      oportunidade: 'Chamada de Oportunidade a Investidores', close_call: 'Apresentação de Negócio a Investidores' },
   },
   parceiro: {
     tabela: 'parceiros', interacoes: 'parceiro_interacoes', fk: 'parceiro_id', origem: 'parceiro_interacao',
@@ -134,12 +137,12 @@ async function juntarAssuntos(pool, origem, origemId, assuntos) {
 async function afinarTarefa(pool, p, tarefaId, data, tipoContacto = null) {
   const assuntos = await assuntosDe(pool, 'tarefa', [tarefaId])
   const imoveis = assuntos.filter(a => a.imovel_id)
-  let tipo = TIPOS_CONTACTO[tipoContacto] ? tipoContacto : null
+  let tipo = tipoValido(p.cfg, tipoContacto) ? tipoContacto : null
   if (!tipo) {
     const { rows: [t] } = await pool.query('SELECT categoria FROM tarefas WHERE id = $1', [tarefaId])
     tipo = tipoDaCategoria(p.cfg, t?.categoria) || tipoPadrao(p.cfg, p.fase)
   }
-  if (imoveis.length && !TIPOS_CONTACTO[tipoContacto]) tipo = 'follow_up'
+  if (imoveis.length && !tipoValido(p.cfg, tipoContacto)) tipo = 'follow_up'
   const categoria = p.cfg.categorias[tipo]
   const titulo = `${TIPOS_CONTACTO[tipo]} — ${p.nome || 'Sem nome'}${imoveis.length ? ` (${imoveis.map(a => a.imovel_nome || 'Imóvel').join(', ')})` : ''}`
   await pool.query(
@@ -174,7 +177,7 @@ async function sincronizarTarefaFeita(pool, p, interacaoId, { criar = true, user
   const campo = `contacto:${interacaoId}`
   const { rows: [x] } = await pool.query(`SELECT * FROM ${cfg.interacoes} WHERE id = $1`, [interacaoId])
   const { rows: [t] } = await pool.query(
-    'SELECT id, tarefa FROM tarefas WHERE origem_tipo = $1 AND origem_id = $2 AND origem_campo = $3 ORDER BY created_at LIMIT 1',
+    'SELECT id, tarefa, categoria FROM tarefas WHERE origem_tipo = $1 AND origem_id = $2 AND origem_campo = $3 ORDER BY created_at LIMIT 1',
     [tipo, id, campo]
   )
   if (!x || x.resultado !== 'Feito' || x.canal === 'Nota') {
@@ -185,7 +188,9 @@ async function sincronizarTarefaFeita(pool, p, interacaoId, { criar = true, user
   }
   if (!t && !criar) return null
   const imoveis = (await assuntosDe(pool, cfg.origem, [interacaoId])).filter(a => a.imovel_id)
-  const tipoContacto = x.finalidade === 'discovery' ? 'discovery_call' : x.finalidade === 'cold_call' ? 'cold_call' : 'follow_up'
+  // Chamada de Oportunidade e Close Call mantêm a categoria da tarefa marcada (métricas).
+  const especial = ['oportunidade', 'close_call'].find(k => cfg.categorias[k] && cfg.categorias[k] === t?.categoria)
+  const tipoContacto = especial || (x.finalidade === 'discovery' ? 'discovery_call' : x.finalidade === 'cold_call' ? 'cold_call' : 'follow_up')
   const titulo = `${TIPOS_CONTACTO[tipoContacto]} — ${p.nome || 'Sem nome'}${imoveis.length ? ` (${imoveis.map(a => a.imovel_nome || 'Imóvel').join(', ')})` : ''}`
   const categoria = cfg.categorias[tipoContacto]
   const ini = new Date(x.data_hora)

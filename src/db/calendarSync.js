@@ -119,12 +119,21 @@ export async function pushTarefaToGCal(gcal, calendarId, tarefa) {
 export async function updateGCalEvent(gcal, calendarId, tarefa) {
   if (!gcal || !tarefa.gcal_event_id) return false
   try {
-    const event = buildEvent(tarefa)
-    await gcal.events.update({
+    // Contacto que passou a Close Call (Agendar contacto, SOP-2.3): o evento já
+    // existia sem Meet. Junta-se o Meet e o convite ao investidor na atualização.
+    const cc = !tarefa.meet_link ? await dadosCloseCall(tarefa) : null
+    const event = buildEvent(cc ? { ...tarefa, convite_email: cc.email } : tarefa)
+    if (cc) event.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } }
+    const r = await gcal.events.update({
       calendarId,
       eventId: tarefa.gcal_event_id,
       resource: event,
+      ...(cc ? { conferenceDataVersion: 1, sendUpdates: cc.email ? 'all' : 'none' } : {}),
     })
+    if (cc) {
+      const meet = r?.data?.hangoutLink || r?.data?.conferenceData?.entryPoints?.find(e => e.entryPointType === 'video')?.uri || null
+      await pool.query('UPDATE tarefas SET meet_link = $1, convite_email = $2 WHERE id = $3', [meet, cc.email, tarefa.id])
+    }
     await pool.query(
       'UPDATE tarefas SET gcal_synced_at = $1 WHERE id = $2',
       [new Date().toISOString(), tarefa.id]

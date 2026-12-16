@@ -26,7 +26,10 @@ import { inputClass, fmtQuando, fmtDia, emDias, agoraLocal, comHora } from './pa
 
 const ROTA = { consultor: 'consultores', investidor: 'investidores', parceiro: 'parceiros' }
 // Espelho de TIPOS_CONTACTO em src/db/contactoPessoa.js.
-const TIPOS = { cold_call: 'Cold Call', discovery_call: 'Discovery Call', follow_up: 'Follow-up' }
+const TIPOS = { cold_call: 'Cold Call', discovery_call: 'Discovery Call', follow_up: 'Follow-up', oportunidade: 'Chamada de Oportunidade', close_call: 'Close Call' }
+// Chamada de Oportunidade e Close Call só existem nos investidores (SOP-2.3).
+const SO_INVESTIDOR = ['oportunidade', 'close_call']
+const tiposDe = (tipo) => Object.entries(TIPOS).filter(([k]) => tipo === 'investidor' || !SO_INVESTIDOR.includes(k))
 const CANAIS = ['Chamada', 'WhatsApp', 'Email', 'Reunião']
 const btn = 'text-xs font-medium px-2 py-1 rounded-lg border border-line text-ink-muted hover:bg-surface'
 const nomeAssunto = a => a.imovel_nome || a.texto || 'Imóvel'
@@ -606,7 +609,7 @@ function ContactoForm({ tipo, pessoaId, pessoa, modo, proximo, rotulo, tipoSuger
         {(!feito || data) && (
           <div className="flex flex-wrap items-center gap-1.5 mt-1.5" role="radiogroup" aria-label="Tipo de contacto">
             <span className="text-[11px] text-ink-muted">Tipo</span>
-            {Object.entries(TIPOS).map(([k, r]) => (
+            {tiposDe(tipo).map(([k, r]) => (
               <button key={k} type="button" role="radio" aria-checked={tipoContacto === k} onClick={() => setTipoContacto(k)}
                 className={`px-2 py-0.5 text-[11px] rounded-full border ${tipoContacto === k ? 'border-yellow-400 bg-warning/15 text-warning' : 'border-line bg-surface-raised text-ink-muted hover:bg-surface'}`}>
                 {r}
