@@ -924,7 +924,7 @@ crudRoutes('/investidores', Investidores, {
     // formulário não os repor com os valores antigos.
     if (body.roi_minimo_aceitavel !== undefined) {
       const r = await reclassificarPelaRentabilidade(pool, id, body.roi_minimo_aceitavel)
-        .catch((e) => { console.error('[classe] rentabilidade:', e.message) return null })
+        .catch((e) => { console.error('[classe] rentabilidade:', e.message); return null })
       if (r) for (const k of ['classificacao', 'pontuacao_discovery', 'scorecard_discovery']) delete body[k]
     }
     if (body.status === undefined && body.classificacao === undefined) return null
