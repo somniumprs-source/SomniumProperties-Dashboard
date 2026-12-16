@@ -5,7 +5,7 @@
  * do pool — portados na íntegra.
  */
 import pool from "../_shared/pg.ts";
-import { podeSerApresentado } from "../_shared/classeInvestidor.js";
+import { matchInvestidores, ESTADOS_MATCHING } from "../_shared/classeInvestidor.js";
 
 const REGIOES = ["Coimbra", "AMP"];
 const CONCELHOS_POR_REGIAO: Record<string, string[]> = {
@@ -165,89 +165,14 @@ export function registerRegiaoRoutes(app: any) {
   //  · 30 pts: capital — capital_max do investidor ≥ valor_proposta do imóvel
   //  · 25 pts: região — regiao do imovel ∈ regioes_preferidas
   //  · 20 pts: tipologia — tipo_imovel_preferido contém tipologia
-  //  · 15 pts: ROI — roi_pretendido alinhado com roi_anualizado
+  //  · 15 pts: rentabilidade — Rentabilidade pretendida ≤ ROI do negócio (exclui quem pede mais); regra em _shared/classeInvestidor.js (matchInvestidores)
   //  · 10 pts: estratégia — estrategia inclui modelo_negocio
   app.get("/regiao/match/imovel/:id", async (c: any) => {
     try {
       const imRes = await pool.query(`SELECT * FROM imoveis WHERE id=$1`, [c.req.param("id")]);
       if (!imRes.rows[0]) return c.json({ error: "Imóvel não encontrado" }, 404);
-      const im = imRes.rows[0];
-
-      const invs = await pool.query(`SELECT * FROM investidores WHERE status NOT IN ('Descartado','Não qualificado','Inactivo')`);
-      const valor = im.valor_proposta || im.ask_price || 0;
-      const roi = im.roi_anualizado || 0;
-      const tipologia = im.tipologia || "";
-      const modelo = im.modelo_negocio || "";
-      const regiao = im.regiao || "Coimbra";
-
-      // SOP 23, 4.10: só A e B com classe definitiva (ou legada) são apresentados.
-      const elegiveis = invs.rows.filter(podeSerApresentado);
-      const excluidos = invs.rows.length - elegiveis.length;
-      const scored = elegiveis.map((inv: any) => {
-        let score = 0;
-        const reasons: string[] = [];
-
-        // Capital (30 pts)
-        if (valor > 0 && inv.capital_max && Number(inv.capital_max) >= valor) {
-          score += 30;
-          reasons.push(`Capital máx € ${Math.round(inv.capital_max).toLocaleString("pt-PT")}`);
-        } else if (valor > 0 && inv.capital_max && Number(inv.capital_max) >= valor * 0.7) {
-          score += 15;
-          reasons.push("Capital próximo (70-100%)");
-        }
-
-        // Região (25 pts)
-        let regs: any[] = [];
-        try { regs = JSON.parse(inv.regioes_preferidas || "[]"); } catch { /* ignore */ }
-        if (regs.some((r: string) => (REGIAO_EQUIVALENTES[regiao] || [regiao]).includes(r))) {
-          score += 25;
-          reasons.push(`Região ${regiao} preferida`);
-        }
-
-        // Tipologia (20 pts)
-        if (tipologia && (inv.tipo_imovel_preferido || "").includes(tipologia)) {
-          score += 20;
-          reasons.push(`Tipologia ${tipologia} preferida`);
-        }
-
-        // ROI (15 pts) — match aproximado por faixa
-        const roiTxt = inv.roi_pretendido || "";
-        if (roi >= 20 && /20|>25/.test(roiTxt)) { score += 15; reasons.push("ROI alinhado (>20%)"); }
-        else if (roi >= 15 && /15|20/.test(roiTxt)) { score += 12; reasons.push("ROI alinhado (15-20%)"); }
-        else if (roi >= 10 && /10|15/.test(roiTxt)) { score += 8; reasons.push("ROI alinhado (10-15%)"); }
-
-        // Estratégia (10 pts)
-        if (modelo && (inv.estrategia || "").toLowerCase().includes(modelo.toLowerCase())) {
-          score += 10;
-          reasons.push(`Estratégia ${modelo}`);
-        }
-
-        // Campos em falta: nunca excluir um investidor do matching por falta
-        // de dados — sinalizar quais critérios não puderam ser avaliados, em
-        // vez de o fazer desaparecer silenciosamente da lista.
-        const camposEmFalta: string[] = [];
-        if (!inv.capital_max) camposEmFalta.push("capital_max");
-        if (regs.length === 0) camposEmFalta.push("regioes_preferidas");
-        if (!inv.tipo_imovel_preferido) camposEmFalta.push("tipo_imovel_preferido");
-        if (!inv.roi_pretendido) camposEmFalta.push("roi_pretendido");
-        if (!inv.estrategia) camposEmFalta.push("estrategia");
-
-        return {
-          id: inv.id,
-          nome: inv.nome,
-          classificacao: inv.classificacao,
-          capital_min: inv.capital_min,
-          capital_max: inv.capital_max,
-          roi_pretendido: inv.roi_pretendido,
-          tipo_imovel_preferido: inv.tipo_imovel_preferido,
-          regioes_preferidas: regs,
-          score,
-          reasons,
-          campos_em_falta: camposEmFalta,
-        };
-      }).sort((a: any, b: any) => (a.classificacao === "A" ? 0 : 1) - (b.classificacao === "A" ? 0 : 1) || b.score - a.score);
-
-      return c.json({ imovel_id: im.id, regiao, total: scored.length, excluidos_por_classe: excluidos, top: scored });
+      const invs = await pool.query(`SELECT * FROM investidores WHERE status = ANY($1)`, [ESTADOS_MATCHING]);
+      return c.json(matchInvestidores(imRes.rows[0], invs.rows, REGIAO_EQUIVALENTES));
     } catch (e) { return c.json({ error: (e as Error).message }, 500); }
   });
 

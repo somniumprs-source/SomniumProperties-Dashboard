@@ -163,3 +163,20 @@ test('rentabilidade: o campo manda na nota e o ativo conta os 5 critérios', () 
   assert.equal(calcularClasseDiscovery(notas).total, 10)
   assert.equal(perfilAtivo({ tipo_principal: '["Ativo"]' }), true)
 })
+
+// Matching investidor ↔ negócio (16/12/2026, SOP-2.3 v1.7).
+import { matchInvestidores } from '../supabase/functions/_shared/classeInvestidor.js'
+test('matching: só Aguardar e Follow Up, sai quem pede mais, ordem por classe', () => {
+  const im = { id: 'x', roi: 22, valor_proposta: 100000, regiao: 'Coimbra' }
+  const invs = [
+    { id: 1, nome: 'D', status: 'Aguardar Oportunidades', classificacao: 'D', roi_minimo_aceitavel: '15%' },
+    { id: 2, nome: 'A', status: 'Follow Up', classificacao: 'A', roi_minimo_aceitavel: '20' },
+    { id: 3, nome: 'pede30', status: 'Aguardar Oportunidades', classificacao: 'A', roi_minimo_aceitavel: '30%' },
+    { id: 4, nome: 'descartado', status: 'Descartado', classificacao: 'A' },
+    { id: 5, nome: 'semClasse', status: 'Aguardar Oportunidades', classificacao: null },
+  ]
+  const r = matchInvestidores(im, invs)
+  assert.deepEqual(r.top.map((x) => x.nome), ['A', 'D', 'semClasse'])
+  assert.equal(r.excluidos_rentabilidade, 1)
+  assert.ok(r.top[2].campos_em_falta.includes('roi_minimo_aceitavel'))
+})

@@ -9,7 +9,7 @@ const CAMPO_LABEL = {
   capital_max: 'capital máximo',
   regioes_preferidas: 'regiões preferidas',
   tipo_imovel_preferido: 'tipo de imóvel preferido',
-  roi_pretendido: 'ROI previsto',
+  roi_minimo_aceitavel: 'rentabilidade pretendida',
   estrategia: 'estratégia',
 }
 
@@ -39,12 +39,12 @@ export function MatchingInvestidoresTab({ imovelId, imovelNome }) {
             Investidores compatíveis
           </h3>
           <p className="text-xs text-ink-muted mt-1">
-            Algoritmo de score 0-100 baseado em capital disponível, região preferida, tipologia, ROI alvo e estratégia.
-            Região do imóvel: <strong>{data.regiao}</strong>. Só entram investidores A e B com classe definitiva (SOP 23); A primeiro.
+            SOP-2.3: entram os investidores em Aguardar Oportunidades e em Follow Up, por classe (A primeiro, D no fim) e, dentro da classe, pela pontuação (capital, região, tipologia, rentabilidade e estratégia).
+            Região do imóvel: <strong>{data.regiao}</strong>. ROI do negócio: <strong>{data.roi_negocio != null ? `${Math.round(data.roi_negocio * 10) / 10}%` : 'por preencher na ficha'}</strong>.
           </p>
-          {data.excluidos_por_classe > 0 && (
+          {data.excluidos_rentabilidade > 0 && (
             <p className="text-xs text-ink-muted mt-1">
-              {data.excluidos_por_classe} investidor(es) fora da partilha: classe C, D, sem classe ou ainda sem os 6 critérios avaliados.
+              {data.excluidos_rentabilidade} investidor(es) fora da lista: pedem mais rentabilidade do que este negócio dá.
             </p>
           )}
         </div>
@@ -56,7 +56,7 @@ export function MatchingInvestidoresTab({ imovelId, imovelNome }) {
 
       {data.top.length === 0 && (
         <div className="text-center py-8 text-sm text-ink-muted bg-surface  rounded-xl">
-          Nenhum investidor elegível encontrado (só A e B validados podem ser apresentados).
+          Nenhum investidor em Aguardar Oportunidades ou Follow Up encaixa neste negócio.
         </div>
       )}
 
@@ -94,8 +94,8 @@ export function MatchingInvestidoresTab({ imovelId, imovelNome }) {
                 </div>
                 <div className="flex flex-wrap gap-4 mt-2 text-xs text-ink-muted">
                   <span>Capital: {EUR(inv.capital_min)} – {EUR(inv.capital_max)}</span>
-                  {inv.roi_pretendido && <span>ROI previsto: {inv.roi_pretendido}</span>}
-                  {inv.roi_anualizado_pretendido && <span>ROI anualizado: {inv.roi_anualizado_pretendido}</span>}
+                  {inv.rentabilidade_pretendida != null && <span>Rentabilidade pretendida: {inv.rentabilidade_pretendida}%</span>}
+                  {inv.status && <span>{inv.status}</span>}
                   {inv.tipo_imovel_preferido && <span>Tipologia: {inv.tipo_imovel_preferido}</span>}
                 </div>
               </div>

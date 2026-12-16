@@ -289,3 +289,53 @@ export function fundirScorecard(anterior = {}, novas = {}, fonte = {}) {
   }
   return { scorecard: out, alterados }
 }
+
+// ── Matching investidor ↔ negócio (SOP-2.3 v1.7, 16/12/2026) ──
+// Entram só Aguardar Oportunidades e Follow Up, em qualquer classe. Sai quem
+// pede mais rentabilidade (Rentabilidade pretendida, ROI do negócio, não
+// anualizado) do que o negócio dá (imoveis.roi). Falta de dados nunca exclui:
+// fica assinalada. Ordem: classe A → D (sem classe no fim) e, dentro da
+// classe, pela pontuação (capital 30, região 25, tipologia 20, rentabilidade
+// 15, estratégia 10).
+export const ESTADOS_MATCHING = ['Aguardar Oportunidades', 'Follow Up']
+const ORDEM_CLASSE = { A: 0, B: 1, C: 2, D: 3 }
+export function matchInvestidores(im, investidores, regioesEquivalentes = {}) {
+  const valor = Number(im?.valor_proposta || im?.ask_price || 0)
+  const roiNegocio = Number(im?.roi || 0)
+  const tipologia = im?.tipologia || ''
+  const modelo = im?.modelo_negocio || ''
+  const regiao = im?.regiao || 'Coimbra'
+  const lista = (investidores || []).filter((inv) => ESTADOS_MATCHING.includes(inv.status))
+  let excluidosRentabilidade = 0
+  const top = []
+  for (const inv of lista) {
+    const pede = percentagemRentabilidade(inv.roi_minimo_aceitavel)
+    if (pede !== null && roiNegocio > 0 && pede > roiNegocio) { excluidosRentabilidade++; continue }
+    let score = 0
+    const reasons = []
+    const capMax = Number(inv.capital_max || 0)
+    if (valor > 0 && capMax >= valor) { score += 30; reasons.push(`Capital máx € ${Math.round(capMax).toLocaleString('pt-PT')}`) }
+    else if (valor > 0 && capMax >= valor * 0.7) { score += 15; reasons.push('Capital próximo (70-100%)') }
+    let regs = []
+    try { regs = JSON.parse(inv.regioes_preferidas || '[]') } catch { regs = [] }
+    if (!Array.isArray(regs)) regs = []
+    if (regs.some((r) => (regioesEquivalentes[regiao] || [regiao]).includes(r))) { score += 25; reasons.push(`Região ${regiao} preferida`) }
+    if (tipologia && String(inv.tipo_imovel_preferido || '').includes(tipologia)) { score += 20; reasons.push(`Tipologia ${tipologia} preferida`) }
+    if (pede !== null && roiNegocio > 0) { score += 15; reasons.push(`Pede ${pede}%, o negócio dá ${Math.round(roiNegocio * 10) / 10}%`) }
+    if (modelo && String(inv.estrategia || '').toLowerCase().includes(modelo.toLowerCase())) { score += 10; reasons.push(`Estratégia ${modelo}`) }
+    const camposEmFalta = []
+    if (!capMax) camposEmFalta.push('capital_max')
+    if (!regs.length) camposEmFalta.push('regioes_preferidas')
+    if (!inv.tipo_imovel_preferido) camposEmFalta.push('tipo_imovel_preferido')
+    if (pede === null) camposEmFalta.push('roi_minimo_aceitavel')
+    if (!inv.estrategia) camposEmFalta.push('estrategia')
+    top.push({
+      id: inv.id, nome: inv.nome, status: inv.status, classificacao: inv.classificacao || null,
+      capital_min: inv.capital_min, capital_max: inv.capital_max, rentabilidade_pretendida: pede,
+      tipo_imovel_preferido: inv.tipo_imovel_preferido, regioes_preferidas: regs, score, reasons, campos_em_falta: camposEmFalta,
+    })
+  }
+  const ordem = (c) => (c in ORDEM_CLASSE ? ORDEM_CLASSE[c] : 4)
+  top.sort((a, b) => ordem(a.classificacao) - ordem(b.classificacao) || b.score - a.score)
+  return { imovel_id: im?.id, regiao, roi_negocio: roiNegocio || null, total: top.length, excluidos_rentabilidade: excluidosRentabilidade, top }
+}
