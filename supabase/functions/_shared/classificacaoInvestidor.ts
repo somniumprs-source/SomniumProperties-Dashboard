@@ -73,6 +73,7 @@ export async function lerClassificacaoInvestidor(pool, investidorId) {
   return {
     criterios: CRITERIOS_DISCOVERY,
     perfil_ativo: perfilAtivo(inv),
+    rentabilidade_pretendida: inv.roi_minimo_aceitavel ?? null,
     migracao_aplicada: temColunas(inv),
     nome: inv.nome,
     status: inv.status,
@@ -111,7 +112,7 @@ export async function lerClassificacaoInvestidor(pool, investidorId) {
 // Aplica o scorecard ao investidor. Com os 6 critérios a classe fica definida
 // (automática, sem validação); incompleto, a classe anterior mantém-se.
 async function aplicarScorecard(pool, inv, scorecard, { por, origem, descricao, fonteTipo, fonteId }) {
-  const calc = calcularClasseDiscovery(scorecard, { ativo: perfilAtivo(inv) })
+  const calc = calcularClasseDiscovery(scorecard, { rentabilidade: inv.roi_minimo_aceitavel })
   const now = agora()
   if (!calc.classe) {
     await pool.query(`UPDATE investidores SET scorecard_discovery = $2, pontuacao_discovery = NULL, updated_at = $3 WHERE id = $1`,
@@ -154,7 +155,7 @@ export async function classificarAutomaticamente(pool, investidorId, notas, font
     const { scorecard, alterados } = fundirScorecard(anterior, notas || {}, { data: fonte.data, tipo: fonte.tipo, id: fonte.id, descricao: fonte.descricao })
     if (!alterados.length && json(inv.scorecard_discovery)) {
       // Nada novo: a classe mantém-se, mas regista-se no histórico que este contacto a confirmou (com os 6 critérios).
-      const calc = calcularClasseDiscovery(scorecard, { ativo: perfilAtivo(inv) })
+      const calc = calcularClasseDiscovery(scorecard, { rentabilidade: inv.roi_minimo_aceitavel })
       if (calc.classe && fonte.descricao) {
         await pool.query(
           `INSERT INTO classificacao_historico (id, investidor_id, classificacao_anterior, classificacao_nova, pontuacao_anterior, pontuacao_nova, motivo, tipo, autor, created_at)
@@ -169,6 +170,21 @@ export async function classificarAutomaticamente(pool, investidorId, notas, font
     const r = await aplicarScorecard(pool, inv, meta, { por: fonte.conduzidaPor || null, origem: 'ia', descricao: fonte.descricao, fonteTipo: fonte.tipo, fonteId: fonte.id })
     return { aplicado: r.completo, classe: r.classe, total: r.total, em_falta: r.em_falta, alterados, alerta_apresentacao: r.alerta_apresentacao || null }
   } catch (e) { throw traduzErro(e) }
+}
+
+/**
+ * Campo "Rentabilidade pretendida" (roi_minimo_aceitavel) mudado no perfil:
+ * a nota desse critério muda e a classe é recalculada logo. Chamado no
+ * beforeUpdate do investidor, com o valor novo (a linha ainda tem o antigo).
+ */
+export async function reclassificarPelaRentabilidade(pool, investidorId, valor) {
+  const { rows: [inv] } = await pool.query('SELECT * FROM investidores WHERE id = $1', [investidorId])
+  if (!inv || !temColunas(inv)) return null
+  if (String(inv.roi_minimo_aceitavel ?? '') === String(valor ?? '')) return null
+  const sc = json(inv.scorecard_discovery)
+  if (!sc || typeof sc !== 'object') return null
+  return aplicarScorecard(pool, { ...inv, roi_minimo_aceitavel: valor }, sc,
+    { por: null, origem: 'manual', descricao: 'Rentabilidade pretendida alterada' })
 }
 
 // Compatibilidade: a análise das gravações chamava esta função.
@@ -186,7 +202,7 @@ export async function guardarScorecardDiscovery(pool, investidorId, body, user) 
     const { rows: [inv] } = await pool.query('SELECT * FROM investidores WHERE id = $1', [investidorId])
     if (!inv) throw new ErroClassificacao('Investidor não encontrado')
     if (!temColunas(inv)) throw new ErroMigracao(MIGRACAO)
-    const calc = calcularClasseDiscovery(body?.notas || {}, { ativo: perfilAtivo(inv) })
+    const calc = calcularClasseDiscovery(body?.notas || {}, { rentabilidade: inv.roi_minimo_aceitavel })
     const sugestoes = await sugestoesPendentes(pool, investidorId)
     const anterior = json(inv.scorecard_discovery) || {}
     const autor = autorDe(user)

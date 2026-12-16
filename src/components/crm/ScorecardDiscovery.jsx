@@ -12,7 +12,7 @@ import { apiFetch } from '../../lib/api.js'
 import { useToast } from '../ui/Toast.jsx'
 import {
   CRITERIOS_DISCOVERY, CLASSES, AVISO_LEGADO, PONTUACAO_MAX_DISCOVERY, calcularClasseDiscovery,
-  GAMA_INTERNA_DEFINIDA, NOTA_EXPECTATIVA_SEM_GAMA,
+  notaRentabilidade,
 } from '../../../supabase/functions/_shared/classeInvestidor.js'
 
 const fmtData = (v) => (v ? new Date(v).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—')
@@ -49,14 +49,15 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
     // Com o scorecard da v2.1 só se aproveitam as notas com o mesmo sentido (capital e decisor).
     const sc = j.scorecard_desatualizado ? { capital: j.scorecard?.capital, decisor: j.scorecard?.decisor } : j.scorecard
     setNotas(Object.fromEntries(CRITERIOS_DISCOVERY.map(c => [c.chave,
-      sc?.[c.chave]?.nota ?? (c.chave === 'expectativa' && !GAMA_INTERNA_DEFINIDA ? NOTA_EXPECTATIVA_SEM_GAMA : null)])))
+      (c.chave === 'expectativa' ? notaRentabilidade(j.rentabilidade_pretendida) : null) ?? sc?.[c.chave]?.nota ?? null])))
     setObservacoes(j.scorecard?.observacoes || '')
   }, [investidorId, toast])
   useEffect(() => { carregar() }, [carregar])
 
-  const ativo = !!d?.perfil_ativo
-  const criterios = useMemo(() => CRITERIOS_DISCOVERY.filter(c => !(ativo && c.chave === 'expectativa')), [ativo])
-  const calc = useMemo(() => { try { return calcularClasseDiscovery(notas, { ativo }) } catch { return null } }, [notas, ativo])
+  const rentabilidade = d?.rentabilidade_pretendida ?? null
+  const notaRent = notaRentabilidade(rentabilidade)
+  const criterios = CRITERIOS_DISCOVERY
+  const calc = useMemo(() => { try { return calcularClasseDiscovery(notas, { rentabilidade }) } catch { return null } }, [notas, rentabilidade])
 
   if (!d) return <div className="text-sm text-ink-muted">A carregar…</div>
 
@@ -133,7 +134,7 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
           <div>
             <h3 className="text-sm font-bold text-ink">Scorecard de qualificação</h3>
             <p className="text-xs text-ink-muted">
-              SOP-2.2: 5 critérios de 0 a 2, acumulados entre contactos (calls gravadas e reuniões). Cada nota mostra de que contacto veio; podes corrigir à mão. A Expectativa vale 1 enquanto a gama interna não estiver definida.{ativo ? ' Investidor ativo: a Expectativa não conta; 4 critérios (0 a 8) convertidos para 0 a 10.' : ''}
+              SOP-2.2: 5 critérios de 0 a 2, acumulados entre contactos (calls gravadas e reuniões). Cada nota mostra de que contacto veio; podes corrigir à mão. A Rentabilidade pretendida (ROI do negócio, não anualizado) sai do campo Rentabilidade pretendida (%) do perfil: até 20% = 2, mais de 20% até 30% = 1, mais de 30% = 0. Igual para ativo e passivo.
             </p>
           </div>
           <div className="text-right">
@@ -157,6 +158,7 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
                   <div className="flex gap-1" role="radiogroup" aria-label={c.label}>
                     {[0, 1, 2].map(n => (
                       <button key={n} type="button" role="radio" aria-checked={notas[c.chave] === n} title={c.niveis[n]}
+                        disabled={c.chave === 'expectativa' && notaRent !== null}
                         onClick={() => setNotas(x => ({ ...x, [c.chave]: x[c.chave] === n ? null : n }))}
                         className={`w-9 h-8 rounded-md text-sm font-semibold border transition ${notas[c.chave] === n ? 'bg-accent text-accent-foreground border-accent' : 'bg-surface border-line text-ink-muted hover:text-ink'}`}>
                         {n}
@@ -166,6 +168,7 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
                 </div>
                 <p className="text-[11px] text-ink-muted mt-1">
                   {notas[c.chave] != null ? `${notas[c.chave]}: ${c.niveis[notas[c.chave]]}` : c.niveis.map((t, i) => `${i} = ${t}`).join(' · ')}
+                  {c.chave === 'expectativa' && (notaRent !== null ? ` · do campo Rentabilidade pretendida (%) (${rentabilidade}); muda-se no perfil` : ' · preencher o campo Rentabilidade pretendida (%) no perfil')}
                 </p>
                 {evid && notas[c.chave] === gravado.nota && (
                   <p className="mt-1 text-[11px] text-ink-muted">

@@ -42,10 +42,10 @@ Se o tipo foi escolhido à mão, o cabeçalho diz-o, com a etapa no CRM, como in
 
 3. ANTES DE ESCREVER, CALCULA
 - Scorecard (secção 4.4): nota de 0 a 2 em Capital, Objetivo e urgência, Perfil coerente,
-  Expectativa e Decisor, cada uma com a evidência numa frase. Sem evidência, o
+  Rentabilidade pretendida e Decisor, cada uma com a evidência numa frase. Sem evidência, o
   critério fica "em branco". Se já houver nota registada à mão, usa-a e indica "registada em
-  [data]". A gama interna de retorno ainda não está definida: a Expectativa vale 1 enquanto
-  assim for. Total e classe provável: 9-10 A, 7-8 B, 5-6 C, 0-4 D.
+  [data]". Rentabilidade pretendida (ROI do negócio, não anualizado): até 20% = 2,
+  mais de 20% até 30% = 1, mais de 30% = 0; sem valor, em branco. Total e classe provável: 9-10 A, 7-8 B, 5-6 C, 0-4 D.
 - Montante: não há mínimo. Indica o escalão (até 25 mil, 25 a 50, 50 a 200, 200 a 300, mais
   de 300 mil €). Montante pequeno nunca é motivo de descarte.
 - NDA (só via ativa): enviado ou assinado. Assina-se antes da Close Call.
@@ -92,7 +92,7 @@ Cold call com discovery (guião completo):
    motivo específico. Ligar a dor ao objetivo com [desafio] e [objetivo] preenchidos se
    já existirem.
 5. Bloco 3 – Triagem em três perfis, palavra a palavra.
-6. Bloco 4 – Expectativa (só passivo e co-investidor): registar, nunca comentar.
+6. Bloco 4 – Rentabilidade pretendida (todos os perfis; divisão só no passivo): registar, nunca comentar.
 7. Bloco 5 – Recapitulação em voz alta, já preenchida com o que sabemos e [espaços] para o resto.
 8. Bloco 6 – Nota de 0 a 10 e o que falta para 10 (decisor partilhado presente na Close
    Call). Terminar com dia e hora.

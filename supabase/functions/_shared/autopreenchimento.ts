@@ -52,7 +52,7 @@ export const CAMPOS_IA = {
   prazo_maximo_retencao_meses: { label: 'Prazo máximo de retenção (meses)', tipo: 'inteiro' },
   horizonte_investimento: { label: 'Horizonte de investimento', tipo: 'texto' },
   roi_pretendido: { label: 'ROI pretendido', tipo: 'texto' },
-  roi_minimo_aceitavel: { label: 'ROI mínimo aceitável', tipo: 'texto', guia: 'o valor depois de alinhar expectativas na call' },
+  roi_minimo_aceitavel: { label: 'Rentabilidade pretendida (%)', tipo: 'texto', guia: 'ROI do negócio que o investidor pretende, não anualizado, em percentagem (ex.: 20%). Vazio se não disse um valor' },
   perfil_risco: { label: 'Perfil de risco', tipo: 'enum', valores: ['Conservador', 'Moderado', 'Agressivo'] },
   tolerancia_imprevistos: { label: 'Tolerância a imprevistos', tipo: 'enum', valores: ['baixa', 'media', 'alta'] },
   tolerancia_imprevistos_nota: { label: 'Tolerância a imprevistos (nota)', tipo: 'texto' },

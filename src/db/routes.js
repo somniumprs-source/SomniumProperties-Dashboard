@@ -49,7 +49,7 @@ import {
   TIPO_FILA_EXTRACAO, aplicarRespostaExtracao, camposIADoInvestidor, revisaoGravacao, confirmarRegistoGravacao,
   aceitarSugestao, rejeitarSugestao, reverterCampo, pedirBackfill, relatorioBackfill, pedirExtracao,
 } from './autopreenchimento.js'
-import { lerClassificacaoInvestidor, guardarScorecardDiscovery, validarClassificacaoInvestidor } from './classificacaoInvestidor.js'
+import { lerClassificacaoInvestidor, guardarScorecardDiscovery, validarClassificacaoInvestidor, reclassificarPelaRentabilidade } from './classificacaoInvestidor.js'
 import { podeSerApresentado, aplicarPrazoFollowUp, validarEntradaAguardar, ESTADO_AGUARDAR } from '../../supabase/functions/_shared/classeInvestidor.js'
 import {
   ensureInvestidorGravacoesTable, tabelaDaGravacao, sanitizeRegistoInvestidor, relatorioChamadasInvestidores, TIPOS_CHAMADA_INV,
@@ -918,6 +918,14 @@ crudRoutes('/investidores', Investidores, {
         await alinharContactoComPessoa(pool, 'investidor', id, body.data_proxima_acao)
           .catch(e => console.error('[espelho] investidor:', e.message))
       }
+    }
+    // Rentabilidade pretendida mudada: a nota desse critério e a classe recalculam-se
+    // já (SOP-2.2 v1.6, 16/12/2026). Os campos da classe saem do body para o
+    // formulário não os repor com os valores antigos.
+    if (body.roi_minimo_aceitavel !== undefined) {
+      const r = await reclassificarPelaRentabilidade(pool, id, body.roi_minimo_aceitavel)
+        .catch((e) => { console.error('[classe] rentabilidade:', e.message) return null })
+      if (r) for (const k of ['classificacao', 'pontuacao_discovery', 'scorecard_discovery']) delete body[k]
     }
     if (body.status === undefined && body.classificacao === undefined) return null
     const { rows: [inv] } = await pool.query('SELECT * FROM investidores WHERE id = $1', [id])

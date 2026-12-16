@@ -23,14 +23,28 @@ export const CRITERIOS_DISCOVERY = [
   { chave: 'capital', label: 'Capital', niveis: ['Depende de algo sem data', 'Disponível com data', 'Disponível hoje'] },
   { chave: 'objetivo_urgencia', label: 'Objetivo e urgência', niveis: ['Vago', 'Concreto, sem gatilho', 'Concreto, com gatilho'] },
   { chave: 'perfil', label: 'Perfil coerente', niveis: ['Indefinido', 'Escolhido, sinais não batem', 'Claro e coerente com os sinais'] },
-  { chave: 'expectativa', label: 'Expectativa', niveis: ['Incompatível com a gama interna', 'Por apurar ou próxima', 'Dentro da gama interna'] },
+  { chave: 'expectativa', label: 'Rentabilidade pretendida', niveis: ['Mais de 30%', 'Mais de 20% até 30%', 'Até 20%'] },
   { chave: 'decisor', label: 'Decisor', niveis: ['Ausente e sem acesso', 'Partilhado, vem à Close Call', 'Decide sozinho'] },
 ]
-// Gama interna de retorno e de divisão de lucro: pendente no SOP 23 v3.1 (4.4).
-// Até estar definida por escrito, a Expectativa vale 1 ("por apurar"), decisão
-// de 10/12/2026. Quando existir, passar a true e a nota passa a ser avaliada.
-export const GAMA_INTERNA_DEFINIDA = false
-export const NOTA_EXPECTATIVA_SEM_GAMA = 1
+// Critério "Rentabilidade pretendida" (chave interna `expectativa`), decisão de
+// 16/12/2026 (SOP-2.2 v1.6): ROI do negócio, não anualizado, igual para ativo e
+// passivo. A nossa rentabilidade é 20%: até 20% = 2, mais de 20% até 30% = 1,
+// mais de 30% = 0. A nota sai do campo roi_minimo_aceitavel do perfil; sem valor
+// ("por apurar") o critério fica em falta. A divisão do lucro regista-se, não pontua.
+export const GAMA_INTERNA_DEFINIDA = true
+export const NOTA_EXPECTATIVA_SEM_GAMA = null
+export const RENTABILIDADE_NOSSA = 20
+export function percentagemRentabilidade(v) {
+  if (v === null || v === undefined || v === '') return null
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null
+  const m = String(v).match(/\d+(?:[.,]\d+)?/)
+  return m ? Number(m[0].replace(',', '.')) : null
+}
+export function notaRentabilidade(v) {
+  const pct = percentagemRentabilidade(v)
+  if (pct === null) return null
+  return pct <= RENTABILIDADE_NOSSA ? 2 : pct <= 30 ? 1 : 0
+}
 // Scorecard gravado com outra versão (chaves da v2.1): a classe atual mantém-se
 // até ser repontuado (decisão de 10/12/2026).
 export const scorecardDesatualizado = (sc) => !!sc && typeof sc === 'object' && Object.keys(sc).length > 0 && sc.versao !== VERSAO_SCORECARD
@@ -118,32 +132,33 @@ export function classeDoTotal(total) {
   throw new ErroClassificacao(`Total sem classe: ${total}`)
 }
 
-// Investidor só ativo (tipo_principal com Ativo e sem Passivo): a Expectativa
-// não se aplica (divisão 50/50 é do passivo). Decisão de 15/12/2026 (SOP-2.2 v1.6):
-// pontua 4 critérios (0 a 8) e a soma é convertida para 0–10 (×10/8, arredondado),
-// para a tabela de classes ser a mesma para todos.
+// Investidor só ativo (tipo_principal com Ativo e sem Passivo). Desde 16/12/2026
+// pontua os mesmos 5 critérios que o passivo (a regra de 15/12, 4 critérios
+// convertidos para 0–10, foi revogada); mantém-se para informação no ecrã.
 export function perfilAtivo(inv) {
   let t = inv?.tipo_principal
   if (typeof t === 'string') { try { t = JSON.parse(t) } catch { t = [t] } }
   const tipos = (Array.isArray(t) ? t : [t]).map((x) => String(x || '').toLowerCase())
   return tipos.includes('ativo') && !tipos.includes('passivo')
 }
-export const chavesDoPerfil = (ativo) => (ativo ? CHAVES_DISCOVERY.filter((k) => k !== 'expectativa') : CHAVES_DISCOVERY)
-export const converterParaDez = (soma, ativo) => (ativo ? Math.round((soma * 10) / (chavesDoPerfil(true).length * 2)) : soma)
+export const chavesDoPerfil = () => CHAVES_DISCOVERY
+export const converterParaDez = (soma) => soma
 
 // notas: { capital: 0..2, ... } ou { capital: { nota: 0..2, ... }, ... }.
-// opcoes.ativo: investidor só ativo (ver perfilAtivo). Devolve { notas, total,
-// total_bruto, classe, em_falta }; total é sempre de 0 a 10. Com algum critério
+// opcoes.rentabilidade: valor do campo roi_minimo_aceitavel; se tiver número,
+// manda na nota da Rentabilidade pretendida. Devolve { notas, total, total_bruto,
+// classe, em_falta }; total de 0 a 10. Com algum critério
 // em falta, total e classe ficam null. Nota fora de 0..2 lança ErroClassificacao.
-export function calcularClasseDiscovery(notas = {}, { ativo = false } = {}) {
-  const chaves = chavesDoPerfil(ativo)
+export function calcularClasseDiscovery(notas = {}, { rentabilidade = null } = {}) {
+  const ativo = false
+  const chaves = chavesDoPerfil()
+  const notaRent = notaRentabilidade(rentabilidade)
   const limpas = {}
   const emFalta = []
   for (const k of chaves) {
     const bruto = notas?.[k]
     const valor = bruto && typeof bruto === 'object' ? bruto.nota : bruto
-    let n = normalizarNota(valor, k)
-    if (n === null && k === 'expectativa' && !GAMA_INTERNA_DEFINIDA) n = NOTA_EXPECTATIVA_SEM_GAMA
+    let n = k === 'expectativa' && notaRent !== null ? notaRent : normalizarNota(valor, k)
     limpas[k] = n
     if (n === null) emFalta.push(k)
   }

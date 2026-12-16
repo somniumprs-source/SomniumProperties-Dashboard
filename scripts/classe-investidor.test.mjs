@@ -125,12 +125,10 @@ test('fundirScorecard + calcular: classe muda entre contactos (A depois C)', () 
   assert.equal(calcularClasseDiscovery(dois.scorecard).classe, 'C')
 })
 
-test('v3.1: Expectativa vale 1 enquanto não há gama interna', () => {
-  const notas = { capital: 2, objetivo_urgencia: 2, perfil: 2, decisor: 2 }
-  const r = calcularClasseDiscovery(notas)
-  assert.equal(r.total, 9)
-  assert.equal(r.classe, 'A')
-  assert.equal(r.notas.expectativa, 1)
+test('16/12/2026: sem Rentabilidade pretendida o critério fica em falta', () => {
+  const r = calcularClasseDiscovery({ capital: 2, objetivo_urgencia: 2, perfil: 2, decisor: 2 })
+  assert.equal(r.classe, null)
+  assert.deepEqual(r.em_falta, ['expectativa'])
 })
 
 test('v3.1: a experiência deixou de pontuar', () => {
@@ -151,23 +149,17 @@ test('14/12/2026: sem teste de compromisso, Aguardar Oportunidades não é bloqu
   assert.doesNotThrow(() => validarEntradaAguardar(body, { status: 'Por contactar', teste_compromisso: 'recusado' }))
 })
 
-// Investidor só ativo (15/12/2026, SOP-2.2 v1.6): sem Expectativa, 0–8 convertido para 0–10.
-import { perfilAtivo } from '../supabase/functions/_shared/classeInvestidor.js'
-test('perfil ativo: só com Ativo e sem Passivo', () => {
-  assert.equal(perfilAtivo({ tipo_principal: '["Ativo"]' }), true)
-  assert.equal(perfilAtivo({ tipo_principal: 'Ativo' }), true)
-  assert.equal(perfilAtivo({ tipo_principal: '["Ativo","Passivo"]' }), false)
-  assert.equal(perfilAtivo({ tipo_principal: '["Passivo"]' }), false)
-  assert.equal(perfilAtivo({ tipo_principal: null }), false)
+// Rentabilidade pretendida (16/12/2026, SOP-2.2 v1.6): ROI do negócio; a nossa é 20%.
+import { notaRentabilidade, perfilAtivo } from '../supabase/functions/_shared/classeInvestidor.js'
+test('rentabilidade: até 20% = 2, até 30% = 1, acima = 0, sem número = null', () => {
+  const casos = [['15', 2], ['20%', 2], ['15% ou superior', 2], ['>=25%', 1], ['30% por negócio', 1], ['30,5%', 0], ['40', 0], [35, 0], ['acima de 10-11%', 2], ['por apurar', null], ['', null], [null, null]]
+  for (const [v, n] of casos) assert.equal(notaRentabilidade(v), n, String(v))
 })
-test('ativo: Expectativa não conta e a soma 0–8 converte para 0–10', () => {
-  const base = { capital: 0, objetivo_urgencia: 0, perfil: 0, decisor: 0 }
-  const esperado = { 0: [0, 'D'], 3: [4, 'D'], 4: [5, 'C'], 5: [6, 'C'], 6: [8, 'B'], 7: [9, 'A'], 8: [10, 'A'] }
-  for (const [soma, [total, classe]] of Object.entries(esperado)) {
-    const notas = { ...base }; let resto = Number(soma)
-    for (const k of Object.keys(notas)) { const n = Math.min(2, resto); notas[k] = n; resto -= n }
-    const r = calcularClasseDiscovery({ ...notas, expectativa: 0 }, { ativo: true })
-    assert.equal(r.total, total, `soma ${soma}`); assert.equal(r.classe, classe, `soma ${soma}`); assert.equal(r.total_bruto, Number(soma))
-  }
-  assert.deepEqual(calcularClasseDiscovery({ capital: 2 }, { ativo: true }).em_falta, ['objetivo_urgencia', 'perfil', 'decisor'])
+test('rentabilidade: o campo manda na nota e o ativo conta os 5 critérios', () => {
+  const notas = { capital: 2, objetivo_urgencia: 2, perfil: 2, decisor: 2, expectativa: 2 }
+  const r = calcularClasseDiscovery(notas, { rentabilidade: '35%' })
+  assert.equal(r.notas.expectativa, 0); assert.equal(r.total, 8); assert.equal(r.classe, 'B')
+  assert.equal(calcularClasseDiscovery(notas, { rentabilidade: '22%' }).total, 9)
+  assert.equal(calcularClasseDiscovery(notas).total, 10)
+  assert.equal(perfilAtivo({ tipo_principal: '["Ativo"]' }), true)
 })

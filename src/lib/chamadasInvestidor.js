@@ -44,7 +44,7 @@ export const PASSOS_INV_LABEL = {
   regra_70_30: 'Regra 70/30',
   // SOP 23 v3.1
   objetivo_dor: 'Bloco 2: Objetivo, urgência e dor',
-  expectativa: 'Bloco 4: Expectativa',
+  expectativa: 'Bloco 4: Rentabilidade pretendida',
   recapitulacao: 'Bloco 5: Recapitulação',
   teste_compromisso: 'Bloco 6: Teste de compromisso',
   sem_numeros: 'Sem números antes da Close Call',

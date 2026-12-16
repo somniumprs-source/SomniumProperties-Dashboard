@@ -204,7 +204,7 @@ export function Analise({ g }) {
     ['Capital disponível (hoje)', dados.capital_disponivel], ['Decisor', dados.decisor], ['Objetivo', dados.objetivo], ['Motivo real', dados.motivo_real],
     ['Urgência', dados.urgencia], ['Capital hoje e rendimento', dados.capital_hoje_rendimento], ['Desafio', dados.desafio],
     ['Perfil', (dados.perfil || dados.via) && `${({ passivo: 'Passivo', co_investidor: 'Co-investidor', ativo: 'Ativo' })[dados.perfil] || dados.perfil || dados.via}${dados.sinais_coerentes === false ? ' (sinais não batem)' : ''}`],
-    ['Expectativa', dados.expectativa], ['Teste de compromisso', ({ nda_enviado: 'NDA enviado', criterios_por_email: 'Critérios por email', decisor_na_reuniao: 'Outro decisor na reunião', recusou: 'Recusou', nao_feito: 'Não feito' })[dados.teste_compromisso] || dados.teste_compromisso],
+    ['Rentabilidade pretendida', dados.expectativa], ['Teste de compromisso', ({ nda_enviado: 'NDA enviado', criterios_por_email: 'Critérios por email', decisor_na_reuniao: 'Outro decisor na reunião', recusou: 'Recusou', nao_feito: 'Não feito' })[dados.teste_compromisso] || dados.teste_compromisso],
     ['O que falta', dados.o_que_falta],
     ['Estratégia', dados.estrategia], ['Tipo de imóvel', dados.tipo_imovel], ['Equipa de obras', dados.equipa_obras],
   ].filter(([, v]) => v)

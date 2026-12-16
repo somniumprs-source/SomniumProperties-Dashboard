@@ -276,14 +276,14 @@ export function generateChamadasInvestidoresPDF(rel, sintese) {
 // ── Relatório de UMA chamada (SOP 23) ─────────────────────────
 // g: linha de investidor_gravacoes (com analise); inv: ficha do investidor.
 const TIPO_CALL_LABEL = { cold_call: 'Cold call com discovery', follow_up: 'Recontacto', oportunidade: 'Chamada de oportunidade', discovery: 'Discovery (histórico)' }
-const CRITERIOS_LABEL = { capital: 'Capital', objetivo_urgencia: 'Objetivo e urgência', perfil: 'Perfil coerente', expectativa: 'Expectativa', compromisso: 'Compromisso', via: 'Via', objetivo: 'Objetivo', urgencia: 'Urgência', experiencia: 'Experiência e confiança', decisor: 'Decisor' }
+const CRITERIOS_LABEL = { capital: 'Capital', objetivo_urgencia: 'Objetivo e urgência', perfil: 'Perfil coerente', expectativa: 'Rentabilidade pretendida', compromisso: 'Compromisso', via: 'Via', objetivo: 'Objetivo', urgencia: 'Urgência', experiencia: 'Experiência e confiança', decisor: 'Decisor' }
 const PASSO_LABEL = {
   abertura: 'Abertura', gravacao: 'Permissão para gravar', experiencia: 'Experiência', montante: 'Montante', disponibilidade: 'Disponibilidade do capital',
   decisor: 'Decisor', sem_retornos: 'Sem oportunidades nem retornos', objeccoes: 'Objeções (secção 5)', fecho: 'Fecho e próximo passo',
   retoma: 'Retoma do que faltava', valor: 'Ângulo novo', qualifica_falta: 'Qualifica só o que faltava', objetivo: 'Bloco 1: Objetivo',
   porque: 'Bloco 2: Porquê e urgência', dor: 'Bloco 3: Desafios (a dor)', bifurcacao: 'Bifurcação', criterios_ativa: 'Critérios de compra (ativa)',
   confirmacao: 'Confirmar antes de terminar', regra_70_30: 'Regra 70/30',
-  capital: 'Bloco 1: Capital', objetivo_dor: 'Bloco 2: Objetivo, urgência e dor', perfil: 'Bloco 3: Perfil e via', expectativa: 'Bloco 4: Expectativa',
+  capital: 'Bloco 1: Capital', objetivo_dor: 'Bloco 2: Objetivo, urgência e dor', perfil: 'Bloco 3: Perfil e via', expectativa: 'Bloco 4: Rentabilidade pretendida',
   recapitulacao: 'Bloco 5: Recapitulação', teste_compromisso: 'Bloco 6: Teste de compromisso', sem_numeros: 'Sem números antes da Close Call',
   angulo_novo: 'Razão nova', so_o_que_falta: 'Só os blocos que faltam', capital_preso: 'Ramo capital preso', aviso: 'Aviso do negócio sem números',
   close_call_marcada: 'Close Call marcada na mesma chamada', decisor_nda: 'Decisor presente e NDA', brevidade: 'Brevidade (2 a 5 min)',

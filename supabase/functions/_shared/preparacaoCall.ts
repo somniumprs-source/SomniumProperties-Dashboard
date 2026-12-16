@@ -312,7 +312,7 @@ const CAMPOS_FORMS = [
   ['capital_proprio_ou_financiado', 'Capital próprio ou financiado'],
   ['ticket_por_operacao', 'Ticket por operação'],
   ['prazo_maximo_retencao_meses', 'Prazo máximo de retenção'],
-  ['roi_minimo_aceitavel', 'ROI mínimo aceitável (depois de alinhar expectativas)'],
+  ['roi_minimo_aceitavel', 'Rentabilidade pretendida (% ROI do negócio)'],
   ['tolerancia_imprevistos', 'Tolerância a imprevistos'],
   ['grau_interferencia', 'Grau de interferência que quer ter'],
   ['motivacao', 'Motivação para investir'],
@@ -467,8 +467,8 @@ export function guiaoSop23(tipo, ctx, cls = {}) {
   fala('Onde está esse capital hoje e quanto lhe rende? O que o impede hoje de investir mais em imobiliário?')
   nota('Bloco 3, perfil:')
   fala('Há três formas de investir connosco. Entrar só com capital num projeto e não se envolver; entrar com capital e acompanhar as decisões; ou ser o senhor a comprar e a gerir a obra, com o negócio que nós encontramos. Qual se parece mais consigo?')
-  nota('Bloco 4, expectativa (só passivo e co-investidor). Registar, nunca comentar:')
-  fala('Que retorno lhe faria sentido, e em que prazo? Como imagina a divisão do lucro?')
+  nota('Bloco 4, rentabilidade pretendida (todos os perfis; divisão só no passivo). Registar, nunca comentar:')
+  fala('Que rentabilidade procura num negócio, e em que prazo? [Passivo:] Como imagina a divisão do lucro?')
   nota('Bloco 5, recapitulação em voz alta (os dados só pontuam se forem ditos aqui):')
   fala('Deixe-me confirmar que percebi bem. Tem cerca de [intervalo], disponível [hoje / em data]. Decide [sozinho / com nome]. Quer [objetivo] porque [motivo]. A forma que encaixa é [perfil]. Está certo? Há algo importante que me esteja a escapar?')
   nota('Bloco 6, fecho com teste de compromisso:')

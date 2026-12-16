@@ -2772,7 +2772,7 @@ function InvestidorEditSections({ data, form, setField }) {
       <EF label="Capital próprio ou financiado" field="capital_proprio_ou_financiado" form={form} set={setField} type="select" options={CAPITAL_PROPRIO_OPTS} />
       <EF label="Ticket por operação (€)" field="ticket_por_operacao" form={form} set={setField} type="number" />
       <EF label="Prazo máx. retenção (meses)" field="prazo_maximo_retencao_meses" form={form} set={setField} type="number" />
-      <EF label="ROI mínimo aceitável" field="roi_minimo_aceitavel" form={form} set={setField} />
+      <EF label="Rentabilidade pretendida (%)" field="roi_minimo_aceitavel" form={form} set={setField} />
       <EF label="Horizonte de investimento" field="horizonte_investimento" form={form} set={setField} />
       <EF label="Tolerância a imprevistos" field="tolerancia_imprevistos" form={form} set={setField} type="select" options={TOLERANCIA_OPTS} />
       <EF label="Tolerância (nota)" field="tolerancia_imprevistos_nota" form={form} set={setField} />
@@ -2869,7 +2869,7 @@ function PerfilConversaRead({ data, ia = {} }) {
       <FieldIA label="Capital próprio ou financiado" value={rotuloOpt(CAPITAL_PROPRIO_OPTS, data.capital_proprio_ou_financiado)} info={ia.capital_proprio_ou_financiado} />
       <FieldIA label="Ticket por operação" value={eur(data.ticket_por_operacao)} info={ia.ticket_por_operacao} />
       <FieldIA label="Prazo máx. retenção" value={data.prazo_maximo_retencao_meses ? `${data.prazo_maximo_retencao_meses} meses` : null} info={ia.prazo_maximo_retencao_meses} />
-      <FieldIA label="ROI mínimo aceitável" value={data.roi_minimo_aceitavel} info={ia.roi_minimo_aceitavel} />
+      <FieldIA label="Rentabilidade pretendida (%)" value={data.roi_minimo_aceitavel} info={ia.roi_minimo_aceitavel} />
       <FieldIA label="Horizonte" value={data.horizonte_investimento} info={ia.horizonte_investimento} />
       <FieldIA label="Tolerância a imprevistos" value={[rotuloOpt(TOLERANCIA_OPTS, data.tolerancia_imprevistos), data.tolerancia_imprevistos_nota].filter(Boolean).join(' · ')} info={ia.tolerancia_imprevistos} />
       <FieldIA label="Grau de interferência" value={rotuloOpt(INTERFERENCIA_OPTS, data.grau_interferencia)} info={ia.grau_interferencia} />

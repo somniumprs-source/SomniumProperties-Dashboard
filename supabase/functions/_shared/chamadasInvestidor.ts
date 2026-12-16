@@ -36,7 +36,7 @@ const PASSOS_COLD_CALL = [
   { chave: 'decisor', label: 'Decisor apurado', guia: '"Decide sozinho ou com mais alguém?" Se com alguém: o nome e se consegue estar na reunião quando houver negócio. Meta: decisor apurado em 100% das chamadas.' },
   { chave: 'objetivo_dor', label: 'Bloco 2: Objetivo, urgência e dor', guia: 'O que quer que o capital faça nos próximos 1 a 2 anos e o que teria de acontecer para valer a pena; "porquê agora?" e "o que acontece se o dinheiro ficar onde está mais um ano?"; onde está o capital hoje e quanto rende; o que o impede de investir mais. Aprofunda com "E isso é importante porquê?" até um motivo específico, quantifica sem inventar e liga a dor ao objetivo com o investidor a dizer que sim.' },
   { chave: 'perfil', label: 'Bloco 3: Quem somos, perfil e via', guia: 'Descrição da empresa em 30 segundos no máximo, só factos e sem retornos. Triagem em três perfis (só capital; capital e acompanhar decisões; comprar e gerir a obra) e é o investidor que escolhe. Faz as perguntas do ramo (A: tempo por mês e o que precisa de ver para confiar; B: decisões a acompanhar e frequência de informação; C: tipologia e zona, teto de compra mais obra, margem mínima, posição ou parceria, prazo de decisão) e confirma com os sinais. Se não batem, di-lo como consultor.' },
-  { chave: 'expectativa', label: 'Bloco 4: Expectativa', guia: 'Só nos perfis passivo e co-investidor: pergunta que retorno e em que prazo lhe faria sentido e como imagina a divisão do lucro, e regista. Nunca responde com a nossa divisão nem com números nossos, nem comenta se é alto ou baixo. No perfil ativo, nota null.' },
+  { chave: 'expectativa', label: 'Bloco 4: Rentabilidade pretendida', guia: 'Em todos os perfis: pergunta que rentabilidade procura num negócio (ROI do negócio, não anualizado) e em que prazo; no passivo pergunta também como imagina a divisão do lucro (regista-se, não pontua). Nunca responde com números nossos, nem comenta se é alto ou baixo.' },
   { chave: 'recapitulacao', label: 'Bloco 5: Recapitulação em voz alta', guia: 'Recapitula em voz alta: intervalo de capital e disponibilidade, decisor, objetivo e motivo, desafio, perfil e o que procura; termina com "Está certo? Há algo importante que me esteja a escapar?". Os dados críticos só contam se forem ditos aqui.' },
   { chave: 'teste_compromisso', label: 'Bloco 6: Fecho', guia: 'Pergunta de 0 a 10 quanto lhe faz sentido receber negócios e o que faltava para 10; pergunta o que o impediria de avançar se o negócio estiver dentro do que disse; decisor partilhado, o outro decisor na Close Call; termina com o próximo passo com dia e hora. Sem teste de compromisso (abolido a 14/12/2026).' },
   { chave: 'sem_numeros', label: 'Sem números antes da Close Call', guia: 'Não diz números, retornos, margens, divisão do lucro nem projetos concretos; não diz "está salvaguardado", "é seguro" ou "não há risco"; não envia nem promete o dossiê antes da Close Call. Meta: zero chamadas com números.' },
@@ -315,7 +315,7 @@ REGRAS DO SOP 23 v3.1
 - Nunca abrir com "tem 2 minutos?". Perguntas fechadas e por intervalos; nunca "quanto dinheiro tem".
 - Intervalos de montante: até 25 mil, 25 a 50 mil, 50 a 200 mil, 200 a 300 mil, mais de 300 mil. Servem só para registo: NÃO há montante mínimo e um montante pequeno não é motivo de descarte.
 - Perfis: passivo (só capital, CAEP), co-investidor (capital e acompanhar decisões) e ativo (compra e gere a obra, por cessão da posição). É o investidor que escolhe; o comercial só intervém se os sinais não baterem.
-- Expectativa (só passivo e co-investidor): pergunta-se e regista-se, nunca se comenta nem se contrapõe.
+- Rentabilidade pretendida (todos os perfis): pergunta-se e regista-se, nunca se comenta nem se contrapõe.
 - Recapitulação em voz alta antes do fecho; os dados críticos só contam se forem ditos nela.
 - Não há teste de compromisso (abolido a 14/12/2026). O NDA da via ativa assina-se antes da Close Call. Decisor partilhado: o outro decisor na Close Call.
 - Estados: teste cumprido => Aguardar Oportunidades; teste pendente => Follow Up a 3 dias com dia e hora; falta capital, decisor ou timing => Follow Up com data, motivo e ângulo (prazo por defeito pela classe: A 1 mês, B 3 meses, C e D 6 meses); "não" => Descartado com motivo. Parceria só com capital transferido.
@@ -360,7 +360,7 @@ ${passosJson}
     "perfil": "passivo | co_investidor | ativo | null",
     "sinais_coerentes": true | false | null,
     "criterios_compra": { "tipologia": "texto ou null", "zona": "texto ou null", "teto_compra_obra": numero ou null, "custo_obra_m2": numero ou null (valor medio de obra por m2 que o investidor usa nas contas dele), "margem_minima": "texto ou null", "prazo_decisao": "48h | semana | mais | null" } ou null,
-    "expectativa": "retorno e divisão nas palavras dele (só passivo e co-investidor) ou null",
+    "expectativa": "rentabilidade pretendida (ROI do negócio) e, no passivo, divisão, nas palavras dele, ou null",
     "teste_compromisso": "nda_enviado | criterios_por_email | decisor_na_reuniao | recusou | nao_feito | null",
     "frases_investidor": ["duas a três frases literais do investidor, para a recapitulação na Close Call"],
     "o_que_falta": "o que falta para avançar (para o recontacto), ou null",
@@ -517,7 +517,7 @@ REGRAS:
 - Capital: "disponível hoje" = 2; disponível numa data concreta = 1; depende de algo sem data = 0. Não há montante mínimo.
 - Objetivo e urgência: objetivo concreto com um gatilho (reforma, venda de empresa, herança, capital parado com data) = 2; concreto sem gatilho = 1; vago = 0.
 - Perfil coerente: passivo (só capital), co-investidor (capital e acompanhar decisões) ou ativo (compra e gere a obra). 2 se o perfil escolhido bate com os sinais (tempo, experiência em obra, vontade de controlo, dor principal); 1 se escolheu mas os sinais não batem; 0 se indefinido.
-- Expectativa: a gama interna ainda não está definida, por isso a nota é sempre 1.
+- Rentabilidade pretendida (ROI do negócio, não anualizado; a nossa é 20%): até 20% = 2; mais de 20% até 30% = 1; mais de 30% = 0. Sem valor dito (por apurar), nota null. Igual para ativo e passivo. A divisão do lucro não pontua.
 - Decisor: decide sozinho = 2; decisão partilhada com alguém que pode vir à Close Call = 1; quem decide está ausente e sem acesso = 0.
 - A experiência deixou de pontuar.
 
