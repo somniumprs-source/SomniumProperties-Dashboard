@@ -117,7 +117,7 @@ export function MatchingInvestidoresTab({ imovelId, imovelNome }) {
             <div className="mt-3 flex justify-end gap-2">
               <button
                 className="flex items-center gap-1 text-xs px-2 py-1 rounded-md text-ink-muted  hover:bg-surface-muted "
-                onClick={() => window.location.href = `/crm?tab=Investidores&id=${inv.id}`}
+                onClick={() => window.location.href = `/crm?tab=Investidores&detail=${encodeURIComponent(inv.id)}`}
               >
                 Ver perfil
               </button>
