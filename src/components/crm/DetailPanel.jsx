@@ -129,6 +129,7 @@ const EUR = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: '
 
 export { MOTIVOS_NAO_INTERESSA_PADRAO } from './detailPanelConstants.js'
 import { MOTIVOS_NAO_INTERESSA_PADRAO, motivoPrincipal } from './detailPanelConstants.js'
+import { textoROI } from '../../lib/limitesROI.js'
 import { confirmar } from '../ui/ConfirmDialog.jsx'
 import { dotClass, pillClass } from '../../lib/statusTone.js'
 import { validadeConfirmacao, VALIDADE_CONFIRMACAO_DIAS } from '../../../supabase/functions/_shared/regrasDashboard.js'
@@ -1022,11 +1023,11 @@ export function DetailPanel({ type, id, onClose, onSave, onNavigate, defaultEdit
                         </div>}
                         {analise.retorno_total != null && <div>
                           <p className="text-[10px] uppercase text-ink-muted tracking-wide">ROI Total</p>
-                          <p className={`text-sm font-bold ${analise.retorno_total >= 0 ? 'text-success' : 'text-danger'}`}>{analise.retorno_total}%</p>
+                          <p className={`text-sm font-bold ${textoROI(analise.retorno_total, 'total')}`}>{analise.retorno_total}%</p>
                         </div>}
                         {analise.retorno_anualizado != null && <div>
                           <p className="text-[10px] uppercase text-ink-muted tracking-wide">ROI Anualizado</p>
-                          <p className={`text-sm font-bold ${analise.retorno_anualizado >= 0 ? 'text-success' : 'text-danger'}`}>{analise.retorno_anualizado}%</p>
+                          <p className={`text-sm font-bold ${textoROI(analise.retorno_anualizado, 'anualizado')}`}>{analise.retorno_anualizado}%</p>
                         </div>}
                         {analise.payback_meses > 0 && <div>
                           <p className="text-[10px] uppercase text-ink-muted tracking-wide">Payback</p>

@@ -101,7 +101,7 @@ export function FinanceiroDashboard({ data: d, finKpis: f, analises: a, periodo,
             <Indicador id="G43" value={eur(f?.lucroEstimadoTotal)} />
             {r.total > 0 && <>
               <Indicador id="P03" value={eur(r.lucro)} tone="green" />
-              <Indicador id="P04" value={pctOuNulo(r.retornoTotal)} sub="alvo: 20% a 25%" tone="indigo" />
+              <Indicador id="P04" value={pctOuNulo(r.retornoTotal)} sub="mínimo 20%, verde acima de 25%" tone="indigo" />
               <Indicador id="G53" value={pctOuNulo(r.retornoAnualizado)} tone="indigo" />
               <Indicador id="G51" value={eur(r.capital)} />
             </>}

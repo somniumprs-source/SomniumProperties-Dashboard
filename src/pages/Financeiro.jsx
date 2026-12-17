@@ -24,6 +24,7 @@ import { SubscricoesTab } from '../components/analise/SubscricoesTab.jsx'
 import { RubricaSelect, RUBRICA_EXTRA, MOTIVOS_EXTRA } from '../components/projeto/EstimadoVsReal.jsx'
 import { CapitalSociosTab } from '../components/analise/CapitalSociosTab.jsx'
 import { PLMensal } from '../components/analise/PLMensal.jsx'
+import { textoROI } from '../lib/limitesROI.js'
 
 const EUR = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v ?? 0)
 const EUR2 = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v ?? 0)
@@ -474,7 +475,7 @@ export function Financeiro() {
                         <td className="py-1.5 text-right num">{EUR(a.vvr)}</td>
                         <td className="py-1.5 text-right num">{EUR(a.capital_necessario)}</td>
                         <td className={`py-1.5 text-right num font-semibold ${a.lucro_liquido >= 0 ? 'text-success' : 'text-danger'}`}>{EUR(a.lucro_liquido)}</td>
-                        <td className={`py-1.5 text-right num ${a.retorno_anualizado >= 30 ? 'text-success' : a.retorno_anualizado >= 20 ? 'text-warning' : 'text-danger'}`}>{a.retorno_anualizado}%</td>
+                        <td className={`py-1.5 text-right num ${textoROI(a.retorno_anualizado, 'anualizado')}`}>{a.retorno_anualizado}%</td>
                       </tr>
                     ))}
                   </tbody>

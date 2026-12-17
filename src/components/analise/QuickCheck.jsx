@@ -4,6 +4,7 @@
  */
 import { useState } from 'react'
 import { EUR, PCT } from '../../constants.js'
+import { textoROI } from '../../lib/limitesROI.js'
 import { apiFetch } from '../../lib/api.js'
 
 export function QuickCheck({ analise, onTransfer }) {
@@ -73,8 +74,8 @@ export function QuickCheck({ analise, onTransfer }) {
           <div className="grid grid-cols-2 gap-3">
             <Metric label="Capital necessário" value={EUR(result.capital)} />
             <Metric label="Lucro bruto" value={EUR(result.lucro_bruto)} />
-            <Metric label="Retorno total" value={PCT(result.retorno_total)} />
-            <Metric label="Retorno anualizado" value={PCT(result.retorno_anualizado)} />
+            <Metric label="Retorno total" value={PCT(result.retorno_total)} cor={textoROI(result.retorno_total, 'total')} />
+            <Metric label="Retorno anualizado" value={PCT(result.retorno_anualizado)} cor={textoROI(result.retorno_anualizado, 'anualizado')} />
           </div>
 
           {/* Decomposição */}
@@ -116,11 +117,11 @@ function QInput({ label, value, onChange, step = 100 }) {
   )
 }
 
-function Metric({ label, value }) {
+function Metric({ label, value, cor = 'text-ink' }) {
   return (
     <div className="bg-surface rounded-xl p-3 text-center">
       <p className="text-xs text-ink-muted">{label}</p>
-      <p className="text-lg num font-bold text-ink">{value}</p>
+      <p className={`text-lg num font-bold ${cor}`}>{value}</p>
     </div>
   )
 }

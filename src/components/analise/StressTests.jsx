@@ -4,6 +4,7 @@
  */
 import { useRef, useEffect, useCallback } from 'react'
 import { EUR, PCT } from '../../constants.js'
+import { textoROI } from '../../lib/limitesROI.js'
 import { apiFetch } from '../../lib/api.js'
 
 export function StressTests({ analise }) {
@@ -88,7 +89,7 @@ function Card({ label, lucro, ra, bad, good }) {
     <div className={`rounded-xl border ${border} ${bg} p-3 text-center`}>
       <p className="text-xs text-ink-muted">{label}</p>
       <p className={`text-lg font-bold num ${color}`}>{EUR(lucro)}</p>
-      <p className="text-xs text-ink-muted">RA: {PCT(ra)}</p>
+      <p className="text-xs text-ink-muted">RA: <span className={textoROI(ra, 'anualizado')}>{PCT(ra)}</span></p>
     </div>
   )
 }
@@ -118,8 +119,8 @@ function Table({ rows, baseLucro, good }) {
               <td className={`py-1.5 pr-4 text-right num ${r.delta >= 0 ? 'text-success' : 'text-danger'}`}>
                 {r.delta >= 0 ? '+' : ''}{EUR(r.delta)}
               </td>
-              <td className="py-1.5 pr-4 text-right num text-ink-muted">{PCT(r.retorno_total)}</td>
-              <td className="py-1.5 text-right num text-ink-muted">{PCT(r.retorno_anualizado)}</td>
+              <td className={`py-1.5 pr-4 text-right num ${textoROI(r.retorno_total, 'total')}`}>{PCT(r.retorno_total)}</td>
+              <td className={`py-1.5 text-right num ${textoROI(r.retorno_anualizado, 'anualizado')}`}>{PCT(r.retorno_anualizado)}</td>
             </tr>
           ))}
         </tbody>

@@ -2,6 +2,7 @@
  * Sidebar de resumo da análise — KPIs, lucro, retorno, avisos.
  */
 import { EUR, PCT } from '../../constants.js'
+import { tomROI, TEXTO_TOM, BARRA_TOM } from '../../lib/limitesROI.js'
 
 
 export function AnaliseResume({ analise }) {
@@ -68,8 +69,8 @@ export function AnaliseResume({ analise }) {
 
       {/* KPI bars */}
       <div className="space-y-2.5">
-        <KPIBar label="Retorno Total" value={a.retorno_total} minimo={20} />
-        <KPIBar label="Retorno Anualizado" value={a.retorno_anualizado} minimo={30} />
+        <KPIBar label="Retorno Total" value={a.retorno_total} tipo="total" />
+        <KPIBar label="Retorno Anualizado" value={a.retorno_anualizado} tipo="anualizado" />
         <KPIBar label="Cash-on-Cash" value={a.cash_on_cash} />
       </div>
 
@@ -95,14 +96,14 @@ function KPI({ label, value, highlight }) {
   )
 }
 
-// Mínimos do PRC-1 v1.4 (regra 4): ROI ≥ 20% e ROI anualizado ≥ 30%. Verde a
-// partir do mínimo, âmbar até dois terços dele, vermelho abaixo.
-function KPIBar({ label, value, minimo = 15 }) {
+// Cores do ROI segundo os limites do PRC-1 (src/lib/limitesROI.js). O
+// cash-on-cash não tem limite próprio e mantém o limite antigo de 15%/8%.
+function KPIBar({ label, value, tipo }) {
   const v = value || 0
   const width = Math.min(Math.max(v, 0), 100)
-  const tom = v >= minimo ? 'success' : v >= minimo * 2 / 3 ? 'warning' : 'danger'
-  const texto = { success: 'text-success', warning: 'text-warning', danger: 'text-danger' }[tom]
-  const barra = { success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger' }[tom]
+  const tom = tipo ? tomROI(v, tipo) : v >= 15 ? 'success' : v >= 8 ? 'warning' : 'danger'
+  const texto = TEXTO_TOM[tom]
+  const barra = BARRA_TOM[tom]
   return (
     <div>
       <div className="flex justify-between text-xs mb-1">
