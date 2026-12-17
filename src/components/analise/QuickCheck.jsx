@@ -74,8 +74,8 @@ export function QuickCheck({ analise, onTransfer }) {
           <div className="grid grid-cols-2 gap-3">
             <Metric label="Capital necessário" value={EUR(result.capital)} />
             <Metric label="Lucro bruto" value={EUR(result.lucro_bruto)} />
-            <Metric label="Retorno total" value={PCT(result.retorno_total)} cor={textoROI(result.retorno_total, 'total')} />
-            <Metric label="Retorno anualizado" value={PCT(result.retorno_anualizado)} cor={textoROI(result.retorno_anualizado, 'anualizado')} />
+            <Metric label="Retorno total após impostos" value={PCT(result.retorno_total_liquido)} cor={textoROI(result.retorno_total_liquido, 'total')} />
+            <Metric label="Retorno anualizado após impostos" value={PCT(result.retorno_anualizado_liquido)} cor={textoROI(result.retorno_anualizado_liquido, 'anualizado')} />
           </div>
 
           {/* Decomposição */}

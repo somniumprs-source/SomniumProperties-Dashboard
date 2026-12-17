@@ -129,7 +129,7 @@ const EUR = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: '
 
 export { MOTIVOS_NAO_INTERESSA_PADRAO } from './detailPanelConstants.js'
 import { MOTIVOS_NAO_INTERESSA_PADRAO, motivoPrincipal } from './detailPanelConstants.js'
-import { textoROI } from '../../lib/limitesROI.js'
+import { textoROI, roiLiquido } from '../../lib/limitesROI.js'
 import { confirmar } from '../ui/ConfirmDialog.jsx'
 import { dotClass, pillClass } from '../../lib/statusTone.js'
 import { validadeConfirmacao, VALIDADE_CONFIRMACAO_DIAS } from '../../../supabase/functions/_shared/regrasDashboard.js'
@@ -1022,12 +1022,12 @@ export function DetailPanel({ type, id, onClose, onSave, onNavigate, defaultEdit
                           <p className={`text-sm font-bold ${analise.lucro_liquido >= 0 ? 'text-success' : 'text-danger'}`}>{EUR(analise.lucro_liquido)}</p>
                         </div>}
                         {analise.retorno_total != null && <div>
-                          <p className="text-[10px] uppercase text-ink-muted tracking-wide">ROI Total</p>
-                          <p className={`text-sm font-bold ${textoROI(analise.retorno_total, 'total')}`}>{analise.retorno_total}%</p>
+                          <p className="text-[10px] uppercase text-ink-muted tracking-wide">ROI após impostos</p>
+                          <p className={`text-sm font-bold ${textoROI(roiLiquido(analise).total, 'total')}`}>{roiLiquido(analise).total}%</p>
                         </div>}
                         {analise.retorno_anualizado != null && <div>
-                          <p className="text-[10px] uppercase text-ink-muted tracking-wide">ROI Anualizado</p>
-                          <p className={`text-sm font-bold ${textoROI(analise.retorno_anualizado, 'anualizado')}`}>{analise.retorno_anualizado}%</p>
+                          <p className="text-[10px] uppercase text-ink-muted tracking-wide">ROI anualizado após impostos</p>
+                          <p className={`text-sm font-bold ${textoROI(roiLiquido(analise).anualizado, 'anualizado')}`}>{roiLiquido(analise).anualizado}%</p>
                         </div>}
                         {analise.payback_meses > 0 && <div>
                           <p className="text-[10px] uppercase text-ink-muted tracking-wide">Payback</p>
@@ -1885,7 +1885,7 @@ function ImovelEditSections({ data, form, setField }) {
     qualificacao:  ['criterio_equity','pre_estudo_data','pre_estudo_resultado'],
     valores:       ['ask_price','valor_proposta','mao','fee_cedencia','valor_venda_remodelado','custo_estimado_obra','vpt','imi_anual','condominio_mensal_anunciado'],
     legal:         ['artigo_matricial','descricao_predial','fracao','regime_propriedade','certificado_energetico','numero_ce','onus_registados'],
-    pipeline:      ['proprietario_nome','proprietario_nif','proprietario_contacto','motivo_venda_declarado','data_anuncio','modelo_negocio','data_adicionado','data_chamada','data_visita','data_estudo_mercado','data_proposta','data_proposta_aceite','data_reserva','data_cpcv','data_aceite_investidor','notas'],
+    pipeline:      ['proprietario_nome','proprietario_nif','proprietario_contacto','motivo_venda_declarado','data_anuncio','modelo_negocio','data_adicionado','data_chamada','data_visita','data_estudo_mercado','data_proposta','data_proposta_aceite','data_reserva','data_aceite_investidor','notas'],
   }
 
   return <>
@@ -2207,7 +2207,6 @@ function ImovelEditSections({ data, form, setField }) {
       <EF label="Data Proposta Aceite" field="data_proposta_aceite" form={form} set={setField} type="date" />
       <EF label="Data da Reserva (transferência)" field="data_reserva" form={form} set={setField} type="date" />
       <EF label="Valor da Reserva (€)" field="valor_reserva" form={form} set={setField} type="number" />
-      <EF label="Data do CPCV" field="data_cpcv" form={form} set={setField} type="date" />
       <EF label="Data Aceite Investidor" field="data_aceite_investidor" form={form} set={setField} type="date" />
       <div className="col-span-2 md:col-span-3">
         <label className="text-xs text-ink-muted block mb-1">Notas</label>
@@ -2246,7 +2245,7 @@ function ImovelReadSections({ data, onNavigate }) {
     qualificacao:  ['criterio_equity','pre_estudo_data','pre_estudo_resultado'],
     valores:       ['ask_price','valor_proposta','mao','fee_cedencia','valor_venda_remodelado','custo_estimado_obra','vpt','imi_anual','condominio_mensal_anunciado'],
     legal:         ['artigo_matricial','descricao_predial','fracao','regime_propriedade','certificado_energetico','numero_ce','onus_registados'],
-    pipeline:      ['proprietario_nome','proprietario_nif','proprietario_contacto','motivo_venda_declarado','data_anuncio','modelo_negocio','data_adicionado','data_chamada','data_visita','data_estudo_mercado','data_proposta','data_proposta_aceite','data_reserva','data_cpcv','data_aceite_investidor','notas'],
+    pipeline:      ['proprietario_nome','proprietario_nif','proprietario_contacto','motivo_venda_declarado','data_anuncio','modelo_negocio','data_adicionado','data_chamada','data_visita','data_estudo_mercado','data_proposta','data_proposta_aceite','data_reserva','data_aceite_investidor','notas'],
   }
 
   return <>
@@ -2363,7 +2362,6 @@ function ImovelReadSections({ data, onNavigate }) {
       <Field label="Data Proposta Aceite" value={data.data_proposta_aceite} />
       <Field label="Data da Reserva" value={data.data_reserva} />
       <Field label="Valor da Reserva" value={fmtEur(data.valor_reserva)} />
-      <Field label="Data do CPCV" value={data.data_cpcv} />
       <Field label="Data Aceite Investidor" value={data.data_aceite_investidor} />
       {data.notas && <div className="col-span-2 md:col-span-3"><Field label="Notas" value={data.notas} /></div>}
     </Section>

@@ -24,7 +24,7 @@ import { SubscricoesTab } from '../components/analise/SubscricoesTab.jsx'
 import { RubricaSelect, RUBRICA_EXTRA, MOTIVOS_EXTRA } from '../components/projeto/EstimadoVsReal.jsx'
 import { CapitalSociosTab } from '../components/analise/CapitalSociosTab.jsx'
 import { PLMensal } from '../components/analise/PLMensal.jsx'
-import { textoROI } from '../lib/limitesROI.js'
+import { textoROI, roiLiquido } from '../lib/limitesROI.js'
 
 const EUR = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v ?? 0)
 const EUR2 = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v ?? 0)
@@ -447,9 +447,9 @@ export function Financeiro() {
                     <p className="text-xs text-ink-muted">Capital Necessário</p>
                     <p className="text-lg font-bold text-ink">{EUR(analises.pipeline_capital)}</p>
                   </div>
-                  <div className="bg-warning/10 rounded-lg p-3 text-center">
-                    <p className="text-xs text-ink-muted">RA Médio</p>
-                    <p className="text-lg font-bold text-warning">{analises.media_retorno_anualizado}%</p>
+                  <div className="bg-surface-muted rounded-lg p-3 text-center">
+                    <p className="text-xs text-ink-muted">RA médio após impostos</p>
+                    <p className={`text-lg font-bold ${textoROI(analises.media_retorno_anualizado_liquido, 'anualizado')}`}>{analises.media_retorno_anualizado_liquido ?? '—'}%</p>
                   </div>
                   <div className={`rounded-lg p-3 text-center ${analises.imoveis_com_risco > 0 ? 'bg-danger/10' : 'bg-success/10'}`}>
                     <p className="text-xs text-ink-muted">Imóveis c/ Risco</p>
@@ -464,7 +464,7 @@ export function Financeiro() {
                       <th className="text-right py-1.5">VVR</th>
                       <th className="text-right py-1.5">Capital</th>
                       <th className="text-right py-1.5">Lucro Líquido</th>
-                      <th className="text-right py-1.5">RA</th>
+                      <th className="text-right py-1.5">RA após impostos</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -475,7 +475,7 @@ export function Financeiro() {
                         <td className="py-1.5 text-right num">{EUR(a.vvr)}</td>
                         <td className="py-1.5 text-right num">{EUR(a.capital_necessario)}</td>
                         <td className={`py-1.5 text-right num font-semibold ${a.lucro_liquido >= 0 ? 'text-success' : 'text-danger'}`}>{EUR(a.lucro_liquido)}</td>
-                        <td className={`py-1.5 text-right num ${textoROI(a.retorno_anualizado, 'anualizado')}`}>{a.retorno_anualizado}%</td>
+                        <td className={`py-1.5 text-right num ${textoROI(roiLiquido(a).anualizado, 'anualizado')}`}>{roiLiquido(a).anualizado ?? '—'}%</td>
                       </tr>
                     ))}
                   </tbody>

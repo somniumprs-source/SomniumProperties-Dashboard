@@ -60,9 +60,9 @@ export function StressTests({ analise }) {
 
       {/* 3 cards: pior / base / melhor */}
       <div className="grid grid-cols-3 gap-3">
-        <Card label="Pior Cenário" lucro={st.pior.lucro_liquido} ra={st.pior.retorno_anualizado} bad />
-        <Card label="Base" lucro={st.base.lucro_liquido} ra={st.base.retorno_anualizado} />
-        <Card label="Melhor Cenário" lucro={st.melhor.lucro_liquido} ra={st.melhor.retorno_anualizado} good />
+        <Card label="Pior Cenário" lucro={st.pior.lucro_liquido} r={st.pior} bad />
+        <Card label="Base" lucro={st.base.lucro_liquido} r={st.base} />
+        <Card label="Melhor Cenário" lucro={st.melhor.lucro_liquido} r={st.melhor} good />
       </div>
 
       {/* Tabela Downside */}
@@ -80,7 +80,8 @@ export function StressTests({ analise }) {
   )
 }
 
-function Card({ label, lucro, ra, bad, good }) {
+function Card({ label, lucro, r, bad, good }) {
+  const liq = r?.retorno_anualizado_liquido != null
   const border = bad ? 'border-danger/30' : good ? 'border-success/30' : 'border-line'
   const bg = bad ? 'bg-danger/10' : good ? 'bg-success/10' : 'bg-surface'
   const color = lucro >= 0 ? 'text-success' : 'text-danger'
@@ -89,7 +90,9 @@ function Card({ label, lucro, ra, bad, good }) {
     <div className={`rounded-xl border ${border} ${bg} p-3 text-center`}>
       <p className="text-xs text-ink-muted">{label}</p>
       <p className={`text-lg font-bold num ${color}`}>{EUR(lucro)}</p>
-      <p className="text-xs text-ink-muted">RA: <span className={textoROI(ra, 'anualizado')}>{PCT(ra)}</span></p>
+      <p className="text-xs text-ink-muted">{liq
+        ? <>RA após impostos: <span className={textoROI(r.retorno_anualizado_liquido, 'anualizado')}>{PCT(r.retorno_anualizado_liquido)}</span></>
+        : <>RA: {PCT(r?.retorno_anualizado)}</>}</p>
     </div>
   )
 }
@@ -104,8 +107,8 @@ function Table({ rows, baseLucro, good }) {
             <th className="text-left py-1.5 pr-4">Descrição</th>
             <th className="text-right py-1.5 pr-4">Lucro Líquido</th>
             <th className="text-right py-1.5 pr-4">Delta</th>
-            <th className="text-right py-1.5 pr-4">RT</th>
-            <th className="text-right py-1.5">RA</th>
+            <th className="text-right py-1.5 pr-4">RT após impostos</th>
+            <th className="text-right py-1.5">RA após impostos</th>
           </tr>
         </thead>
         <tbody>
@@ -119,8 +122,8 @@ function Table({ rows, baseLucro, good }) {
               <td className={`py-1.5 pr-4 text-right num ${r.delta >= 0 ? 'text-success' : 'text-danger'}`}>
                 {r.delta >= 0 ? '+' : ''}{EUR(r.delta)}
               </td>
-              <td className={`py-1.5 pr-4 text-right num ${textoROI(r.retorno_total, 'total')}`}>{PCT(r.retorno_total)}</td>
-              <td className={`py-1.5 text-right num ${textoROI(r.retorno_anualizado, 'anualizado')}`}>{PCT(r.retorno_anualizado)}</td>
+              <td className={`py-1.5 pr-4 text-right num ${r.retorno_total_liquido != null ? textoROI(r.retorno_total_liquido, 'total') : 'text-ink-muted'}`}>{r.retorno_total_liquido != null ? PCT(r.retorno_total_liquido) : '—'}</td>
+              <td className={`py-1.5 text-right num ${r.retorno_anualizado_liquido != null ? textoROI(r.retorno_anualizado_liquido, 'anualizado') : 'text-ink-muted'}`}>{r.retorno_anualizado_liquido != null ? PCT(r.retorno_anualizado_liquido) : '—'}</td>
             </tr>
           ))}
         </tbody>

@@ -2,19 +2,21 @@
  * Sidebar de resumo da análise — KPIs, lucro, retorno, avisos.
  */
 import { EUR, PCT } from '../../constants.js'
-import { tomROI, TEXTO_TOM, BARRA_TOM } from '../../lib/limitesROI.js'
+import { tomROI, TEXTO_TOM, BARRA_TOM, roiLiquido } from '../../lib/limitesROI.js'
 
 
 export function AnaliseResume({ analise }) {
   if (!analise) return null
   const a = analise
-  const ra = a.retorno_anualizado || 0
-
-  const raConfig = ra >= 15
-    ? { cls: 'text-success', caixa: 'bg-success/10 border-success/30', label: 'Negócio atrativo' }
-    : ra >= 8
-    ? { cls: 'text-warning', caixa: 'bg-warning/10 border-warning/30', label: 'Analisar com cuidado' }
-    : { cls: 'text-danger', caixa: 'bg-danger/10 border-danger/30', label: 'Não recomendado' }
+  // Mínimos do PRC-1 medidos depois de impostos (IRC e derrama).
+  const liq = roiLiquido(a)
+  const ra = liq.anualizado || 0
+  const tomRA = tomROI(ra, 'anualizado')
+  const raConfig = {
+    success: { cls: 'text-success', caixa: 'bg-success/10 border-success/30', label: 'Negócio atrativo' },
+    warning: { cls: 'text-warning', caixa: 'bg-warning/10 border-warning/30', label: 'Cumpre o mínimo: analisar com cuidado' },
+    danger: { cls: 'text-danger', caixa: 'bg-danger/10 border-danger/30', label: 'Abaixo do mínimo: não recomendado' },
+  }[tomRA]
 
   // Avisos
   const avisos = []
@@ -28,7 +30,7 @@ export function AnaliseResume({ analise }) {
     <div className="space-y-4">
       {/* Veredicto */}
       <div className={`rounded-xl p-5 text-center border ${raConfig.caixa}`}>
-        <p className="text-xs text-ink-muted uppercase tracking-wider mb-1">Retorno Anualizado</p>
+        <p className="text-xs text-ink-muted uppercase tracking-wider mb-1">Retorno anualizado após impostos</p>
         <p className={`font-display text-4xl num ${raConfig.cls}`}>{PCT(ra)}</p>
         <p className={`text-xs mt-1.5 ${raConfig.cls}`}>{raConfig.label}</p>
       </div>
@@ -69,8 +71,8 @@ export function AnaliseResume({ analise }) {
 
       {/* KPI bars */}
       <div className="space-y-2.5">
-        <KPIBar label="Retorno Total" value={a.retorno_total} tipo="total" />
-        <KPIBar label="Retorno Anualizado" value={a.retorno_anualizado} tipo="anualizado" />
+        <KPIBar label="Retorno total após impostos" value={liq.total} tipo="total" />
+        <KPIBar label="Retorno anualizado após impostos" value={liq.anualizado} tipo="anualizado" />
         <KPIBar label="Cash-on-Cash" value={a.cash_on_cash} />
       </div>
 

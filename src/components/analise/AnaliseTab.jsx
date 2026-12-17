@@ -12,7 +12,7 @@ import { Comparaveis } from './Comparaveis.jsx'
 import { CAEPParcerias } from './CAEPParcerias.jsx'
 import { QuickCheck } from './QuickCheck.jsx'
 import { isWholesaling } from '../../lib/modelos.js'
-import { tomROI, FUNDO_TOM } from '../../lib/limitesROI.js'
+import { tomROI, FUNDO_TOM, roiLiquido } from '../../lib/limitesROI.js'
 import { confirmar } from '../ui/ConfirmDialog.jsx'
 
 function RenameInput({ nome, onRename }) {
@@ -207,10 +207,10 @@ export function AnaliseTab({ imovelId, imovelNome, imovel, readOnly = false, emP
 
       {/* Mobile resume — barra compacta visível só em mobile */}
       {selected && (
-        <div className="xl:hidden rounded-xl p-3 flex items-center justify-between" style={{ backgroundColor: FUNDO_TOM[tomROI(selected.retorno_anualizado, 'anualizado')] }}>
+        <div className="xl:hidden rounded-xl p-3 flex items-center justify-between" style={{ backgroundColor: FUNDO_TOM[tomROI(roiLiquido(selected).anualizado, 'anualizado')] }}>
           <div className="flex gap-4 text-xs">
             <div><span className="text-ink-muted">Lucro </span><strong className={selected.lucro_liquido >= 0 ? 'text-success' : 'text-danger'}>{fmtEur(selected.lucro_liquido)}</strong></div>
-            <div><span className="text-ink-muted">RA </span><strong>{(selected.retorno_anualizado || 0).toFixed(1)}%</strong></div>
+            <div><span className="text-ink-muted">RA após impostos </span><strong>{(roiLiquido(selected).anualizado || 0).toFixed(1)}%</strong></div>
             <div><span className="text-ink-muted">Capital </span><strong>{fmtEur(selected.capital_necessario)}</strong></div>
           </div>
         </div>

@@ -5,7 +5,8 @@
 --   (ponto 15, Off Market: usa-se o campo tipo_oportunidade = 'Off-Market', que já existe)
 --   mao                   regra 2: MAO aprovado pelos dois sócios (só o valor)
 --   data/valor_reserva    fase Reservado: transferência do valor de reserva
---   data_cpcv             ponto 14: sem ela o objetivo de 2027 não se mede
+--   (ponto 14, CPCV: conta a data em que o cartão passa para Wholesaling, CAEP ou
+--    Fix and Flip, que já fica no histórico de alterações; não há campo próprio)
 -- As datas seguem o tipo das outras datas do funil (texto AAAA-MM-DD).
 ALTER TABLE imoveis
   ADD COLUMN IF NOT EXISTS criterio_equity      BOOLEAN DEFAULT false,
@@ -15,5 +16,4 @@ ALTER TABLE imoveis
   ADD COLUMN IF NOT EXISTS pre_estudo_resultado TEXT,
   ADD COLUMN IF NOT EXISTS mao                  REAL,
   ADD COLUMN IF NOT EXISTS data_reserva         TEXT,
-  ADD COLUMN IF NOT EXISTS valor_reserva        REAL,
-  ADD COLUMN IF NOT EXISTS data_cpcv            TEXT;
+  ADD COLUMN IF NOT EXISTS valor_reserva        REAL;

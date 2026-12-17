@@ -1992,7 +1992,9 @@ app.get('/api/comercial/dashboard', endpointCache(120000), async (req, res) => {
       proposta: cohortAdd > 0 ? round2(comProposta / cohortAdd * 100) : null,
     }
     const aprovacaoAnalise = comEstudo > 0 ? round2(comProposta / comEstudo * 100) : null
-    const taxaFecho = cohortAdd > 0 ? round2(coorte.filter(fechado).length / cohortAdd * 100) : null
+    // G09 (PRC-1 v1.4): das propostas enviadas no período, quantas foram aceites.
+    const propostasPeriodo = imoveisAll.filter(i => inP(i.dataProposta, start, end))
+    const taxaFecho = propostasPeriodo.length > 0 ? round2(propostasPeriodo.filter(fechado).length / propostasPeriodo.length * 100) : null
     const origemMap = {}
     for (const i of coorte) { const o = i.origem || 'Não registado'; origemMap[o] = (origemMap[o] || 0) + 1 }
     const origem = Object.entries(origemMap).map(([origem, total]) => ({ origem, total })).sort((a,b) => b.total - a.total)

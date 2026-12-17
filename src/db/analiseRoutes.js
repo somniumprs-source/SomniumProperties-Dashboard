@@ -451,6 +451,9 @@ router.get('/analises-kpis', async (req, res) => {
     const somaCapital = rows.reduce((s, r) => s + (r.capital_necessario || 0), 0)
     const mediaRA = rows.reduce((s, r) => s + (r.retorno_anualizado || 0), 0) / total
     const mediaRT = rows.reduce((s, r) => s + (r.retorno_total || 0), 0) / total
+    // RA depois de impostos (PRC-1, regra 4): lucro líquido ÷ capital, anualizado pelos meses.
+    const raLiq = (r) => (r.capital_necessario > 0 ? (r.lucro_liquido || 0) / r.capital_necessario * (12 / Math.max(parseInt(r.meses) || 6, 1)) * 100 : 0)
+    const mediaRALiq = rows.reduce((s, r) => s + raLiq(r), 0) / total
     const comRisco = rows.filter(r => {
       const st = typeof r.stress_tests === 'string' ? JSON.parse(r.stress_tests) : r.stress_tests
       return st?.pior?.lucro_liquido < 0
@@ -462,6 +465,7 @@ router.get('/analises-kpis', async (req, res) => {
       pipeline_capital: Math.round(somaCapital * 100) / 100,
       media_retorno_anualizado: Math.round(mediaRA * 100) / 100,
       media_retorno_total: Math.round(mediaRT * 100) / 100,
+      media_retorno_anualizado_liquido: Math.round(mediaRALiq * 100) / 100,
       imoveis_com_risco: comRisco,
       analises: rows.map(r => ({
         id: r.id,
@@ -471,6 +475,7 @@ router.get('/analises-kpis', async (req, res) => {
         lucro_liquido: r.lucro_liquido,
         retorno_anualizado: r.retorno_anualizado,
         capital_necessario: r.capital_necessario,
+        meses: r.meses,
         vvr: r.vvr,
         compra: r.compra,
       })),

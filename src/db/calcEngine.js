@@ -329,6 +329,9 @@ export function calcAnalise(inputs) {
   const retornoTotal = capitalNecessario > 0 ? round2((lucroBruto / capitalNecessario) * 100) : 0
   // Sanitização: se LB ≤ −capital, ratio fica ≤ 0 e Math.pow daria NaN. Saturamos em −100%.
   const retornoAnualizado = anualizarRetorno(lucroBruto, capitalNecessario, meses)
+  // ROI depois de impostos (PRC-1 v1.4, regra 4): é sobre estes que se medem os mínimos.
+  const retornoTotalLiquido = capitalNecessario > 0 ? round2((lucroLiquido / capitalNecessario) * 100) : 0
+  const retornoAnualizadoLiquido = anualizarRetorno(lucroLiquido, capitalNecessario, meses)
   const cashOnCash = capitalNecessario > 0 ? round2((lucroLiquido / capitalNecessario) * 100) : 0
   // Break-even VVR: VVR mínimo para LB ≥ 0.
   // A comissão de venda é variável com VVR; tem de ser excluída dos custos fixos
@@ -367,6 +370,8 @@ export function calcAnalise(inputs) {
     lucro_liquido: lucroLiquido,
     retorno_total: retornoTotal,
     retorno_anualizado: retornoAnualizado,
+    retorno_total_liquido: retornoTotalLiquido,
+    retorno_anualizado_liquido: retornoAnualizadoLiquido,
     cash_on_cash: cashOnCash,
     break_even: breakEven,
   }
@@ -389,6 +394,8 @@ export function calcStressTests(inputs) {
       delta: round2(r.lucro_liquido - base.lucro_liquido),
       retorno_total: r.retorno_total,
       retorno_anualizado: r.retorno_anualizado,
+      retorno_total_liquido: r.retorno_total_liquido,
+      retorno_anualizado_liquido: r.retorno_anualizado_liquido,
     }
   }
 
@@ -422,6 +429,8 @@ export function calcStressTests(inputs) {
       lucro_liquido: base.lucro_liquido,
       retorno_total: base.retorno_total,
       retorno_anualizado: base.retorno_anualizado,
+      retorno_total_liquido: base.retorno_total_liquido,
+      retorno_anualizado_liquido: base.retorno_anualizado_liquido,
     },
     pior,
     melhor,
@@ -559,10 +568,14 @@ export function quickCheck({ compra, obra, vvr, meses }) {
   const capital = round2(custoTotal - comissao)
   const rt = capital > 0 ? round2((lucroBruto / capital) * 100) : 0
   const ra = anualizarRetorno(lucroBruto, capital, m)
+  // Veredicto pelos mínimos do PRC-1, medidos depois de IRC e derrama:
+  // entra com ROI > 25% e anualizado > 35%; analisar se cumpre os mínimos (20% e 30%).
+  const rtLiq = capital > 0 ? round2((lucroLiquido / capital) * 100) : 0
+  const raLiq = anualizarRetorno(lucroLiquido, capital, m)
 
   let veredicto = 'NAO_ENTRA'
-  if (ra >= 15) veredicto = 'ENTRA'
-  else if (ra >= 8) veredicto = 'ANALISAR'
+  if (rtLiq > 25 && raLiq > 35) veredicto = 'ENTRA'
+  else if (rtLiq >= 20 && raLiq >= 30) veredicto = 'ANALISAR'
 
   return {
     capital,
@@ -570,6 +583,8 @@ export function quickCheck({ compra, obra, vvr, meses }) {
     lucro_liquido: lucroLiquido,
     retorno_total: rt,
     retorno_anualizado: ra,
+    retorno_total_liquido: rtLiq,
+    retorno_anualizado_liquido: raLiq,
     veredicto,
     decomposicao: { is, escritura, obra: obraTotal, imi, comissao, irc },
   }
