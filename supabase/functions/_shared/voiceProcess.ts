@@ -161,7 +161,7 @@ TODAS as tarefas devem ser sincronizadas com Google Calendar.`,
           tipologia: parsed.tipologia || null,
           ask_price: parsed.ask_price || 0,
           nome_consultor: parsed.entidade || null,
-          origem: "Consultor",
+          origem: "Referência por consultores",
         }),
       });
       msg = `Imóvel criado: "${nome}"`;

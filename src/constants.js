@@ -183,7 +183,8 @@ export const DESP_TIMING_COLOR = {
 export const CLASS_COLOR = { A: 'bg-green-500', B: 'bg-blue-500', C: 'bg-yellow-500', D: 'bg-red-500' }
 
 // ── Origens ──────────────────────────────────────────────────
-export const ORIGENS_IMOVEIS = ['Idealista', 'Imovirtual', 'Supercasa', 'Consultor', 'Referência', 'Outro']
+// Uma só lista de origens (PRC-1 v1.4, ponto 13). O contacto direto, raro, entra como outros parceiros.
+export const ORIGENS_IMOVEIS = ['Pesquisa em portais/sites', 'Referência por consultores', 'Referência por outros parceiros']
 export const ORIGENS_INVESTIDORES = ['Skool', 'Grupos Whatsapp', 'Referenciação', 'LinkedIn', 'Eventos Networking', 'Outro']
 export const MODELOS_NEGOCIO = ['Wholesaling', 'Fix and Flip', 'CAEP', 'Mediação Imobiliária', 'Consultoria/Assessoria']
 

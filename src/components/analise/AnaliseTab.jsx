@@ -206,7 +206,7 @@ export function AnaliseTab({ imovelId, imovelNome, imovel, readOnly = false, emP
 
       {/* Mobile resume — barra compacta visível só em mobile */}
       {selected && (
-        <div className="xl:hidden rounded-xl p-3 flex items-center justify-between" style={{ backgroundColor: selected.retorno_anualizado >= 15 ? '#22c55e15' : selected.retorno_anualizado >= 8 ? '#f59e0b15' : '#ef444415' }}>
+        <div className="xl:hidden rounded-xl p-3 flex items-center justify-between" style={{ backgroundColor: selected.retorno_anualizado >= 30 ? '#22c55e15' : selected.retorno_anualizado >= 20 ? '#f59e0b15' : '#ef444415' }}>
           <div className="flex gap-4 text-xs">
             <div><span className="text-ink-muted">Lucro </span><strong className={selected.lucro_liquido >= 0 ? 'text-success' : 'text-danger'}>{fmtEur(selected.lucro_liquido)}</strong></div>
             <div><span className="text-ink-muted">RA </span><strong>{(selected.retorno_anualizado || 0).toFixed(1)}%</strong></div>

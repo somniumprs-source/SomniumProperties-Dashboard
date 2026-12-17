@@ -474,7 +474,7 @@ export function Financeiro() {
                         <td className="py-1.5 text-right num">{EUR(a.vvr)}</td>
                         <td className="py-1.5 text-right num">{EUR(a.capital_necessario)}</td>
                         <td className={`py-1.5 text-right num font-semibold ${a.lucro_liquido >= 0 ? 'text-success' : 'text-danger'}`}>{EUR(a.lucro_liquido)}</td>
-                        <td className={`py-1.5 text-right num ${a.retorno_anualizado >= 15 ? 'text-success' : a.retorno_anualizado >= 8 ? 'text-warning' : 'text-danger'}`}>{a.retorno_anualizado}%</td>
+                        <td className={`py-1.5 text-right num ${a.retorno_anualizado >= 30 ? 'text-success' : a.retorno_anualizado >= 20 ? 'text-warning' : 'text-danger'}`}>{a.retorno_anualizado}%</td>
                       </tr>
                     ))}
                   </tbody>

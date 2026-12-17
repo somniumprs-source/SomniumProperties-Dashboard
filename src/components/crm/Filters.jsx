@@ -2,7 +2,7 @@
  * Filtros dinâmicos por tab. Recebe a região activa via prop (pode ser null).
  * Mostra dropdown de concelho dinâmico baseado na região.
  */
-import { invStatusFor, concelhosDe } from '../../constants.js'
+import { invStatusFor, concelhosDe, ORIGENS_IMOVEIS } from '../../constants.js'
 import { ESTADOS_IMOVEIS } from '../../constants/pipelineImoveis.js'
 
 export function Filters({ tab, filters, onChange, regiao }) {
@@ -45,7 +45,7 @@ export function Filters({ tab, filters, onChange, regiao }) {
         </select>
         <select value={filters.origem ?? ''} onChange={e => set('origem', e.target.value)} className={selectClass}>
           <option value="">Todas as origens</option>
-          {['Idealista','Imovirtual','Supercasa','Consultor','Referência'].map(o =>
+          {ORIGENS_IMOVEIS.map(o =>
             <option key={o} value={o}>{o}</option>
           )}
         </select>

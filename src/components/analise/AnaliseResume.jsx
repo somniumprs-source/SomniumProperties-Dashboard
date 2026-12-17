@@ -68,8 +68,8 @@ export function AnaliseResume({ analise }) {
 
       {/* KPI bars */}
       <div className="space-y-2.5">
-        <KPIBar label="Retorno Total" value={a.retorno_total} />
-        <KPIBar label="Retorno Anualizado" value={a.retorno_anualizado} />
+        <KPIBar label="Retorno Total" value={a.retorno_total} minimo={20} />
+        <KPIBar label="Retorno Anualizado" value={a.retorno_anualizado} minimo={30} />
         <KPIBar label="Cash-on-Cash" value={a.cash_on_cash} />
       </div>
 
@@ -95,10 +95,12 @@ function KPI({ label, value, highlight }) {
   )
 }
 
-function KPIBar({ label, value }) {
+// Mínimos do PRC-1 v1.4 (regra 4): ROI ≥ 20% e ROI anualizado ≥ 30%. Verde a
+// partir do mínimo, âmbar até dois terços dele, vermelho abaixo.
+function KPIBar({ label, value, minimo = 15 }) {
   const v = value || 0
   const width = Math.min(Math.max(v, 0), 100)
-  const tom = v >= 15 ? 'success' : v >= 8 ? 'warning' : 'danger'
+  const tom = v >= minimo ? 'success' : v >= minimo * 2 / 3 ? 'warning' : 'danger'
   const texto = { success: 'text-success', warning: 'text-warning', danger: 'text-danger' }[tom]
   const barra = { success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger' }[tom]
   return (

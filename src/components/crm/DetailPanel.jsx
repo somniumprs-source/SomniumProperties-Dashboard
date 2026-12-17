@@ -62,7 +62,7 @@ const ORDEM_ABAS = ['detalhe', 'registo_chamadas', 'ficheiros', 'analise', 'obra
 import { Combobox } from '../ui/Combobox.jsx'
 import coimbraFreguesiasData from '../../constants/coimbra-freguesias.json'
 import ampFreguesiasData from '../../constants/amp-freguesias.json'
-import { CLASS_COLOR, INV_STATUS, INV_STATUS_COLOR, INV_STATUS_PASSIVO, INV_STATUS_ATIVO, invStatusFor, ORIGENS_INVESTIDORES, PARC_TIPOS, PARC_ESTADOS, fmtDate, fmtDateRelative } from '../../constants.js'
+import { CLASS_COLOR, INV_STATUS, INV_STATUS_COLOR, INV_STATUS_PASSIVO, INV_STATUS_ATIVO, invStatusFor, ORIGENS_INVESTIDORES, ORIGENS_IMOVEIS, PARC_TIPOS, PARC_ESTADOS, fmtDate, fmtDateRelative } from '../../constants.js'
 
 // Hook simples — carrega lookups uma vez e mantém em memória. Invalidada
 // automaticamente pelo evento global `somnium:refresh` (mesmo padrão do
@@ -128,7 +128,7 @@ const EUR = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: '
 
 
 export { MOTIVOS_NAO_INTERESSA_PADRAO } from './detailPanelConstants.js'
-import { MOTIVOS_NAO_INTERESSA_PADRAO } from './detailPanelConstants.js'
+import { MOTIVOS_NAO_INTERESSA_PADRAO, motivoPrincipal } from './detailPanelConstants.js'
 import { confirmar } from '../ui/ConfirmDialog.jsx'
 import { dotClass, pillClass } from '../../lib/statusTone.js'
 import { validadeConfirmacao, VALIDADE_CONFIRMACAO_DIAS } from '../../../supabase/functions/_shared/regrasDashboard.js'
@@ -280,11 +280,9 @@ export function MotivoNaoInteressaChips({ value, onChange }) {
     return [...novosSel, (novasNotas || '').trim()].filter(Boolean).join('; ')
   }
 
+  // Escolha única (PRC-1 v1.4, regra 9): carregar noutro motivo substitui o anterior.
   function toggle(m) {
-    const novos = new Set(selected)
-    if (novos.has(m)) novos.delete(m)
-    else novos.add(m)
-    onChange(build(novos, notas))
+    onChange(build(selected.has(m) ? [] : [m], notas))
   }
 
   function onNotasChange(e) {
@@ -294,7 +292,7 @@ export function MotivoNaoInteressaChips({ value, onChange }) {
 
   return (
     <>
-      <label className="text-xs text-ink-muted block mb-1">Motivo Não Interessa</label>
+      <label className="text-xs text-ink-muted block mb-1">Motivo Não Interessa (escolhe um)</label>
       <div className="flex flex-wrap gap-1.5 mb-2">
         {MOTIVOS_NAO_INTERESSA_PADRAO.map(m => {
           const on = selected.has(m)
@@ -607,8 +605,8 @@ export function DetailPanel({ type, id, onClose, onSave, onNavigate, defaultEdit
         toast('Indica a data do follow-up antes de guardar', 'error')
         return false
       }
-      if (/n[ãa]o interessa/i.test(est) && !(form.motivo_nao_interessa || '').trim()) {
-        toast('Indica o "Motivo Não Interessa" antes de guardar', 'error')
+      if (/n[ãa]o interessa/i.test(est) && !motivoPrincipal(form.motivo_nao_interessa)) {
+        toast('Escolhe um motivo da lista em "Motivo Não Interessa" antes de guardar', 'error')
         return false
       }
     }
@@ -1761,7 +1759,7 @@ function useFreguesiasLookup(form) {
 }
 
 const ESTADOS_PIPELINE = ESTADOS_IMOVEIS
-const ORIGEM_OPTS = ['Pesquisa em portais/sites','Referência por consultores','Idealista','Imovirtual','Supercasa','Consultor','Referência','Outro']
+const ORIGEM_OPTS = ORIGENS_IMOVEIS
 const MODELO_NEGOCIO_OPTS = ['Wholesaling','Fix and Flip','CAEP','Mediação Imobiliária','Consultoria/Assessoria']
 
 // Mini-form embutido para criar consultor sem sair da ficha do imóvel.
@@ -1883,9 +1881,10 @@ function ImovelEditSections({ data, form, setField }) {
     identificacao: ['nome','estado','ref_interna','link','tipo_oportunidade','origem','nome_consultor'],
     localizacao:   ['distrito','concelho','freguesia','morada','coordenadas_lat','coordenadas_lng','localizacao_imagem'],
     fisica:        ['tipologia','predio_tipo','area_util','area_bruta','area_bruta_dependente','andar','numero_pisos_predio','tem_elevador','ano_construcao','cru','licenca_utilizacao','licenca_utilizacao_detalhe'],
-    valores:       ['ask_price','valor_proposta','fee_cedencia','valor_venda_remodelado','custo_estimado_obra','vpt','imi_anual','condominio_mensal_anunciado'],
+    qualificacao:  ['criterio_equity','pre_estudo_data','pre_estudo_resultado'],
+    valores:       ['ask_price','valor_proposta','mao','fee_cedencia','valor_venda_remodelado','custo_estimado_obra','vpt','imi_anual','condominio_mensal_anunciado'],
     legal:         ['artigo_matricial','descricao_predial','fracao','regime_propriedade','certificado_energetico','numero_ce','onus_registados'],
-    pipeline:      ['proprietario_nome','proprietario_nif','proprietario_contacto','motivo_venda_declarado','data_anuncio','modelo_negocio','data_adicionado','data_chamada','data_visita','data_estudo_mercado','data_proposta','data_proposta_aceite','data_aceite_investidor','notas'],
+    pipeline:      ['proprietario_nome','proprietario_nif','proprietario_contacto','motivo_venda_declarado','data_anuncio','modelo_negocio','data_adicionado','data_chamada','data_visita','data_estudo_mercado','data_proposta','data_proposta_aceite','data_reserva','data_cpcv','data_aceite_investidor','notas'],
   }
 
   return <>
@@ -1961,6 +1960,25 @@ function ImovelEditSections({ data, form, setField }) {
     </Section>
 
     {/* 2. Localização */}
+    {/* Qualificação (PRC-1 v1.4, regras 1 e 3) */}
+    <Section icon={ListChecks} title="Qualificação e pré-estudo" fields={sec.qualificacao} form={form}>
+      <div className="col-span-2 md:col-span-3 space-y-1.5">
+        <p className="text-xs text-ink-muted">Critérios de qualificação: o equity é obrigatório e é preciso pelo menos mais um.</p>
+        {[['criterio_equity', 'Equity: o preço permite comprar abaixo do valor de mercado'],
+          ['criterio_obra', 'Potencial de valorização pela obra: mau estado ou transformação (mudança de uso, frações, ampliação)'],
+          ['criterio_pressao', 'Pressão de venda: o proprietário tem motivo e prazo concretos para vender']].map(([k, t]) => (
+          <label key={k} className="flex items-start gap-2 text-sm text-ink">
+            <input type="checkbox" className="mt-1" checked={!!form[k]} onChange={e => setField(k, e.target.checked)} />{t}
+          </label>
+        ))}
+        {form.criterio_equity && form.criterio_obra && form.criterio_pressao && (
+          <p className="text-xs font-semibold text-brand-gold">Cumpre os três critérios: prioridade máxima.</p>
+        )}
+      </div>
+      <EF label="Data do pré-estudo" field="pre_estudo_data" form={form} set={setField} type="date" />
+      <EF label="Resultado do pré-estudo" field="pre_estudo_resultado" form={form} set={setField} type="select" options={['Avança para visita', 'Descartado']} />
+    </Section>
+
     <Section icon={MapPin} title="Localização" fields={sec.localizacao} form={form}>
       <div>
         <p className="text-xs text-ink-muted mb-1">Região</p>
@@ -2099,9 +2117,20 @@ function ImovelEditSections({ data, form, setField }) {
     <Section icon={Euro} title="Valores" fields={sec.valores} form={form} defaultOpen>
       <EF label="Ask Price (€)" field="ask_price" form={form} set={setField} type="number" />
       <EF label="Valor Proposta (€)" field="valor_proposta" form={form} set={setField} type="number" />
+      <div>
+        <EF label="MAO aprovado (€)" field="mao" form={form} set={setField} type="number" />
+        {Number(form.mao) > 0 && Number(form.valor_proposta) > Number(form.mao) && (
+          <p className="text-[11px] text-warning mt-1">Proposta acima do MAO: só com a aprovação dos dois sócios (PRC-1, regra 2).</p>
+        )}
+      </div>
       {isWholesaling(form) && (
         <>
-          <EF label="Valor de Cedência de Posição (€)" field="fee_cedencia" form={form} set={setField} type="number" />
+          <div>
+            <EF label="Valor de Cedência de Posição (€)" field="fee_cedencia" form={form} set={setField} type="number" />
+            {Number(form.fee_cedencia) > 0 && Number(form.fee_cedencia) < 5000 && (
+              <p className="text-[11px] text-warning mt-1">Abaixo da fee mínima de 5.000 € (PRC-1, regra 4).</p>
+            )}
+          </div>
           <Field label="Compra apresentada ao investidor" value={EUR((Number(form.valor_proposta) || 0) + (Number(form.fee_cedencia) || 0))} />
         </>
       )}
@@ -2175,6 +2204,9 @@ function ImovelEditSections({ data, form, setField }) {
       <EF label="Data Estudo Mercado" field="data_estudo_mercado" form={form} set={setField} type="date" />
       <EF label="Data Proposta" field="data_proposta" form={form} set={setField} type="date" />
       <EF label="Data Proposta Aceite" field="data_proposta_aceite" form={form} set={setField} type="date" />
+      <EF label="Data da Reserva (transferência)" field="data_reserva" form={form} set={setField} type="date" />
+      <EF label="Valor da Reserva (€)" field="valor_reserva" form={form} set={setField} type="number" />
+      <EF label="Data do CPCV" field="data_cpcv" form={form} set={setField} type="date" />
       <EF label="Data Aceite Investidor" field="data_aceite_investidor" form={form} set={setField} type="date" />
       <div className="col-span-2 md:col-span-3">
         <label className="text-xs text-ink-muted block mb-1">Notas</label>
@@ -2210,9 +2242,10 @@ function ImovelReadSections({ data, onNavigate }) {
     identificacao: ['nome','estado','ref_interna','link','tipo_oportunidade','origem','nome_consultor'],
     localizacao:   ['distrito','concelho','freguesia','morada','coordenadas_lat','coordenadas_lng','localizacao_imagem'],
     fisica:        ['tipologia','predio_tipo','area_util','area_bruta','area_bruta_dependente','andar','numero_pisos_predio','tem_elevador','ano_construcao','cru','licenca_utilizacao','licenca_utilizacao_detalhe'],
-    valores:       ['ask_price','valor_proposta','fee_cedencia','valor_venda_remodelado','custo_estimado_obra','vpt','imi_anual','condominio_mensal_anunciado'],
+    qualificacao:  ['criterio_equity','pre_estudo_data','pre_estudo_resultado'],
+    valores:       ['ask_price','valor_proposta','mao','fee_cedencia','valor_venda_remodelado','custo_estimado_obra','vpt','imi_anual','condominio_mensal_anunciado'],
     legal:         ['artigo_matricial','descricao_predial','fracao','regime_propriedade','certificado_energetico','numero_ce','onus_registados'],
-    pipeline:      ['proprietario_nome','proprietario_nif','proprietario_contacto','motivo_venda_declarado','data_anuncio','modelo_negocio','data_adicionado','data_chamada','data_visita','data_estudo_mercado','data_proposta','data_proposta_aceite','data_aceite_investidor','notas'],
+    pipeline:      ['proprietario_nome','proprietario_nif','proprietario_contacto','motivo_venda_declarado','data_anuncio','modelo_negocio','data_adicionado','data_chamada','data_visita','data_estudo_mercado','data_proposta','data_proposta_aceite','data_reserva','data_cpcv','data_aceite_investidor','notas'],
   }
 
   return <>
@@ -2240,6 +2273,14 @@ function ImovelReadSections({ data, onNavigate }) {
           </span>
         ) : '—'
       } />
+    </Section>
+
+    <Section icon={ListChecks} title="Qualificação e pré-estudo" fields={sec.qualificacao} form={data}>
+      <Field label="Equity" value={data.criterio_equity ? 'Sim' : 'Não'} />
+      <Field label="Obra ou transformação" value={data.criterio_obra ? 'Sim' : 'Não'} />
+      <Field label="Pressão de venda" value={data.criterio_pressao ? 'Sim' : 'Não'} />
+      <Field label="Data do pré-estudo" value={data.pre_estudo_data} />
+      <Field label="Resultado do pré-estudo" value={data.pre_estudo_resultado} />
     </Section>
 
     <Section icon={MapPin} title="Localização" fields={sec.localizacao} form={data}>
@@ -2278,6 +2319,7 @@ function ImovelReadSections({ data, onNavigate }) {
     <Section icon={Euro} title="Valores" fields={sec.valores} form={data} defaultOpen>
       <Field label="Ask Price" value={fmtEur(data.ask_price)} />
       <Field label="Valor Proposta" value={fmtEur(data.valor_proposta)} />
+      <Field label="MAO aprovado" value={fmtEur(data.mao)} />
       {isWholesaling(data) && (
         <>
           <Field label="Valor de Cedência de Posição" value={fmtEur(data.fee_cedencia)} />
@@ -2318,6 +2360,9 @@ function ImovelReadSections({ data, onNavigate }) {
       <Field label="Data Estudo Mercado" value={data.data_estudo_mercado} />
       <Field label="Data Proposta" value={data.data_proposta} />
       <Field label="Data Proposta Aceite" value={data.data_proposta_aceite} />
+      <Field label="Data da Reserva" value={data.data_reserva} />
+      <Field label="Valor da Reserva" value={fmtEur(data.valor_reserva)} />
+      <Field label="Data do CPCV" value={data.data_cpcv} />
       <Field label="Data Aceite Investidor" value={data.data_aceite_investidor} />
       {data.notas && <div className="col-span-2 md:col-span-3"><Field label="Notas" value={data.notas} /></div>}
     </Section>

@@ -17,7 +17,7 @@ import { MODELOS_FECHO, limpaEstado, indiceFase, tipoFase, eSaida } from '../con
 // modelos de fecho partilham o mesmo requisito.
 const FASES_ESPERA = ['Pendentes', 'Follow UP', 'Follow Up após proposta']
 const FASES_AGENDAMENTO = ['Chamada Não Atendida', 'Necessidade de Visita', 'Visita Marcada']
-const FASES_COM_REQUISITOS = [...FASES_AGENDAMENTO, ...FASES_ESPERA, 'Estudo de VVR', 'Criar Proposta ao Proprietário', 'Em negociação', 'Proposta aceite', ...MODELOS_FECHO]
+const FASES_COM_REQUISITOS = [...FASES_AGENDAMENTO, ...FASES_ESPERA, 'Estudo de VVR', 'Criar Proposta ao Proprietário', 'Em negociação', 'Proposta aceite', 'Reservado', ...MODELOS_FECHO]
 
 const n = v => {
   const x = parseFloat(String(v ?? '').replace(',', '.'))
@@ -37,7 +37,9 @@ export async function carregarDadosEntrada(query, id) {
   const { rows: [imovel] } = await query(
     `SELECT estado, ask_price, valor_venda_remodelado, valor_proposta, data_proposta, data_proposta_aceite,
             data_chamada, data_follow_up, motivo_follow_up, morada, artigo_matricial, descricao_predial,
-            licenca_utilizacao, certificado_energetico, fotos FROM imoveis WHERE id = $1`, [id])
+            licenca_utilizacao, certificado_energetico, fotos,
+            criterio_equity, criterio_obra, criterio_pressao, pre_estudo_data, pre_estudo_resultado,
+            data_reserva, valor_reserva, data_cpcv FROM imoveis WHERE id = $1`, [id])
   if (!imovel) return null
   const [{ rows: visitas }, { rows: contactos }, { rows: fin }] = await Promise.all([
     query('SELECT data_hora, created_at, estado, investidor_id, ficha FROM visitas WHERE imovel_id = $1', [id]),
@@ -172,7 +174,13 @@ export function requisitosDeEntrada(estado, dados = {}) {
   if (fase === 'Visita Marcada') {
     const ok = (dados.visitas || []).some(v => v.estado !== 'cancelada' && !v.investidor_id && v.data_hora)
     const morada = temTexto(im.morada)
+    // PRC-1 v1.4, regra 3: dois de três critérios, com o equity sempre; e
+    // regra 1: o pré-estudo decide se há visita.
+    const qualificado = !!im.criterio_equity && (!!im.criterio_obra || !!im.criterio_pressao)
+    const preEstudo = temTexto(im.pre_estudo_data) && im.pre_estudo_resultado === 'Avança para visita'
     return [
+      item('qualificacao', 'Critérios de qualificação (equity e mais um)', qualificado ? 'ok' : 'por_fazer', qualificado ? null : (im.criterio_equity ? 'Falta um segundo critério: obra/transformação ou pressão de venda' : 'Falta confirmar o equity, que é obrigatório'), 'qualificacao', 'Ficha do imóvel'),
+      item('pre_estudo', 'Pré-estudo com decisão de visita', preEstudo ? 'ok' : 'por_fazer', preEstudo ? null : (im.pre_estudo_resultado === 'Descartado' ? 'O pré-estudo descartou o imóvel: deve passar para «Não interessa»' : 'Falta registar o pré-estudo'), 'pre_estudo', 'Ficha do imóvel'),
       item('morada', 'Rua do imóvel', morada ? 'ok' : 'por_fazer', morada ? null : 'Falta a rua: sem ela não se sabe onde ir', 'morada', 'Ficha do imóvel'),
       item('visita_agendada', 'Visita marcada com data e hora', ok ? 'ok' : 'por_fazer', ok ? null : 'Falta marcar a visita', 'visita_agendada', 'Visitas'),
     ]
@@ -196,10 +204,18 @@ export function requisitosDeEntrada(estado, dados = {}) {
     const ok = n(im.valor_proposta) > 0 && temTexto(im.data_proposta_aceite)
     return [item('aceite', 'Valor final e data de aceitação', ok ? 'ok' : 'por_fazer', ok ? null : 'Falta o valor final ou a data de aceitação', 'aceite', 'Ficha do imóvel')]
   }
+  if (fase === 'Reservado') {
+    // Só depois de confirmada a transferência do valor de reserva: a partir daí
+    // o imóvel fica retirado do mercado e sem visitas (decisão de 17/12/2026).
+    const ok = temTexto(im.data_reserva) && n(im.valor_reserva) > 0
+    return [item('reserva', 'Transferência do valor de reserva confirmada', ok ? 'ok' : 'por_fazer', ok ? null : 'Falta a data e o valor da reserva transferida', 'reserva', 'Ficha do imóvel')]
+  }
   if (MODELOS_FECHO.includes(fase)) {
     const ok = temTexto(im.data_proposta_aceite)
+    const cpcv = temTexto(im.data_cpcv)
     return [
       item('aceite', 'Proposta aceite', ok ? 'ok' : 'por_fazer', ok ? null : 'Falta a data de aceitação da proposta', 'aceite', 'Ficha do imóvel'),
+      item('cpcv', 'CPCV assinado', cpcv ? 'ok' : 'por_fazer', cpcv ? null : 'Falta a data de assinatura do CPCV', 'cpcv', 'Ficha do imóvel'),
       ...requisitosDocumentacao(im),
     ]
   }
@@ -234,7 +250,7 @@ export function painelRequisitos(dados, estadoAtual) {
   const tipo = tipoFase(estadoAtual)
   const atual = limpaEstado(estadoAtual)
   const idx = indiceFase(estadoAtual)
-  const fases = ['Estudo de VVR', 'Criar Proposta ao Proprietário', 'Em negociação', 'Proposta aceite', 'Wholesaling']
+  const fases = ['Visita Marcada', 'Estudo de VVR', 'Criar Proposta ao Proprietário', 'Em negociação', 'Proposta aceite', 'Reservado', 'Wholesaling']
   const rotulo = f => (f === 'Wholesaling' ? 'Wholesaling, CAEP ou Fix and Flip' : f)
 
   let destino = null

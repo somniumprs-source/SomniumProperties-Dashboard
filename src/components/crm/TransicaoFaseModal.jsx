@@ -21,6 +21,7 @@ import { DECISOES, normalizeFicha } from '../../constants/fichaVisitaSchema.js'
 import { chamadaSugerida } from '../../constants/pipelineImoveis.js'
 import { Modal } from '../ui/Modal.jsx'
 import { Button } from '../ui/Button.jsx'
+import { MOTIVOS_NAO_INTERESSA_PADRAO } from './detailPanelConstants.js'
 
 const inputClass = 'w-full px-3 py-2 rounded-lg border border-line bg-surface-raised text-ink text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 transition-colors duration-fast'
 const DECISOES_ESPERA = { PERITO: 'Parecer técnico', SEGUNDA_VISITA: 'Segunda visita', STAND_BY: 'Rever informação em falta' }
@@ -76,6 +77,10 @@ export function TransicaoFaseModal({ open = true, imovel, destino, requisitos = 
   const pedeChamadaAg = acoes.has('chamada_agendada')
   const pedeMorada = acoes.has('morada')
   const pedeLegal = acoes.has('legal')
+  const pedeQualif = acoes.has('qualificacao')
+  const pedePreEstudo = acoes.has('pre_estudo')
+  const pedeReserva = acoes.has('reserva')
+  const pedeCpcv = acoes.has('cpcv')
   const docsEmFalta = requisitos.filter(r => r.acao === 'documentacao')
   const legalEmFalta = new Set(requisitos.filter(r => r.acao === 'legal').map(r => r.id))
   const [legal, setLegal] = useState({
@@ -99,13 +104,25 @@ export function TransicaoFaseModal({ open = true, imovel, destino, requisitos = 
   const [agenda, setAgenda] = useState({ chamada: (imovel?.data_chamada || '').slice(0, 10) || hoje(), visita: emHoras(48), proxima: emHoras(24) })
 
   const [visitaExistente, setVisitaExistente] = useState(null)
-  const [v, setV] = useState({ data: agoraLocal(), decisao: '', area: '', obra: '', motivo: '', proximo: hoje(), faseEspera: '' })
+  const [v, setV] = useState({ data: agoraLocal(), decisao: '', area: '', obra: '', motivo: '', motivoLista: '', proximo: hoje(), faseEspera: '' })
   const [campos, setCampos] = useState({
     ask_price: imovel?.ask_price || '',
     valor_proposta: imovel?.valor_proposta || '',
     data_proposta: (imovel?.data_proposta || '').slice(0, 10) || hoje(),
     data_proposta_aceite: (imovel?.data_proposta_aceite || '').slice(0, 10) || hoje(),
   })
+  // PRC-1 v1.4: critérios de qualificação, pré-estudo, reserva e CPCV.
+  const [prc, setPrc] = useState({
+    criterio_equity: !!imovel?.criterio_equity,
+    criterio_obra: !!imovel?.criterio_obra,
+    criterio_pressao: !!imovel?.criterio_pressao,
+    pre_estudo_data: (imovel?.pre_estudo_data || '').slice(0, 10) || hoje(),
+    pre_estudo_resultado: imovel?.pre_estudo_resultado || '',
+    data_reserva: (imovel?.data_reserva || '').slice(0, 10) || hoje(),
+    valor_reserva: imovel?.valor_reserva || '',
+    data_cpcv: (imovel?.data_cpcv || '').slice(0, 10) || hoje(),
+  })
+  const setP = (k, val) => setPrc(p => ({ ...p, [k]: val }))
   const [saving, setSaving] = useState(false)
   const [erro, setErro] = useState('')
 
@@ -176,7 +193,7 @@ export function TransicaoFaseModal({ open = true, imovel, destino, requisitos = 
     if (legalEmFalta.has('legal_ce') && !legal.certificado_energetico) return setErro('Escolhe a classe ou a situação do certificado energético.')
     if (pedeVisita) {
       if (!v.data || !v.decisao || v.area === '' || v.obra === '') return setErro('Preenche a data, a decisão, a área medida e o custo de obra (pode ser 0).')
-      if (v.decisao === 'NO_GO' && !v.motivo.trim()) return setErro('Indica o motivo do NO GO.')
+      if (v.decisao === 'NO_GO' && !v.motivoLista) return setErro('Escolhe o motivo do NO GO na lista.')
       if (espera && !v.faseEspera) return setErro('Escolhe se o imóvel fica em Pendentes ou passa a Follow UP.')
       if (espera && !v.proximo) return setErro('Indica a data do follow-up.')
     }
@@ -184,6 +201,12 @@ export function TransicaoFaseModal({ open = true, imovel, destino, requisitos = 
     if ((pedeProposta || pedeAceite) && !(Number(campos.valor_proposta) > 0)) return setErro('Indica o valor da proposta.')
     if (pedeProposta && !campos.data_proposta) return setErro('Indica a data da proposta.')
     if (pedeAceite && !campos.data_proposta_aceite) return setErro('Indica a data de aceitação.')
+    if (pedeQualif && !prc.criterio_equity) return setErro('Sem equity o imóvel não fica qualificado: o equity é obrigatório (PRC-1, regra 3).')
+    if (pedeQualif && !prc.criterio_obra && !prc.criterio_pressao) return setErro('Falta um segundo critério: obra/transformação ou pressão de venda.')
+    if (pedePreEstudo && (!prc.pre_estudo_data || !prc.pre_estudo_resultado)) return setErro('Indica a data e o resultado do pré-estudo.')
+    if (pedePreEstudo && prc.pre_estudo_resultado === 'Descartado') return setErro('O pré-estudo descartou o imóvel: move-o para «Não interessa», com o motivo.')
+    if (pedeReserva && (!prc.data_reserva || !(Number(prc.valor_reserva) > 0))) return setErro('Indica a data e o valor da reserva transferida.')
+    if (pedeCpcv && !prc.data_cpcv) return setErro('Indica a data de assinatura do CPCV.')
 
     setSaving(true)
     try {
@@ -203,7 +226,7 @@ export function TransicaoFaseModal({ open = true, imovel, destino, requisitos = 
       if (pedeVisita) {
         await gravarVisita()
         if (v.decisao === 'NO_GO') {
-          await put({ estado: 'Não interessa', motivo_nao_interessa: `Visita com decisão NO GO: ${v.motivo.trim()}` })
+          await put({ estado: 'Não interessa', motivo_nao_interessa: [v.motivoLista, `Visita com decisão NO GO${v.motivo.trim() ? `: ${v.motivo.trim()}` : ''}`].join('; ') })
           return onResolvido?.('Visita registada com NO GO. O imóvel passou para «Não interessa».')
         }
         if (espera) {
@@ -225,6 +248,10 @@ export function TransicaoFaseModal({ open = true, imovel, destino, requisitos = 
       if (pedeProposta) extra.data_proposta = campos.data_proposta
       if (pedeAceite) extra.data_proposta_aceite = campos.data_proposta_aceite
       if (pedeChamadaReg) extra.data_chamada = agenda.chamada
+      if (pedeQualif) Object.assign(extra, { criterio_equity: prc.criterio_equity, criterio_obra: prc.criterio_obra, criterio_pressao: prc.criterio_pressao })
+      if (pedePreEstudo) Object.assign(extra, { pre_estudo_data: prc.pre_estudo_data, pre_estudo_resultado: prc.pre_estudo_resultado })
+      if (pedeReserva) Object.assign(extra, { data_reserva: prc.data_reserva, valor_reserva: Number(prc.valor_reserva) })
+      if (pedeCpcv) extra.data_cpcv = prc.data_cpcv
       if (pedeMorada) extra.morada = legal.morada.trim()
       if (pedeLegal) {
         for (const k of ['artigo_matricial', 'descricao_predial', 'licenca_utilizacao', 'licenca_utilizacao_detalhe', 'certificado_energetico']) {
@@ -373,8 +400,16 @@ export function TransicaoFaseModal({ open = true, imovel, destino, requisitos = 
                     onChange={e => setV(p => ({ ...p, obra: e.target.value }))} onWheel={e => e.target.blur()} />
                 </Campo>
               </div>
+              {v.decisao === 'NO_GO' && (
+                <Campo label="Motivo do NO GO *">
+                  <select className={inputClass} value={v.motivoLista} onChange={e => setV(p => ({ ...p, motivoLista: e.target.value }))}>
+                    <option value="">Escolher…</option>
+                    {MOTIVOS_NAO_INTERESSA_PADRAO.map(m => <option key={m} value={m}>{m}</option>)}
+                  </select>
+                </Campo>
+              )}
               {(v.decisao === 'NO_GO' || espera) && (
-                <Campo label={v.decisao === 'NO_GO' ? 'Motivo do NO GO' : 'Notas (opcional)'}>
+                <Campo label="Notas (opcional)">
                   <textarea rows={2} className={inputClass} value={v.motivo} onChange={e => setV(p => ({ ...p, motivo: e.target.value }))} />
                 </Campo>
               )}
@@ -414,6 +449,54 @@ export function TransicaoFaseModal({ open = true, imovel, destino, requisitos = 
                 </Campo>
               )}
             </div>
+          )}
+
+          {pedeQualif && (
+            <Campo label="Critérios de qualificação (equity e pelo menos mais um)">
+              <div className="space-y-1.5">
+                {[['criterio_equity', 'Equity: o preço permite comprar abaixo do valor de mercado (obrigatório)'],
+                  ['criterio_obra', 'Potencial de valorização pela obra: mau estado ou transformação (mudança de uso, frações, ampliação)'],
+                  ['criterio_pressao', 'Pressão de venda: o proprietário tem motivo e prazo concretos para vender']].map(([k, t]) => (
+                  <label key={k} className="flex items-start gap-2 text-sm text-ink">
+                    <input type="checkbox" className="mt-1" checked={prc[k]} onChange={e => setP(k, e.target.checked)} />{t}
+                  </label>
+                ))}
+              </div>
+            </Campo>
+          )}
+
+          {pedePreEstudo && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Campo label="Data do pré-estudo">
+                <input type="date" className={inputClass} value={prc.pre_estudo_data} onChange={e => setP('pre_estudo_data', e.target.value)} />
+              </Campo>
+              <Campo label="Resultado do pré-estudo">
+                <select className={inputClass} value={prc.pre_estudo_resultado} onChange={e => setP('pre_estudo_resultado', e.target.value)}>
+                  <option value="">Escolher…</option>
+                  <option value="Avança para visita">Avança para visita</option>
+                  <option value="Descartado">Descartado</option>
+                </select>
+              </Campo>
+            </div>
+          )}
+
+          {pedeReserva && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Campo label="Data da transferência da reserva">
+                <input type="date" className={inputClass} value={prc.data_reserva} onChange={e => setP('data_reserva', e.target.value)} />
+              </Campo>
+              <Campo label="Valor da reserva (€)">
+                <input type="number" min="0" step="any" className={inputClass} value={prc.valor_reserva}
+                  onChange={e => setP('valor_reserva', e.target.value)} onWheel={e => e.target.blur()} />
+              </Campo>
+              <p className="sm:col-span-2 text-xs text-ink-muted">A partir daqui o imóvel fica reservado: fora do mercado e sem receber visitas.</p>
+            </div>
+          )}
+
+          {pedeCpcv && (
+            <Campo label="Data de assinatura do CPCV">
+              <input type="date" className={inputClass} value={prc.data_cpcv} onChange={e => setP('data_cpcv', e.target.value)} />
+            </Campo>
           )}
 
           {pedeVvr && (
