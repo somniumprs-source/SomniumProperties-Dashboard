@@ -487,14 +487,16 @@ function MoveReasonModal({ moveModal, item, onConfirm, onCancel }) {
     return [...selectedPresets, notas.trim()].filter(Boolean).join('; ')
   }
 
-  // Escolha única (PRC-1 v1.4, regra 9): carregar noutro motivo substitui o anterior.
   function togglePreset(m) {
-    setSelectedPresets(selectedPresets.has(m) ? new Set() : new Set([m]))
+    const novos = new Set(selectedPresets)
+    if (novos.has(m)) novos.delete(m)
+    else novos.add(m)
+    setSelectedPresets(novos)
   }
 
   async function confirm() {
     const motivoFinal = buildMotivo()
-    if (!motivoFinal || (isFollowUp && !data) || (!isFollowUp && selectedPresets.size !== 1)) return
+    if (!motivoFinal || (isFollowUp && !data)) return
     setSaving(true)
     const extra = isFollowUp
       ? { motivo_follow_up: motivoFinal, data_follow_up: data || null }
@@ -511,7 +513,7 @@ function MoveReasonModal({ moveModal, item, onConfirm, onCancel }) {
       footer={
         <Modal.Footer>
           <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
-          <Button variant="primary" onClick={confirm} loading={saving} disabled={!motivoFinal || (isFollowUp && !data) || (!isFollowUp && selectedPresets.size !== 1)}>
+          <Button variant="primary" onClick={confirm} loading={saving} disabled={!motivoFinal || (isFollowUp && !data)}>
             {saving ? 'A guardar…' : 'Confirmar'}
           </Button>
         </Modal.Footer>
@@ -526,7 +528,7 @@ function MoveReasonModal({ moveModal, item, onConfirm, onCancel }) {
 
         {!isFollowUp && (
           <div className="mb-3">
-            <label className="text-xs font-medium text-ink-muted block mb-2">Motivo * (escolhe um)</label>
+            <label className="text-xs font-medium text-ink-muted block mb-2">Motivos padrão</label>
             <div className="flex flex-wrap gap-1.5">
               {MOTIVOS_NAO_INTERESSA_PADRAO.map(m => {
                 const on = selectedPresets.has(m)
