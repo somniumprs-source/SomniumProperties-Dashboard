@@ -262,7 +262,7 @@ export function capitalConfirmado(investidores, hoje = new Date()) {
 // proposta face ao capital confirmado e válido. Reservas por operação ainda
 // não existem, por isso todo o capital confirmado conta como disponível.
 const FASES_A_FINANCIAR = new Set([
-  "Proposta aceite", "Enviar proposta ao investidor", "Follow Up após proposta",
+  "Proposta aceite", "Enviar proposta ao investidor", "Follow Up após proposta", "Reservado",
 ]);
 export function faltaFinanciamento(imoveis, analises, capitalValido) {
   const ids = new Set(imoveis.filter((i) => FASES_A_FINANCIAR.has(limpaEstado(i.estado))).map((i) => i.id));

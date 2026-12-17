@@ -919,6 +919,7 @@ app.get("/comercial/consultores", async (c: any) => {
       "Follow UP",
       "Estudo de VVR",
       "Enviar proposta ao investidor",
+      "Reservado",
       "Wholesaling",
       "Negócio em Curso",
       "CAEP",
@@ -1991,7 +1992,7 @@ app.get("/metricas", async (c: any) => {
       "Estudo de VVR",
       "Enviar proposta ao investidor",
       "Criar Proposta ao Proprietário", "Enviar proposta ao Proprietário",
-      "Em negociação", "Proposta aceite",
+      "Em negociação", "Proposta aceite", "Reservado",
       "Wholesaling", "Negócio em Curso", "CAEP", "Fix and Flip",
     ]);
     const ESTADOS_PARCERIA = new Set([

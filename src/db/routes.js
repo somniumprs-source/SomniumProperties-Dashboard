@@ -295,7 +295,7 @@ const ESTADO_QUALIDADE = {
   'Visita Marcada': 0.50, 'Estudo de VVR': 0.50,
   'Em negociação': 0.75, 'Proposta aceite': 0.75, 'Enviar proposta ao investidor': 0.75, 'Follow Up após proposta': 0.75,
   'Criar Proposta ao Proprietário': 1.0, 'Enviar proposta ao Proprietário': 1.0,
-  'Wholesaling': 1.0, 'CAEP': 1.0, 'Fix and Flip': 1.0, 'Negócio em Curso': 1.0,
+  'Reservado': 1.0, 'Wholesaling': 1.0, 'CAEP': 1.0, 'Fix and Flip': 1.0, 'Negócio em Curso': 1.0,
 }
 // Classificação por score (limiares da fórmula oficial)
 const CLASSE_POR_SCORE = (score) => score >= 80 ? 'A' : score >= 60 ? 'B' : score >= 30 ? 'C' : 'D'

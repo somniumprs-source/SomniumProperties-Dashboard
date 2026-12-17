@@ -45,6 +45,7 @@ const ESTADO_FOLDER_MAP = {
   'Proposta aceite':                FASE_EM_NEGOCIACAO,
   'Enviar proposta ao investidor':  FASE_EM_NEGOCIACAO,
   'Follow Up após proposta':        FASE_EM_NEGOCIACAO,
+  'Reservado':                      FASE_EM_NEGOCIACAO,
   'Wholesaling':                    FASE_EM_EXECUCAO,
   'CAEP':                           FASE_EM_EXECUCAO,
   'Fix and Flip':                   FASE_EM_EXECUCAO,

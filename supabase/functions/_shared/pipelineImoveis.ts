@@ -23,6 +23,7 @@ export const FASES_IMOVEIS = [
   { nome: 'Enviar proposta ao investidor', tipo: 'principal' },
   { nome: 'Follow Up após proposta', tipo: 'excecional' },
   { nome: 'Follow UP', tipo: 'excecional' },
+  { nome: 'Reservado', tipo: 'principal' },
   { nome: 'Wholesaling', tipo: 'fecho' },
   { nome: 'CAEP', tipo: 'fecho' },
   { nome: 'Fix and Flip', tipo: 'fecho' },
@@ -58,7 +59,7 @@ export const eSaida = estado => ESTADOS_SAIDA.includes(limpaEstado(estado))
 export const FASES_FOLLOW_UP = ['Follow UP', 'Follow Up após proposta']
 // Proposta que seguiu passa para «Em negociação»: é a partir daí que um
 // follow-up é "após proposta".
-const FASES_COM_PROPOSTA = ['Em negociação', 'Proposta aceite', 'Enviar proposta ao investidor']
+const FASES_COM_PROPOSTA = ['Em negociação', 'Proposta aceite', 'Enviar proposta ao investidor', 'Reservado']
 export const eFaseFollowUp = estado => FASES_FOLLOW_UP.includes(limpaEstado(estado))
 
 // O que acontece à fase quando se agenda um follow-up. destino: fase pedida à

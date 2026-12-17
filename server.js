@@ -1510,7 +1510,7 @@ app.get('/api/comercial/consultores', async (_req, res) => {
     const prevYear  = month === 1 ? year - 1 : year
 
     const ESTADOS_NEG = new Set(['Descartado','Nao interessa','Não interessa','Cancelado'])
-    const ESTADOS_AV  = new Set(['Visita Marcada','Follow UP','Estudo de VVR','Enviar proposta ao investidor',
+    const ESTADOS_AV  = new Set(['Visita Marcada','Follow UP','Estudo de VVR','Enviar proposta ao investidor','Reservado',
       'Wholesaling','Negócio em Curso','CAEP','Fix and Flip','Em negociação','Contrato fechado'])
 
     // Pipeline metrics grouped by consultant name
@@ -2752,7 +2752,7 @@ app.get('/api/metricas', async (req, res) => {
       'Estudo de VVR',
       'Enviar proposta ao investidor',
       'Criar Proposta ao Proprietário','Enviar proposta ao Proprietário',
-      'Em negociação','Proposta aceite',
+      'Em negociação','Proposta aceite','Reservado',
       'Wholesaling','Negócio em Curso','CAEP','Fix and Flip',
     ])
     const ESTADOS_PARCERIA = new Set([

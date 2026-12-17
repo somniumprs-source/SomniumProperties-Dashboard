@@ -64,13 +64,14 @@ export const IMOVEL_ESTADOS = [
 
 // Fases de imóveis agrupadas por etapa do negócio: a cor é a da etapa, para o
 // pipeline se ler de relance (prospeção → qualificação → análise → proposta →
-// fecho). Follow-ups e saída têm cor própria.
+// reserva → fecho). Follow-ups e saída têm cor própria.
 export const ETAPAS_IMOVEIS = [
   { nome: 'Prospeção',   cor: 'bg-gray-100 text-gray-600',     fases: ['Pré-aprovação', 'Adicionado', 'Chamada Não Atendida', 'Pendentes'] },
   { nome: 'Qualificação', cor: 'bg-blue-100 text-blue-700',    fases: ['Necessidade de Visita', 'Visita Marcada'] },
   { nome: 'Análise',     cor: 'bg-purple-100 text-purple-700', fases: ['Estudo de VVR'] },
   { nome: 'Proposta',    cor: 'bg-amber-100 text-amber-700',   fases: ['Criar Proposta ao Proprietário', 'Enviar proposta ao Proprietário', 'Em negociação', 'Proposta aceite', 'Enviar proposta ao investidor'] },
   { nome: 'Follow-up',   cor: 'bg-orange-100 text-orange-700', fases: ['Follow Up após proposta', 'Follow UP'] },
+  { nome: 'Reserva',     cor: 'bg-teal-100 text-teal-700',     fases: ['Reservado'] },
   { nome: 'Fecho',       cor: 'bg-green-100 text-green-700',   fases: ['Wholesaling', 'CAEP', 'Fix and Flip'] },
   { nome: 'Saída',       cor: 'bg-red-100 text-red-700',       fases: ['Não interessa', 'Nao interessa', 'Descartado'] },
 ]
