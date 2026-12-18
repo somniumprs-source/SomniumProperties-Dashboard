@@ -119,7 +119,7 @@ export async function pushTarefaToGCal(gcal, calendarId, tarefa) {
 export async function updateGCalEvent(gcal, calendarId, tarefa) {
   if (!gcal || !tarefa.gcal_event_id) return false
   try {
-    // Contacto que passou a Close Call (Agendar contacto, SOP-2.3): o evento já
+    // Contacto que passou a Close Call (Agendar contacto, SOP-3.3): o evento já
     // existia sem Meet. Junta-se o Meet e o convite ao investidor na atualização.
     const cc = !tarefa.meet_link ? await dadosCloseCall(tarefa) : null
     const event = buildEvent(cc ? { ...tarefa, convite_email: cc.email } : tarefa)

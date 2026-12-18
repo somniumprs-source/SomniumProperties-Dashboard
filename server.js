@@ -309,7 +309,7 @@ try {
         let action = 'created'
         let investidorId = null
 
-        // 1.º: ficha criada ao enviar a mensagem com o link (SOP-2.1). Igual à
+        // 1.º: ficha criada ao enviar a mensagem com o link (SOP-3.1). Igual à
         // Edge Function webhook-landing-lead.
         {
           const { nomesCorrespondem } = await import('./supabase/functions/_shared/pesquisaInvestidores.js')
@@ -2153,7 +2153,7 @@ app.get('/api/comercial/dashboard', endpointCache(120000), async (req, res) => {
       novosConsultores:  consultores.filter(c => inP(c.dataInicio, prevStart, prevEnd)).length,
     }
 
-    // Funil da landing page (SOP-2.1), pela data de envio.
+    // Funil da landing page (SOP-3.1), pela data de envio.
     const landing = await (await import('./supabase/functions/_shared/pesquisaInvestidores.js'))
       .funilLanding(pool, start.toISOString().slice(0,10), end.toISOString().slice(0,10))
       .catch(e => { console.error('[dashboard] funil landing:', e.message); return null })

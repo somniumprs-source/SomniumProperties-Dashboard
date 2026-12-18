@@ -5,8 +5,10 @@
     "jsr:@supabase/functions-js@^0.0.0-automated": "0.0.0-jsr-test.1",
     "jsr:@supabase/supabase-js@2": "2.105.4",
     "npm:@anthropic-ai/sdk@0.88.0": "0.88.0",
+    "npm:@googleapis/calendar@14.3.0": "14.3.0",
     "npm:@googleapis/drive@20.2.0": "20.2.0",
     "npm:@googleapis/gmail@16.1.2": "16.1.2",
+    "npm:@googleapis/oauth2@5.0.1": "5.0.1",
     "npm:@resvg/resvg-wasm@2.6.2": "2.6.2",
     "npm:@supabase/auth-js@2.105.4": "2.105.4",
     "npm:@supabase/postgrest-js@2.105.4": "2.105.4",
@@ -75,6 +77,12 @@
         "lodash.uniq"
       ]
     },
+    "@googleapis/calendar@14.3.0": {
+      "integrity": "sha512-sPPwuIBKNN0ifmvbYTOPXdrjjRRBNTC7gz81kanjXLffnuIqRNt2vzAO8Q6KXzgYXyTApuJZrryUVL4ZncQDiQ==",
+      "dependencies": [
+        "googleapis-common"
+      ]
+    },
     "@googleapis/drive@20.2.0": {
       "integrity": "sha512-6xPjqqLl34jBXWYMO34ywLVQsT8FgH948x8YI9o6Tdqs7+n4QRyvkC+BcvVQaAPNc+pyqsvZAXcbdMEcGgDUGw==",
       "dependencies": [
@@ -83,6 +91,12 @@
     },
     "@googleapis/gmail@16.1.2": {
       "integrity": "sha512-/EjAtgTtmu6bwh7jhlspmzWu6VtO0zvkOlgR2nOfuhF2B6Wr6FAhGaqXF+/t8noLAAlQDQ638jLvR+ofdzzIxQ==",
+      "dependencies": [
+        "googleapis-common"
+      ]
+    },
+    "@googleapis/oauth2@5.0.1": {
+      "integrity": "sha512-C67lu327UqJJwjrDzw/6j3udYlBF9vJudv7CrZZAQW47Q1sVhvzAriQ1+MdIGIb0Aypv9IXsVaWya8jqJzjpQA==",
       "dependencies": [
         "googleapis-common"
       ]

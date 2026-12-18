@@ -74,7 +74,7 @@ export function Filters({ tab, filters, onChange, regiao }) {
             <option key={o} value={o}>{o}</option>
           )}
         </select>
-        {/* Data do envio da landing (SOP-2.1, 2.ªs mensagens) */}
+        {/* Data do envio da landing (SOP-3.1, 2.ªs mensagens) */}
         <label className="flex items-center gap-1.5 text-ui text-ink-muted">
           Enviada em
           <input type="date" value={filters.landing_enviada ?? ''} onChange={e => set('landing_enviada', e.target.value)} className={selectClass.replace('pr-8', 'pr-3')} />

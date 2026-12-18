@@ -1621,7 +1621,7 @@ app.get("/comercial/dashboard", endpointCache(120000), async (c: any) => {
       novosConsultores: consultores.filter((cc: any) => inP(cc.dataInicio, prevStart, prevEnd)).length,
     };
 
-    // Funil da landing page (SOP-2.1), pela data de envio.
+    // Funil da landing page (SOP-3.1), pela data de envio.
     const landing = await funilLanding(pool, start.toISOString().slice(0, 10), end.toISOString().slice(0, 10))
       .catch((e: any) => { console.error("[dashboard] funil landing:", e.message); return null; });
 

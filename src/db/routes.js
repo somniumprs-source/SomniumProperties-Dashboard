@@ -920,7 +920,7 @@ crudRoutes('/investidores', Investidores, {
       }
     }
     // Rentabilidade pretendida mudada: a nota desse critério e a classe recalculam-se
-    // já (SOP-2.2 v1.6, 16/12/2026). Os campos da classe saem do body para o
+    // já (SOP-3.2 v1.6, 16/12/2026). Os campos da classe saem do body para o
     // formulário não os repor com os valores antigos.
     if (body.roi_minimo_aceitavel !== undefined) {
       const r = await reclassificarPelaRentabilidade(pool, id, body.roi_minimo_aceitavel)

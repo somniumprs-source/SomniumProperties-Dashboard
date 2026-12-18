@@ -27,7 +27,7 @@ import { inputClass, fmtQuando, fmtDia, emDias, agoraLocal, comHora } from './pa
 const ROTA = { consultor: 'consultores', investidor: 'investidores', parceiro: 'parceiros' }
 // Espelho de TIPOS_CONTACTO em src/db/contactoPessoa.js.
 const TIPOS = { cold_call: 'Cold Call', discovery_call: 'Discovery Call', follow_up: 'Follow-up', oportunidade: 'Chamada de Oportunidade', close_call: 'Close Call' }
-// Chamada de Oportunidade e Close Call só existem nos investidores (SOP-2.3).
+// Chamada de Oportunidade e Close Call só existem nos investidores (SOP-3.3).
 const SO_INVESTIDOR = ['oportunidade', 'close_call']
 const tiposDe = (tipo) => Object.entries(TIPOS).filter(([k]) => tipo === 'investidor' || !SO_INVESTIDOR.includes(k))
 const CANAIS = ['Chamada', 'WhatsApp', 'Email', 'Reunião']

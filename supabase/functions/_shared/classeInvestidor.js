@@ -2,7 +2,7 @@
 //
 // Fonte única da regra: scorecard de qualificação (5 critérios de 0 a 2,
 // total de 0 a 10; o critério Compromisso saiu a 14/12/2026 com o fim do
-// teste de compromisso, SOP-2.2 v1.5), conversão total → classe, elegibilidade para apresentação
+// teste de compromisso, SOP-3.2 v1.5), conversão total → classe, elegibilidade para apresentação
 // e apresentações a desmarcar.
 // Decisão de 17/11/2026 (Alexandre Mendes): a classe é AUTOMÁTICA. Cada
 // contacto analisado (call gravada ou reunião, incluindo videochamadas
@@ -27,7 +27,7 @@ export const CRITERIOS_DISCOVERY = [
   { chave: 'decisor', label: 'Decisor', niveis: ['Ausente e sem acesso', 'Partilhado, vem à Close Call', 'Decide sozinho'] },
 ]
 // Critério "Rentabilidade pretendida" (chave interna `expectativa`), decisão de
-// 16/12/2026 (SOP-2.2 v1.6): ROI do negócio, não anualizado, igual para ativo e
+// 16/12/2026 (SOP-3.2 v1.6): ROI do negócio, não anualizado, igual para ativo e
 // passivo. A nossa rentabilidade é 20%: até 20% = 2, mais de 20% até 30% = 1,
 // mais de 30% = 0. A nota sai do campo roi_minimo_aceitavel do perfil; sem valor
 // ("por apurar") o critério fica em falta. A divisão do lucro regista-se, não pontua.
@@ -52,7 +52,7 @@ export const CHAVES_DISCOVERY = CRITERIOS_DISCOVERY.map((c) => c.chave)
 export const PONTUACAO_MAX_DISCOVERY = CRITERIOS_DISCOVERY.length * 2
 
 export const CLASSES = {
-  // 14/12/2026 (PRC-2 v1.4): qualquer classe em Aguardar Oportunidades pode
+  // 14/12/2026 (PRC-3 v1.4): qualquer classe em Aguardar Oportunidades pode
   // ser apresentada; a classe só define a prioridade na chamada de oportunidade.
   A: { label: 'Prioritário', min: 9, max: 10, apresentavel: true, consequencia: 'Primeiro na chamada de oportunidade; Follow Up a 1 mês' },
   B: { label: 'Elegível', min: 7, max: 8, apresentavel: true, consequencia: 'Segundo na chamada de oportunidade; Follow Up a 3 meses' },
@@ -107,7 +107,7 @@ export const TESTE_COMPROMISSO = {
   recusado: 'Recusou o teste',
 }
 export const testeCumprido = (inv) => ['nda_assinado', 'criterios_confirmados'].includes(inv?.teste_compromisso) || Number(inv?.nda_assinado) === 1
-// Teste de compromisso abolido a 14/12/2026 (PRC-2 v1.4): entra em Aguardar
+// Teste de compromisso abolido a 14/12/2026 (PRC-3 v1.4): entra em Aguardar
 // Oportunidades quem mostrou interesse, em qualquer classe. Mantido como no-op
 // para não partir as rotas que o chamam.
 export function validarEntradaAguardar(_body, _inv) {}
@@ -290,7 +290,7 @@ export function fundirScorecard(anterior = {}, novas = {}, fonte = {}) {
   return { scorecard: out, alterados }
 }
 
-// ── Matching investidor ↔ negócio (SOP-2.3 v1.7, 16/12/2026) ──
+// ── Matching investidor ↔ negócio (SOP-3.3 v1.7, 16/12/2026) ──
 // Entram só Aguardar Oportunidades e Follow Up, em qualquer classe. Sai quem
 // pede mais rentabilidade (Rentabilidade pretendida, ROI do negócio, não
 // anualizado) do que o negócio dá (imoveis.roi). Falta de dados nunca exclui:

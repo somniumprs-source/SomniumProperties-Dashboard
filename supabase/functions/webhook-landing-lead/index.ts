@@ -85,7 +85,7 @@ app.post("/", async (c) => {
     let action = "created";
     let investidorId: string | null = null;
 
-    // 1.º: ficha criada ao enviar a mensagem com o link (SOP-2.1). Telemóvel
+    // 1.º: ficha criada ao enviar a mensagem com o link (SOP-3.1). Telemóvel
     // igual ou, se não houver, nome aproximado. Passa para "Por contactar" e
     // mantém a origem (Skool / Grupos Whatsapp) para medir conversão por canal.
     {

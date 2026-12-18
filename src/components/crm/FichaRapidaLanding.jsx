@@ -4,7 +4,7 @@ import { confirmar } from '../ui/ConfirmDialog.jsx'
 import { INV_ESTADO_LANDING, ORIGENS_INVESTIDORES } from '../../constants.js'
 import { nomesCorrespondem } from '../../../supabase/functions/_shared/pesquisaInvestidores.js'
 
-// SOP-2.1: Ficha Rápida em lote. Uma linha por pessoa a quem foi enviada a
+// SOP-3.1: Ficha Rápida em lote. Uma linha por pessoa a quem foi enviada a
 // mensagem com o link da landing page; um só "Criar" para todas. Cada linha
 // cria um investidor em "Enviada mensagem landing page".
 const inputClass = 'w-full px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-2 focus:ring-accent/40'
@@ -70,7 +70,7 @@ export function FichaRapidaLanding({ regiao, tipo = 'Passivo', onCriados, onCanc
       const body = {
         nome: l.nome.trim(),
         status: INV_ESTADO_LANDING,
-        // Sem tipo (15/12/2026): só se sabe depois da qualificação (SOP-2.2).
+        // Sem tipo (15/12/2026): só se sabe depois da qualificação (SOP-3.2).
         // Sem tipo aparece nas duas abas (Passivos e Ativos).
         origem: l.canal || canalBase,
         landing_enviada_em: data,

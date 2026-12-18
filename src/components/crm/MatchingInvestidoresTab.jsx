@@ -39,7 +39,7 @@ export function MatchingInvestidoresTab({ imovelId, imovelNome }) {
             Investidores compatíveis
           </h3>
           <p className="text-xs text-ink-muted mt-1">
-            SOP-2.3: entram os investidores em Aguardar Oportunidades e em Follow Up, por classe (A primeiro, D no fim) e, dentro da classe, pela pontuação (capital, região, tipologia, rentabilidade e estratégia).
+            SOP-3.3: entram os investidores em Aguardar Oportunidades e em Follow Up, por classe (A primeiro, D no fim) e, dentro da classe, pela pontuação (capital, região, tipologia, rentabilidade e estratégia).
             Região do imóvel: <strong>{data.regiao}</strong>. ROI do negócio: <strong>{data.roi_negocio != null ? `${Math.round(data.roi_negocio * 10) / 10}%` : 'por preencher na ficha'}</strong>.
           </p>
           {data.excluidos_rentabilidade > 0 && (

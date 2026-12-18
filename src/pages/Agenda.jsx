@@ -45,7 +45,7 @@ const FUNCIONARIOS = ['João Abreu', 'Alexandre Mendes']
 const CATEGORIAS_CALL_INV = ['Cold Call a Investidores', 'Follow-up de Investidores', 'Chamada de Oportunidade a Investidores', 'Discovery Call a Investidores']
 const ehCallInvestidor = (t) => t?.origem_tipo === 'investidor' && !!t?.origem_id && CATEGORIAS_CALL_INV.includes(t?.categoria) && !String(t?.origem_campo || '').startsWith('contacto:')
 const AMBOS = 'João Abreu, Alexandre Mendes'
-// Rotina semanal do SOP-2.1: os números da sessão ficam na própria tarefa.
+// Rotina semanal do SOP-3.1: os números da sessão ficam na própria tarefa.
 // Categorias por departamento. Região só nas que estão amarradas a um imóvel.
 const GRUPOS_CATEGORIAS = [
   { grupo: 'Comercial — Imóveis', regiao: true, itens: ['Pesquisa de Imóveis', 'Cold Call de Imóveis', 'Discovery Call de Imóveis', 'Follow-up de Imóveis', 'Análise de Negócio', 'Proposta e Negociação'] },

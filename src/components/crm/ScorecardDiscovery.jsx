@@ -134,7 +134,7 @@ export function ScorecardDiscovery({ investidorId, onUpdate }) {
           <div>
             <h3 className="text-sm font-bold text-ink">Scorecard de qualificação</h3>
             <p className="text-xs text-ink-muted">
-              SOP-2.2: 5 critérios de 0 a 2, acumulados entre contactos (calls gravadas e reuniões). Cada nota mostra de que contacto veio; podes corrigir à mão. A Rentabilidade pretendida (ROI do negócio, não anualizado) sai do campo Rentabilidade pretendida (%) do perfil: até 20% = 2, mais de 20% até 30% = 1, mais de 30% = 0. Igual para ativo e passivo.
+              SOP-3.2: 5 critérios de 0 a 2, acumulados entre contactos (calls gravadas e reuniões). Cada nota mostra de que contacto veio; podes corrigir à mão. A Rentabilidade pretendida (ROI do negócio, não anualizado) sai do campo Rentabilidade pretendida (%) do perfil: até 20% = 2, mais de 20% até 30% = 1, mais de 30% = 0. Igual para ativo e passivo.
             </p>
           </div>
           <div className="text-right">

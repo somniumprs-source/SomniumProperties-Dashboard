@@ -1,6 +1,6 @@
 // Separador «Visão geral» do Dashboard (topo da escada): objetivo do ano, OKR-1
 // do PRC-1, KPI de suporte e um indicador por departamento. Os OKR dos outros
-// processos (PRC-7, PRC-2) entram quando cada processo estiver fechado. Ano, período e
+// processos (PRC-2, PRC-3) entram quando cada processo estiver fechado. Ano, período e
 // cidade vêm do filtro do topo e do cabeçalho, comuns a todos os separadores.
 // Desenho validado na página de teste a 18/12/2026.
 import { useEffect, useMemo, useState } from 'react'
@@ -78,7 +78,48 @@ function Painel({ titulo, nota, acao, children, className = '' }) {
   )
 }
 
-export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P, departamentos, onDepartamento }) {
+const MESES_TRIMESTRE = ['janeiro a março', 'abril a junho', 'julho a setembro', 'outubro a dezembro']
+
+// Plano de negócios por trimestre. Cada trimestre diz o que é (realizado de
+// previsto), em que estado está e, ao clicar, leva o filtro do topo para ele.
+function Trimestres({ plano, porCidade, realizado, atual, completo, selecionado, onTrimestre }) {
+  const [foco, setFoco] = useState(null)
+  const q0 = foco ?? selecionado ?? atual
+  const estadoQ = q => (q < atual || completo ? 'concluído' : q === atual ? 'em curso' : 'por começar')
+  const r = realizado[q0]
+  return (
+    <div className="mt-4">
+      <p className="text-ui font-semibold text-ink">Negócios por trimestre</p>
+      <p className="text-caption text-ink-muted mb-2">Realizado de previsto no plano. Clica num trimestre para o abrir.</p>
+      <div className="grid grid-cols-4 gap-1.5" onMouseLeave={() => setFoco(null)}>
+        {plano.map((v, q) => {
+          const feito = realizado[q], fut = feito == null
+          const s = fut ? 'na' : estado(v ? feito / v : feito > 0 ? 1 : null)
+          const ativo = q === q0
+          return (
+            <button key={q} type="button" disabled={fut} onClick={() => onTrimestre?.(q)}
+              onMouseEnter={() => setFoco(q)} onFocus={() => setFoco(q)} onBlur={() => setFoco(null)}
+              aria-label={`${q + 1}.º trimestre: ${fut ? 'por começar' : `${feito} de ${v} negócios`}`}
+              className={`rounded-lg border px-2 py-1.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default
+                ${selecionado === q ? 'border-accent bg-accent/10' : ativo ? 'border-ink-muted' : 'border-line'} ${fut ? 'opacity-60' : 'hover:border-accent'}`}>
+              <span className="block text-caption text-ink-muted">{q + 1}.º trim.</span>
+              <b className="block text-base text-ink num leading-tight">{fut ? '–' : feito}<span className="text-caption font-normal text-ink-muted"> de {v}</span></b>
+              <span className="block h-1 rounded bg-surface-muted overflow-hidden mt-1">
+                <span className={`block h-full ${BARRA[s]}`} style={{ width: `${fut || !v ? 0 : Math.min(feito / v, 1) * 100}%` }} />
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <p className="text-caption text-ink-muted mt-2 min-h-[2.5em]" aria-live="polite">
+        <b className="text-ink">{q0 + 1}.º trimestre ({MESES_TRIMESTRE[q0]}), {estadoQ(q0)}:</b>{' '}
+        {r == null ? `${plano[q0]} ${plano[q0] === 1 ? 'negócio previsto' : 'negócios previstos'}` : `${r} de ${plano[q0]} ${plano[q0] === 1 ? 'negócio previsto' : 'negócios previstos'}`} ({porCidade[q0]}).
+      </p>
+    </div>
+  )
+}
+
+export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P, departamentos, onDepartamento, onTrimestre }) {
   const loc = regiao === 'AMP' ? 'Porto' : regiao === 'Coimbra' ? 'Coimbra' : 'Geral'
   const [raw, setRaw] = useState(null)
   const [erro, setErro] = useState(null)
@@ -211,17 +252,10 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
           {loc === 'Geral' && CIDADES.map(c => linhaDiv(c, S('neg', doAno, [c]), NEGOCIOS_ANO[c].ced + NEGOCIOS_ANO[c].flip))}
           {linhaDiv('Cedências', S('ced', doAno), cedY)}
           {flY > 0 && linhaDiv('Flips', S('flip', doAno), flY)}
-          <div className="grid grid-cols-4 gap-1.5 mt-3">
-            {qPlano.map((v, q) => {
-              const lista = ate(m.W - 1).filter(k => m.wk[k].q === q)
-              const atual = lista.includes(m.W - 1)
-              return (
-                <div key={q} className={`rounded-lg border px-2 py-1.5 text-caption text-ink-muted ${atual ? 'border-accent bg-accent/10' : 'border-line'}`}>
-                  {q + 1}.º T<b className="block text-base text-ink num">{lista.length ? S('neg', lista) : '–'} / {v}</b>
-                </div>
-              )
-            })}
-          </div>
+          <Trimestres plano={qPlano} porCidade={[0, 1, 2, 3].map(q => locs.map(c => `${c} ${PLANO_NEGOCIOS[c][q]}`).join(' · '))}
+            realizado={[0, 1, 2, 3].map(q => { const l = ate(m.W - 1).filter(k => m.wk[k].q === q); return l.length ? S('neg', l) : null })}
+            atual={m.W ? m.wk[m.W - 1].q : 0} completo={m.W >= m.NW}
+            selecionado={per === 'trimestre' ? m.wk[ks[0]].q : null} onTrimestre={onTrimestre} />
           <ul className="mt-3 border-t border-line text-ui">
             {loc === 'Geral' ? <>
               <li className="flex justify-between py-2 gap-2"><b className="text-ink">Meta ambiciosa ({META_AMBICIOSA.Geral})</b>{diasGatilho > 0 && <Badge tone="gray">decide-se em {diasGatilho} dias</Badge>}</li>

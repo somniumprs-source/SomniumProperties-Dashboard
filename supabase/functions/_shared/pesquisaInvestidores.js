@@ -1,4 +1,4 @@
-// SOP-2.1: envios da landing page a investidores (Ficha Rápida em CRM > Investidores).
+// SOP-3.1: envios da landing page a investidores (Ficha Rápida em CRM > Investidores).
 // Partilhado entre o frontend, o Express (dev) e as Edge Functions (produção).
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')

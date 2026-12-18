@@ -633,7 +633,7 @@ export function CRM() {
     queryFn: async () => {
       // Geral (regiaoActiva = null) é válido — backend devolve sem filtro.
       // base_legal (RGPD) não é coluna: filtra-se no fim, a partir de /bases-legais.
-      // landing_enviada (data do envio da landing, SOP-2.1) também se filtra no fim.
+      // landing_enviada (data do envio da landing, SOP-3.1) também se filtra no fim.
       const { base_legal: filtroBaseLegal, landing_enviada: filtroLanding, ...filtrosApi } = effectiveFilters
       let items
       if (search) {
@@ -2228,7 +2228,7 @@ function ChipsAutocomplete({ value, suggestions = [], onChange, placeholder }) {
 }
 
 function FormPanel({ tab, item, regiao, onSave, onCancel, tipoInvestidor, onCriadosLote }) {
-  // Investidor novo: abre a Ficha Rápida em lote (envios da landing page, SOP-2.1).
+  // Investidor novo: abre a Ficha Rápida em lote (envios da landing page, SOP-3.1).
   // "Mostrar todos os campos" volta ao formulário normal de um investidor.
   const [loteLanding, setLoteLanding] = useState(!item.id && tab === 'Investidores')
   if (loteLanding) {

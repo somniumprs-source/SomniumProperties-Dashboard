@@ -29,7 +29,7 @@ export const RESULTADOS_CONTACTO = ['Feito', 'Sem sucesso']
 
 // Tipo do contacto: decide a categoria e o título da tarefa na Agenda.
 export const TIPOS_CONTACTO = { cold_call: 'Cold Call', discovery_call: 'Discovery Call', follow_up: 'Follow-up', oportunidade: 'Chamada de Oportunidade', close_call: 'Close Call' }
-// Só os investidores têm Chamada de Oportunidade e Close Call (SOP-2.3, 16/12/2026).
+// Só os investidores têm Chamada de Oportunidade e Close Call (SOP-3.3, 16/12/2026).
 const tipoValido = (cfg, t) => !!TIPOS_CONTACTO[t] && !!cfg?.categorias?.[t]
 // Quem tem finalidade (Discovery / Follow Up) no contacto feito.
 const COM_FINALIDADE = ['consultor', 'investidor']
@@ -356,7 +356,7 @@ async function registarContactoPessoaTx(pool, tipo, id, {
   if (COM_FINALIDADE.includes(tipo)) { cols.push('finalidade'); vals.push(['discovery', 'cold_call'].includes(finalidade) ? finalidade : 'follow_up') }
   await pool.query(`INSERT INTO ${cfg.interacoes} (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')})`, vals)
 
-  // Data do primeiro contacto = dia da primeira chamada com sucesso (SOP-2.2 v1.6,
+  // Data do primeiro contacto = dia da primeira chamada com sucesso (SOP-3.2 v1.6,
   // 15/12/2026). Não se grava ao criar a ficha nem ao preencher a landing page.
   if (tipo === 'investidor' && !semSucesso && canal === 'Chamada') {
     const dia = new Date(feitoEm).toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' })

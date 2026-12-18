@@ -1,6 +1,6 @@
 import { Bloco, Numeros, fmtNum, fmtPct } from './_shared.jsx'
 
-// Funil da landing page (SOP-2.1): fichas criadas na Ficha Rápida de CRM >
+// Funil da landing page (SOP-3.1): fichas criadas na Ficha Rápida de CRM >
 // Investidores, contadas pela data de envio dentro do período do Dashboard.
 const pct = (v) => (v == null ? '—' : fmtPct(v))
 const dataPT = (iso) => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : ''
@@ -17,7 +17,7 @@ function Tile({ label, valor, sub, tone = 'text-ink' }) {
 
 export function FunilLanding({ dados: d, nota, acao }) {
   return (
-    <Bloco titulo="Landing page (SOP-2.1)" nota={nota ? `${nota} · pela data de envio` : 'pela data de envio'} acao={acao}>
+    <Bloco titulo="Landing page (SOP-3.1)" nota={nota ? `${nota} · pela data de envio` : 'pela data de envio'} acao={acao}>
       <Numeros>
         <Tile label="Mensagens enviadas" valor={fmtNum(d?.enviadas)} sub="fichas criadas na Ficha Rápida" />
         <Tile label="Responderam" valor={fmtNum(d?.responderam)} sub="preencheram a landing page" tone="text-green-700" />

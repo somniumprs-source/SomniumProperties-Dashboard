@@ -202,7 +202,8 @@ export function Dashboard() {
           </p>
         ) : <>
           {dept === 'objetivos' && <ObjetivosDashboard regiao={regiao} alertas={alertas} ano={ano} tipo={periodo} periodo={P}
-            departamentos={{ dash: dashData, finKpis, abas }} onDepartamento={setDept} />}
+            departamentos={{ dash: dashData, finKpis, abas }} onDepartamento={setDept}
+            onTrimestre={(q) => { setPeriodo('trimestre'); setIndices(x => ({ ...x, [`${ano}:trimestre`]: q })) }} />}
           {dept === 'comercial' && <ComercialDashboard data={dashData} comKpis={comKpis} alertas={alertas} />}
           {dept === 'obras' && <ObrasDashboard data={dashData} />}
           {dept === 'financeiro' && <FinanceiroDashboard data={dashData} finKpis={finKpis} analises={analises} />}

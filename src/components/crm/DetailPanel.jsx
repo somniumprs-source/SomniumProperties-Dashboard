@@ -2818,7 +2818,7 @@ function InvestidorEditSections({ data, form, setField }) {
       <Toggle label="NDA Assinado" field="nda_assinado" form={form} set={setField} />
     </Section>
 
-    {/* Notas livres (SOP-2.1: quem referenciou um investidor que já existia) */}
+    {/* Notas livres (SOP-3.1: quem referenciou um investidor que já existia) */}
     <Section icon={ClipboardList} title="Notas" fields={['notas']} form={form} defaultOpen>
       <div className="col-span-2 md:col-span-3">
         <textarea value={form.notas || ''} onChange={e => setField('notas', e.target.value)} rows={4}
