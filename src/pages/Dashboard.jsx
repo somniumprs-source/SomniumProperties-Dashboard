@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { BookOpen, Construction, Handshake, Wallet } from 'lucide-react'
+import { BookOpen, Construction, Handshake, Target, Wallet } from 'lucide-react'
 import { Header } from '../components/layout/Header.jsx'
 import { ErrorState } from '../components/ui/ErrorState.jsx'
 import { ComercialDashboard } from '../components/dashboard/ComercialDashboard.jsx'
 import { FinanceiroDashboard } from '../components/dashboard/FinanceiroDashboard.jsx'
 import { ObrasDashboard } from '../components/dashboard/ObrasDashboard.jsx'
+import { ObjetivosDashboard } from '../components/dashboard/ObjetivosDashboard.jsx'
 import { Glossario } from '../components/dashboard/Glossario.jsx'
 import { FichaProvider } from '../components/dashboard/Indicador.jsx'
 import { useKPIs } from '../hooks/useKPIs.js'
@@ -14,7 +15,9 @@ import { apiFetch } from '../lib/api.js'
 import { RegiaoToggle } from '../components/RegiaoBadge.jsx'
 
 // As abas têm os mesmos nomes dos departamentos no menu (navConfig.js).
+// «Objetivos 2027» abre primeiro: tudo o resto existe para servir o objetivo do ano.
 const DEPT_TABS = [
+  { key: 'objetivos',  label: 'Objetivos 2027',            icon: Target },
   { key: 'comercial',  label: 'Departamento Comercial',    icon: Handshake },
   { key: 'obras',      label: 'Departamento de Obras',     icon: Construction },
   { key: 'financeiro', label: 'Departamento Financeiro',   icon: Wallet },
@@ -51,7 +54,7 @@ async function lerBloco(pedidos, chave, url, opcoes, setDados, setEstado) {
 const NOMES_BLOCO = { dash: 'Comercial e Financeiro', analises: 'Análises de rentabilidade', pulse: 'alertas' }
 
 export function Dashboard() {
-  const [dept, setDept] = useState('comercial')
+  const [dept, setDept] = useState('objetivos')
   const [periodo, setPeriodo] = useState('mes')
   const [dashData, setDashData] = useState(null)
   const [regiao, setRegiaoState] = useState(() => readRegiaoFromStorage())
@@ -130,6 +133,7 @@ export function Dashboard() {
   const abas = DEPT_TABS.map(t => ({
     ...t,
     count: {
+      objetivos: contar(alertas?.imoveisParados),
       comercial: contar(dashData?.funil?.backlogPorContactar, alertas?.imoveisParados, alertas?.investSemContacto, alertas?.consFollowUpAtrasado, alertas?.classesPorValidar24h, alertas?.apresentacoesADesmarcar),
       obras: contar(dashData?.obras?.fases?.atrasadas),
       financeiro: contar(finKpis?.tranchesAtrasadas?.length),
@@ -171,6 +175,7 @@ export function Dashboard() {
           </button>
         </div>
 
+        {dept === 'objetivos' && <ObjetivosDashboard regiao={regiao} alertas={alertas} />}
         {dept === 'comercial' && <ComercialDashboard data={dashData} comKpis={comKpis} alertas={alertas} periodo={periodo} onPeriodo={setPeriodo} />}
         {dept === 'obras' && <ObrasDashboard data={dashData} />}
         {dept === 'financeiro' && <FinanceiroDashboard data={dashData} finKpis={finKpis} analises={analises} periodo={periodo} onPeriodo={setPeriodo} />}

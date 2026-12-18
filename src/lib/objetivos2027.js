@@ -1,0 +1,178 @@
+// Contas do separador «Objetivos 2027» do Dashboard. O servidor devolve só os
+// registos (imóveis, passagens de fase, análises, consultores e chamadas); aqui
+// constroem-se as séries semanais por cidade e as metas de cada semana, para a
+// página somar qualquer período (semana, mês, trimestre, semestre ou ano).
+import {
+  CIDADES, REGIAO_CIDADE, METAS_ANUAIS, PLANO_NEGOCIOS, PESO_TRIMESTRE, CONSULTORES,
+} from './metas2027.js'
+import { motivoPrincipal } from '../components/crm/detailPanelConstants.js'
+
+export const FASES_NEGOCIO = new Set(['Wholesaling', 'CAEP', 'Fix and Flip'])
+const PORTAIS = 'Pesquisa em portais/sites'
+const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+const DIA = 86400000
+
+// Datas do funil vêm como 'AAAA-MM-DD' (ou com hora): lê-las como data local.
+export function lerData(v) {
+  if (!v) return null
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v))
+  if (m && String(v).length <= 10) return new Date(+m[1], +m[2] - 1, +m[3])
+  const d = new Date(v)
+  return isNaN(d) ? null : d
+}
+const soDia = d => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+
+// Dias úteis (segunda a sexta) entre duas datas; 0 no mesmo dia.
+export function diasUteis(a, b) {
+  if (!a || !b) return null
+  let x = soDia(a), y = soDia(b)
+  if (y < x) return 0
+  let n = 0
+  while (x < y) { x = new Date(x.getTime() + DIA); const w = x.getDay(); if (w !== 0 && w !== 6) n++ }
+  return n
+}
+
+// Semanas ISO do ano: a 1.ª é a que contém o dia 4 de janeiro.
+export function semanasDoAno(ano) {
+  const j4 = new Date(ano, 0, 4), wd = (j4.getDay() + 6) % 7
+  const ini = new Date(ano, 0, 4 - wd), wk = []
+  for (let k = 0; k < 53; k++) {
+    const s = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + 7 * k)
+    const th = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 3)
+    if (th.getFullYear() !== ano) break
+    wk.push({ s, e: new Date(s.getFullYear(), s.getMonth(), s.getDate() + 6), m: th.getMonth(), q: Math.floor(th.getMonth() / 3) })
+  }
+  return wk
+}
+
+export function construir(raw, ano, hoje = new Date()) {
+  const wk = semanasDoAno(ano), NW = wk.length
+  const ini = wk[0].s.getTime()
+  const semana = d => { if (!d) return -1; const k = Math.floor((soDia(d).getTime() - ini) / (7 * DIA)); return k >= 0 && k < NW ? k : -1 }
+  const kHoje = semana(hoje)
+  const W = hoje < wk[0].s ? 0 : kHoje < 0 ? NW : kHoje + 1 // semanas já começadas
+  const nQ = [0, 0, 0, 0]; wk.forEach(w => nQ[w.q]++)
+  const cidadeDe = regiao => (regiao === REGIAO_CIDADE.Porto ? 'Porto' : regiao === REGIAO_CIDADE.Coimbra ? 'Coimbra' : null)
+
+  const KEYS = ['receb', 'recebC', 'recebP', 'qual', 'qualC', 'qualP', 'off', 'visitas', 'estudos', 'propostas', 'aceites',
+    'neg', 'ced', 'flip', 'pcN', 'pcIn', 'dpIn', 'daIn', 'cham', 'recebCons', 'roiOk', 'roiSem']
+  const D = {}
+  for (const c of CIDADES) { D[c] = {}; for (const k of KEYS) D[c][k] = Array(NW).fill(0); D[c].pcDias = wk.map(() => []); D[c].dpDias = wk.map(() => []); D[c].daDias = wk.map(() => []) }
+  const add = (c, key, d, n = 1) => { const k = semana(d); if (c && k >= 0) D[c][key][k] += n; return k }
+
+  const imoveis = raw?.imoveis || []
+  const porId = new Map(imoveis.map(i => [i.id, i]))
+  for (const i of imoveis) {
+    const c = cidadeDe(i.regiao); if (!c) continue
+    const dAdd = lerData(i.data_adicionado), portal = !i.origem || i.origem === PORTAIS
+    const kA = add(c, 'receb', dAdd)
+    if (kA >= 0) {
+      D[c][portal ? 'recebP' : 'recebC'][kA]++
+      if (!portal && i.tipo_oportunidade === 'Off-Market') D[c].off[kA]++
+      if (!portal && i.nome_consultor) D[c].recebCons[kA]++
+      D[c].pcN[kA]++
+      const dCh = lerData(i.data_chamada)
+      if (dCh) { const du = diasUteis(dAdd, dCh); D[c].pcDias[kA].push(du); if (du <= 1) D[c].pcIn[kA]++ }
+    }
+    if (i.criterio_equity && (i.criterio_obra || i.criterio_pressao)) {
+      const kq = add(c, 'qual', lerData(i.data_chamada) || dAdd)
+      if (kq >= 0) D[c][portal ? 'qualP' : 'qualC'][kq]++
+    }
+    add(c, 'visitas', lerData(i.data_visita))
+    add(c, 'estudos', lerData(i.data_estudo_mercado))
+    const dP = lerData(i.data_proposta), kP = add(c, 'propostas', dP)
+    if (kP >= 0 && dAdd) { const du = diasUteis(dAdd, dP); D[c].dpDias[kP].push(du); if (du <= 10) D[c].dpIn[kP]++ }
+    const dAc = lerData(i.data_proposta_aceite), kAc = add(c, 'aceites', dAc)
+    if (kAc >= 0 && dAdd) { const du = diasUteis(dAdd, dAc); D[c].daDias[kAc].push(du); if (du <= 15) D[c].daIn[kAc]++ }
+  }
+
+  // Passagens de fase (histórico de alterações): negócios e saídas.
+  const eventos = (raw?.eventos || []).map(e => ({ ...e, d: lerData(e.em) })).filter(e => e.d).sort((a, b) => a.d - b.d)
+  const analise = new Map((raw?.analises || []).map(a => [a.imovel_id, a]))
+  const jaNegocio = new Set(), saida = new Map()
+  const negocios = []
+  for (const e of eventos) {
+    const i = porId.get(e.imovel_id), c = cidadeDe(i?.regiao)
+    if (!c) continue
+    if (FASES_NEGOCIO.has(e.depois) && !FASES_NEGOCIO.has(e.antes) && !jaNegocio.has(e.imovel_id)) {
+      jaNegocio.add(e.imovel_id)
+      const k = semana(e.d)
+      if (k < 0) continue
+      D[c].neg[k]++; D[c][e.depois === 'Wholesaling' ? 'ced' : 'flip'][k]++
+      const a = analise.get(e.imovel_id)
+      if (!a || !(a.capital_necessario > 0)) D[c].roiSem[k]++
+      else {
+        const t = a.lucro_liquido / a.capital_necessario * 100, an = t * 12 / Math.max(parseInt(a.meses) || 6, 1)
+        if (t >= 20 && an >= 30) D[c].roiOk[k]++
+      }
+      negocios.push({ k, c, modelo: e.depois })
+    }
+    if (e.depois === 'Não interessa') saida.set(e.imovel_id, { k: semana(e.d), c, fase: e.antes || '—' })
+  }
+  const motivos = []
+  for (const [id, s] of saida) {
+    if (s.k < 0) continue
+    motivos.push({ ...s, motivo: motivoPrincipal(porId.get(id)?.motivo_nao_interessa) || 'Sem motivo da lista' })
+  }
+
+  for (const ch of raw?.chamadas || []) add(cidadeDe(ch.regiao), 'cham', lerData(ch.data_hora))
+
+  // Consultores parceiros ativos: com um imóvel enviado nos 60 dias antes do fim da semana.
+  const datasPorConsultor = new Map()
+  for (const i of imoveis) {
+    const d = lerData(i.data_adicionado); if (!i.nome_consultor || !d) continue
+    const n = i.nome_consultor.trim().toLowerCase()
+    if (!datasPorConsultor.has(n)) datasPorConsultor.set(n, [])
+    datasPorConsultor.get(n).push(d.getTime())
+  }
+  const parceiros = (raw?.consultores || []).filter(c => c.estatuto === 'Parceria' || c.estatuto === 'Consultores em Parceria')
+  function consAtivos(c, k) {
+    const fim = wk[k].e.getTime() + DIA, desde = fim - 60 * DIA
+    return parceiros.filter(p => cidadeDe(p.regiao) === c && (datasPorConsultor.get((p.nome || '').trim().toLowerCase()) || []).some(t => t >= desde && t < fim)).length
+  }
+
+  const tw = (c, key, k) => METAS_ANUAIS[c][key] * PESO_TRIMESTRE[wk[k].q] / nQ[wk[k].q]
+  const tn = (c, k) => PLANO_NEGOCIOS[c][wk[k].q] / nQ[wk[k].q]
+  function consT(c, k) {
+    const q = wk[k].q; let pos = 0
+    for (let j = 0; j < k; j++) if (wk[j].q === q) pos++
+    const s0 = q ? CONSULTORES[c][q - 1] : CONSULTORES[c][0] / 2
+    return s0 + (CONSULTORES[c][q] - s0) * (pos + 1) / nQ[q]
+  }
+  return { ano, wk, NW, W, D, motivos, negocios, consAtivos, tw, tn, consT, nQ }
+}
+
+const intervalo = (a, b) => a.getMonth() === b.getMonth()
+  ? `${a.getDate()} a ${b.getDate()} de ${MES[a.getMonth()]}`
+  : `${a.getDate()} de ${MES[a.getMonth()]} a ${b.getDate()} de ${MES[b.getMonth()]}`
+const cap = s => s[0].toUpperCase() + s.slice(1)
+
+// Períodos navegáveis, só até à semana atual. `ks` = índices das semanas.
+export function periodos(m, tipo) {
+  const { wk, W, ano } = m
+  if (!W) return []
+  const ks = f => { const r = []; for (let k = 0; k < W; k++) if (f(wk[k], k)) r.push(k); return r }
+  const emCurso = lista => lista.includes(W - 1) && W < m.NW
+  const sub = (lista, completo) => (emCurso(lista) ? 'em curso' : completo)
+  if (tipo === 'semana') return ks(() => true).map(k => ({ ks: [k], lab: `Semana ${k + 1}`, sub: intervalo(wk[k].s, wk[k].e) }))
+  if (tipo === 'mes') {
+    const meses = [...new Set(ks(() => true).map(k => wk[k].m))]
+    return meses.map(mm => { const l = ks(w => w.m === mm); return { ks: l, lab: `${cap(MES[mm])} de ${ano}`, sub: sub(l, 'mês completo') } })
+  }
+  if (tipo === 'trimestre') {
+    const qs = [...new Set(ks(() => true).map(k => wk[k].q))]
+    return qs.map(q => { const l = ks(w => w.q === q); return { ks: l, lab: `${q + 1}.º trimestre`, sub: sub(l, 'completo') } })
+  }
+  if (tipo === 'semestre') {
+    const ss = [...new Set(ks(() => true).map(k => (wk[k].q < 2 ? 0 : 1)))]
+    return ss.map(s => { const l = ks(w => (w.q < 2 ? 0 : 1) === s); return { ks: l, lab: `${s + 1}.º semestre`, sub: sub(l, 'completo') } })
+  }
+  const l = ks(() => true)
+  return [{ ks: l, lab: `Ano de ${ano}`, sub: emCurso(l) ? 'até hoje' : 'completo' }]
+}
+
+export function mediana(v) {
+  if (!v.length) return null
+  const s = [...v].sort((a, b) => a - b), h = s.length >> 1
+  return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2
+}
