@@ -124,6 +124,28 @@ function useConsultoresLookup(regiao) {
   return data || []
 }
 
+// Parceiros da Somnium (tabela parceiros) para a origem «Referência por outros
+// parceiros» (PRC-1 v1.4, ponto 13). Lista curta e sem região: carrega-se uma vez.
+let __parceirosLookupCache = null
+function useParceirosLookup(ativo = true) {
+  const [data, setData] = useState(__parceirosLookupCache)
+  useEffect(() => {
+    if (!ativo || __parceirosLookupCache) return
+    let cancelled = false
+    apiFetch('/api/crm/parceiros?limit=1000')
+      .then(r => r.ok ? r.json() : { data: [] })
+      .then(j => {
+        const rows = (Array.isArray(j) ? j : j.data || []).slice().sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt'))
+        __parceirosLookupCache = rows
+        if (!cancelled) setData(rows)
+      })
+      .catch(() => { if (!cancelled) setData([]) })
+    return () => { cancelled = true }
+  }, [ativo])
+  return data || []
+}
+const ORIGEM_PARCEIROS = 'Referência por outros parceiros'
+
 const EUR = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v ?? 0)
 
 
@@ -597,6 +619,10 @@ export function DetailPanel({ type, id, onClose, onSave, onNavigate, defaultEdit
       if (/follow ?up/i.test(est) && !(form.motivo_follow_up || '').trim()) {
         toast('Indica o "Motivo Follow Up" antes de guardar', 'error')
         return false
+      }
+      if (form.origem === ORIGEM_PARCEIROS && !form.parceiro_referencia_id) {
+        toast('Origem «Referência por outros parceiros»: escolhe o parceiro que enviou o imóvel', 'error')
+        return
       }
       if (form.origem === 'Referência por consultores' && !(form.nome_consultor || '').trim()) {
         toast('Origem «Referência por consultores»: indica o consultor que enviou o imóvel', 'error')
@@ -1860,6 +1886,7 @@ function ImovelEditSections({ data, form, setField }) {
   const { concelhos, freguesias } = useFreguesiasLookup(form)
   const consultoresRegiao = useConsultoresLookup(form?.regiao)
   const consultoresOptions = useMemo(() => consultoresRegiao.map(c => c.nome).filter(Boolean), [consultoresRegiao])
+  const parceiros = useParceirosLookup(form?.origem === ORIGEM_PARCEIROS)
   // Quando o utilizador escreve um nome de consultor que não está na lista da
   // região e clica "+ Criar consultor 'X'", abre-se um mini-form embutido.
   const [openCreatorFor, setOpenCreatorFor] = useState(null)
@@ -1879,7 +1906,7 @@ function ImovelEditSections({ data, form, setField }) {
   }
 
   const sec = {
-    identificacao: ['nome','estado','ref_interna','link','tipo_oportunidade','origem','nome_consultor'],
+    identificacao: ['nome','estado','ref_interna','link','tipo_oportunidade','origem','nome_consultor','parceiro_referencia_id'],
     localizacao:   ['distrito','concelho','freguesia','morada','coordenadas_lat','coordenadas_lng','localizacao_imagem'],
     fisica:        ['tipologia','predio_tipo','area_util','area_bruta','area_bruta_dependente','andar','numero_pisos_predio','tem_elevador','ano_construcao','cru','licenca_utilizacao','licenca_utilizacao_detalhe'],
     qualificacao:  ['criterio_equity','pre_estudo_data','pre_estudo_resultado'],
@@ -1932,6 +1959,17 @@ function ImovelEditSections({ data, form, setField }) {
         </select>
       </div>
       <EF label="Origem (Canal)" field="origem" form={form} set={setField} type="select" options={ORIGEM_OPTS} />
+      {form.origem === ORIGEM_PARCEIROS && (
+        <div>
+          <p className="text-xs text-ink-muted mb-1">Parceiro *</p>
+          <select value={form.parceiro_referencia_id || ''} onChange={e => setField('parceiro_referencia_id', e.target.value)}
+            className="w-full px-2 py-1.5 rounded-lg border border-line text-sm focus:outline-none focus:ring-2 focus:ring-yellow-300">
+            <option value="">— Escolher parceiro —</option>
+            {parceiros.map(p => <option key={p.id} value={p.id}>{p.nome}{p.tipo ? ` (${p.tipo})` : ''}</option>)}
+          </select>
+          {!parceiros.length && <p className="text-[10px] text-warning mt-1">Sem parceiros registados no separador Parceiros.</p>}
+        </div>
+      )}
       <div className="col-span-2 md:col-span-1">
         <Combobox
           label="Consultor"
@@ -2225,6 +2263,7 @@ function ImovelReadSections({ data, onNavigate }) {
   // Resolve o nome livre para o consultor real (id) da BD na região do imóvel.
   // Match exacto ou substring (alinhado com navigateToConsultor do CRM.jsx).
   const consultoresRegiao = useConsultoresLookup(data?.regiao)
+  const parceirosVista = useParceirosLookup(data?.origem === ORIGEM_PARCEIROS)
   const consultorMatch = useMemo(() => {
     if (!data?.nome_consultor || !consultoresRegiao.length) return null
     const n = data.nome_consultor.trim().toLowerCase()
@@ -2239,7 +2278,7 @@ function ImovelReadSections({ data, onNavigate }) {
   )?.contacto || null
 
   const sec = {
-    identificacao: ['nome','estado','ref_interna','link','tipo_oportunidade','origem','nome_consultor'],
+    identificacao: ['nome','estado','ref_interna','link','tipo_oportunidade','origem','nome_consultor','parceiro_referencia_id'],
     localizacao:   ['distrito','concelho','freguesia','morada','coordenadas_lat','coordenadas_lng','localizacao_imagem'],
     fisica:        ['tipologia','predio_tipo','area_util','area_bruta','area_bruta_dependente','andar','numero_pisos_predio','tem_elevador','ano_construcao','cru','licenca_utilizacao','licenca_utilizacao_detalhe'],
     qualificacao:  ['criterio_equity','pre_estudo_data','pre_estudo_resultado'],
@@ -2256,6 +2295,12 @@ function ImovelReadSections({ data, onNavigate }) {
       <Field label="Link" value={data.link ? <a href={data.link} target="_blank" rel="noopener noreferrer" className="text-brand-gold hover:underline truncate block">{data.link === 'OFF MARKET' ? 'OFF MARKET' : 'Ver anúncio'}</a> : '—'} />
       <Field label="Tipo de Oportunidade" value={data.tipo_oportunidade} />
       <Field label="Origem (Canal)" value={data.origem} />
+      {data.origem === ORIGEM_PARCEIROS && (() => {
+        const p = parceirosVista.find(x => x.id === data.parceiro_referencia_id)
+        return <Field label="Parceiro" value={!data.parceiro_referencia_id ? <span className="text-warning">Por indicar</span>
+          : p && onNavigate ? <button type="button" onClick={() => onNavigate('Parceiros', p.id)} className="text-brand-gold hover:underline text-left truncate">{p.nome}</button>
+          : (p?.nome || '—')} />
+      })()}
       <Field label="Consultor" value={
         data.nome_consultor ? (
           <span className="flex flex-col gap-0.5">
