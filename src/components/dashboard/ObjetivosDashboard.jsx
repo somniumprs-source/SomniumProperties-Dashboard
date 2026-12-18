@@ -28,11 +28,18 @@ const BARRA = { ok: 'bg-success', warn: 'bg-warning', bad: 'bg-danger', na: 'bg-
 const TEXTO = { ok: 'text-success', warn: 'text-warning', bad: 'text-danger', na: '' }
 const BADGE = { ok: 'green', warn: 'yellow', bad: 'red', na: 'gray' }
 
-function Progresso({ r, cor }) {
-  const s = estado(r)
+// Barra contra a meta. Com «p», a barra mostra o avanço sobre a meta do período e a
+// «marca» assinala onde devíamos estar hoje; a cor vem sempre do ritmo (r).
+function Progresso({ r, cor, p, marca, tom }) {
+  const s = tom || estado(r)
+  const w = p !== undefined ? p : r
+  const pct = x => `${x == null || !isFinite(x) ? 0 : Math.max(0, Math.min(x, 1)) * 100}%`
   return (
-    <div className="h-1 rounded bg-surface-muted overflow-hidden mt-2">
-      <div className={`h-full ${cor || BARRA[s]}`} style={{ width: `${r == null || !isFinite(r) ? 0 : Math.min(r, 1) * 100}%` }} />
+    <div className={`relative ${marca != null ? 'h-1.5' : 'h-1'} rounded bg-surface-muted mt-2`}>
+      <div className={`h-full rounded ${cor || BARRA[s]}`} style={{ width: pct(w) }} />
+      {marca != null && marca > 0 && marca < 1 && (
+        <div className="absolute -top-1 -bottom-1 w-0.5 rounded bg-ink" style={{ left: `calc(${pct(marca)} - 1px)` }} aria-hidden="true" />
+      )}
     </div>
   )
 }
@@ -57,19 +64,18 @@ function textoRitmo(r, fase) {
   return r >= 1 ? ['Dentro do ritmo', 'ok'] : r >= 0.7 ? ['Ligeiramente atrás do ritmo', 'warn'] : ['Atrás do ritmo', 'bad']
 }
 
-function Cartao({ icon: Icon, label, valor, extra, r, s, sub, compacto, fase }) {
+function Cartao({ icon: Icon, label, valor, extra, r, s, sub, compacto, fase, prog }) {
   const tom = s ?? (fase === 'futuro' ? 'na' : estado(r))
   const ritmo = fase && textoRitmo(r, fase)
   return (
-    <div className={`rounded-xl border border-line bg-surface-raised ${compacto ? 'p-3.5' : 'p-4'} flex items-start gap-3`}>
+    <div title={ritmo ? ritmo[0] : undefined} className={`rounded-xl border border-line bg-surface-raised ${compacto ? 'p-3.5' : 'p-4'} flex items-start gap-3`}>
       <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${ICON_TOM[tom]}`}><Icon className="w-4 h-4" aria-hidden="true" /></div>
       <div className="min-w-0 flex-1">
         <p className="text-overline uppercase font-medium text-ink-muted">{label}</p>
         <p className={`font-display ${compacto ? 'text-xl' : 'text-2xl'} font-medium num leading-tight text-ink`}>
           {valor}{extra && <span className="text-ui text-ink-muted font-normal"> {extra}</span>}
         </p>
-        {r !== undefined && <Progresso r={r} />}
-        {ritmo && <p className={`text-caption font-semibold mt-1 ${TEXTO[ritmo[1]] || 'text-ink-muted'}`}>{ritmo[0]}</p>}
+        {prog ? <Progresso r={r} tom={tom} p={prog.p} marca={prog.marca} /> : r !== undefined && <Progresso r={r} />}
         {sub && <p className="text-caption text-ink-muted mt-1">{sub}</p>}
       </div>
     </div>
@@ -240,6 +246,7 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
     const v = S(key, ks), t = key === 'receb' ? tReceb(ks) : T(key, ks), ta = key === 'receb' ? tRecebA(ks) : TA(key, ks)
     const meta = fase === 'futuro' ? `Meta do período ${n1(t)}` : fase === 'curso' ? `Meta até hoje ${n1(ta)} · do período ${n1(t)}` : `Meta ${n1(t)}`
     return <Cartao icon={icon} label={label} valor={nf(v)} fase={fase} r={fase === 'futuro' ? undefined : ta ? v / ta : null}
+      prog={{ p: t ? v / t : 0, marca: fase === 'curso' && t ? ta / t : null }}
       sub={<>{meta}{ant && S(key, ant) > 0 && <> · <Variacao cur={v} prev={S(key, ant)} /></>}</>} />
   }
 
@@ -307,6 +314,7 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <Cartao icon={Handshake} label="Negócios novos" valor={nf(negYtd)} extra={`de ${anoMeta}`} fase={m.W ? 'curso' : 'futuro'} r={m.W ? (negMeta ? negYtd / negMeta : null) : undefined}
+          prog={{ p: anoMeta ? negYtd / anoMeta : 0, marca: m.W && anoMeta ? negMeta / anoMeta : null }}
           sub={m.W ? `Meta até hoje ${nf(negMeta, 1)} · acumulado no ano` : `Meta do ano ${anoMeta} · o ano começa a ${m.wk[0].s.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' })}`} />
         {vol('propostas', 'Propostas enviadas', Send)}
         {vol('visitas', 'Visitas com pré-estudo', MapPin)}
