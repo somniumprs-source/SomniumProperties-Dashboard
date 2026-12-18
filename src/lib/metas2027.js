@@ -1,7 +1,8 @@
 // Metas de 2027 do PRC-1 – Aquisição de Imóveis (v1.4, secção 6) e plano
-// trimestral por cidade aprovado a 18/12/2026. Um negócio conta na data em que o
+// trimestral por cidade aprovado a 18/12/2026. A 18/12/2026 Coimbra passou de 3
+// para 4 Flips: 12 negócios no total (Porto 5 cedências; Coimbra 3 + 4 Flips). Um negócio conta na data em que o
 // cartão passa para Wholesaling, CAEP ou Fix and Flip. Fonte única destas metas:
-// o separador «Objetivos 2027» do Dashboard lê só daqui.
+// o separador «Visão geral» do Dashboard lê só daqui.
 export const ANO_OBJETIVOS = 2027
 
 export const CIDADES = ['Porto', 'Coimbra']
@@ -11,12 +12,13 @@ export const REGIAO_CIDADE = { Porto: 'AMP', Coimbra: 'Coimbra' }
 // Volumes anuais do funil necessário para a meta base.
 export const METAS_ANUAIS = {
   Porto:   { recebC: 315, recebP: 0,   qualC: 126, qualP: 0,  visitas: 67, estudos: 60, propostas: 52, aceites: 8 },
-  Coimbra: { recebC: 210, recebP: 230, qualC: 84,  qualP: 46, visitas: 62, estudos: 56, propostas: 46, aceites: 9 },
+  // Coimbra: volumes de 6 negócios × 7/6, arredondados para cima.
+  Coimbra: { recebC: 245, recebP: 269, qualC: 98,  qualP: 54, visitas: 73, estudos: 66, propostas: 54, aceites: 11 },
 }
 
 // Negócios novos por trimestre (meta base) e divisão por modelo.
-export const PLANO_NEGOCIOS = { Porto: [0, 1, 2, 2], Coimbra: [1, 2, 1, 2] }
-export const NEGOCIOS_ANO = { Porto: { ced: 5, flip: 0 }, Coimbra: { ced: 3, flip: 3 } }
+export const PLANO_NEGOCIOS = { Porto: [0, 1, 2, 2], Coimbra: [1, 2, 2, 2] }
+export const NEGOCIOS_ANO = { Porto: { ced: 5, flip: 0 }, Coimbra: { ced: 3, flip: 4 } }
 export const META_AMBICIOSA = { Geral: '17 a 19', Porto: '10', Coimbra: '7 a 9' }
 export const GATILHO = { data: '2027-06-30', consultores: 15 }
 

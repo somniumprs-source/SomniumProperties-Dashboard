@@ -184,7 +184,8 @@ export const CLASS_COLOR = { A: 'bg-green-500', B: 'bg-blue-500', C: 'bg-yellow-
 
 // ── Origens ──────────────────────────────────────────────────
 // Uma só lista de origens (PRC-1 v1.4, ponto 13). O contacto direto, raro, entra como outros parceiros.
-export const ORIGENS_IMOVEIS = ['Pesquisa em portais/sites', 'Referência por consultores', 'Referência por outros parceiros']
+// «Rede pessoal» (18/12/2026): indicação de família ou amigos, sem parceiro nem consultor.
+export const ORIGENS_IMOVEIS = ['Pesquisa em portais/sites', 'Referência por consultores', 'Referência por outros parceiros', 'Rede pessoal']
 export const ORIGENS_INVESTIDORES = ['Skool', 'Grupos Whatsapp', 'Referenciação', 'LinkedIn', 'Eventos Networking', 'Outro']
 export const MODELOS_NEGOCIO = ['Wholesaling', 'Fix and Flip', 'CAEP', 'Mediação Imobiliária', 'Consultoria/Assessoria']
 
