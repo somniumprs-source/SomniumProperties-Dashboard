@@ -1,5 +1,6 @@
 // Separador «Visão geral» do Dashboard (topo da escada): objetivo do ano, OKR-1
-// do PRC-1, KPI de suporte e um indicador por departamento. Ano, período e
+// do PRC-1, KPI de suporte e um indicador por departamento. Os OKR dos outros
+// processos (PRC-7, PRC-2) entram quando cada processo estiver fechado. Ano, período e
 // cidade vêm do filtro do topo e do cabeçalho, comuns a todos os separadores.
 // Desenho validado na página de teste a 18/12/2026.
 import { useEffect, useMemo, useState } from 'react'
@@ -12,8 +13,7 @@ import { Tabs } from '../ui/Tabs.jsx'
 import { Badge } from '../ui/Badge.jsx'
 import { apiFetch } from '../../lib/api.js'
 import {
-  CIDADES, NEGOCIOS_ANO, PLANO_NEGOCIOS, META_AMBICIOSA, GATILHO, CONSULTORES, CHAMADAS_SEMANA,
-  IMOVEIS_POR_CONSULTOR_SEMANA, CONVERSAO, OFF_MARKET_MIN, PRAZOS,
+  CIDADES, NEGOCIOS_ANO, PLANO_NEGOCIOS, META_AMBICIOSA, GATILHO, CONSULTORES, CONVERSAO, OFF_MARKET_MIN, PRAZOS,
 } from '../../lib/metas2027.js'
 import { construir, mediana } from '../../lib/objetivos2027.js'
 
@@ -155,8 +155,6 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
   for (const x of m.motivos) if (locs.includes(x.c) && ks.includes(x.k)) { mot[x.motivo] = mot[x.motivo] || { n: 0, fases: {} }; mot[x.motivo].n++; mot[x.motivo].fases[x.fase] = (mot[x.motivo].fases[x.fase] || 0) + 1 }
   const motOrd = Object.entries(mot).sort((a, b) => b[1].n - a[1].n)
   const motTot = motOrd.reduce((s, [, v]) => s + v.n, 0), motMx = Math.max(1, ...motOrd.map(([, v]) => v.n))
-  const cv = locs.reduce((s, c) => s + m.consAtivos(c, fim), 0), ct = locs.reduce((s, c) => s + m.consT(c, fim), 0)
-  const ipc = S('recebCons', ks) / ks.length / Math.max(1, cv), ch = S('cham', ks) / ks.length, cht = locs.reduce((s, c) => s + CHAMADAS_SEMANA[c], 0)
   const consGeral = CIDADES.reduce((s, c) => s + m.consAtivos(c, m.W - 1), 0)
   const diasGatilho = Math.ceil((new Date(GATILHO.data) - new Date()) / 86400000)
   const parados = alertas?.imoveisParados || 0
@@ -228,7 +226,6 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
             {loc === 'Geral' ? <>
               <li className="flex justify-between py-2 gap-2"><b className="text-ink">Meta ambiciosa ({META_AMBICIOSA.Geral})</b>{diasGatilho > 0 && <Badge tone="gray">decide-se em {diasGatilho} dias</Badge>}</li>
               <li className="flex justify-between py-2 border-t border-line"><span className="text-ink-muted">Consultores ativos</span><b className={consGeral >= GATILHO.consultores ? 'text-success' : 'text-warning'}>{consGeral} de {GATILHO.consultores}</b></li>
-              <li className="flex justify-between py-2 border-t border-line"><span className="text-ink-muted">Comercial contratado</span><b className="text-danger">Não</b></li>
             </> : <>
               <li className="flex justify-between py-2"><span className="text-ink-muted">Consultores ativos</span><b className="num">{m.consAtivos(loc, m.W - 1)} <span className="font-normal text-ink-muted">meta {CONSULTORES[loc][1]} em junho</span></b></li>
               <li className="flex justify-between py-2 border-t border-line"><span className="text-ink-muted">Meta ambiciosa</span><b>{META_AMBICIOSA[loc]} negócios</b></li>
@@ -297,7 +294,7 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
         <Cartao compacto icon={FileCheck} label="Aceite em 15 dias úteis" valor={ac ? pc(daIn / ac) : '—'} extra={ac ? `${daIn} de ${ac}` : ''} r={ac ? daIn / ac / PRAZOS.cumprimento : null} sub={ac ? `Meta 90% · mediana ${nf(mediana(LIST('daDias', ks)))} dias` : 'Sem propostas aceites no período'} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3">
         <Painel titulo="Motivos de saída" nota="Imóveis descartados no período e fase em que saem mais vezes" acao={<Badge tone="gray">{motTot} imóveis</Badge>}>
           {motTot === 0 ? <p className="text-sm text-ink-muted">Sem imóveis descartados no período.</p> : motOrd.slice(0, 5).map(([nome, v]) => {
             const fase = Object.entries(v.fases).sort((a, b) => b[1] - a[1])[0][0]
@@ -308,22 +305,6 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
               </div>
             )
           })}
-        </Painel>
-        <Painel titulo="Consultores e investidores" nota="OKR-2 (PRC-7) e OKR-3 (PRC-2)">
-          <ul className="text-ui">
-            {[
-              ['Consultores ativos, no fim do período', nf(cv), nf(ct), ct ? cv / ct : null],
-              ['Imóveis por consultor, por semana', nf(ipc, 2), nf(IMOVEIS_POR_CONSULTOR_SEMANA, 1), ipc / IMOVEIS_POR_CONSULTOR_SEMANA],
-              ['Chamadas a consultores, por semana', nf(ch, 1), nf(cht), ch / cht],
-              ['Cedências concluídas', 'Sem registo', `${cedY} no ano`, null],
-              ...(flY ? [['Flips com capital confirmado', 'Sem registo', `${flY} no ano`, null]] : []),
-            ].map(([n, v, t, r], j) => (
-              <li key={n} className={`flex justify-between gap-3 py-2 ${j ? 'border-t border-line' : ''}`}>
-                <span className="text-ink-muted">{n}</span>
-                <b className={`num ${TEXTO[estado(r)]}`}>{v} <span className="font-normal text-ink-muted">/ {t}</span></b>
-              </li>
-            ))}
-          </ul>
         </Painel>
       </div>
 
