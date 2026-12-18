@@ -40,3 +40,14 @@ export const CONVERSAO = {
 export const OFF_MARKET_MIN = 0.30
 export const PRAZOS = { contacto: 1, proposta: 10, aceite: 15, cumprimento: 0.90 }
 export const ROI_MIN = { total: 20, anualizado: 30 }
+
+// Lucro Líquido da Somnium Properties em 2027 (decisão de 18/12/2026): depois de
+// IRC e derrama de Gaia (20,25%). Cada cedência vale 5 000 € e cada Flip 20 000 €;
+// os dois Flips já em obra (T2 Sub-Cave Lages e M2 + Café Pé de Cão, ambos em
+// Coimbra) contam 20 000 € cada. Objetivo: Porto 25 000 €, Coimbra 135 000 €.
+export const TAXA_IMPOSTO = 0.2025
+export const LUCRO_POR_NEGOCIO = { ced: 5000, flip: 20000 }
+export const LUCRO_EM_ANDAMENTO = { Porto: 0, Coimbra: 40000 }
+export const objetivoLucro = c => NEGOCIOS_ANO[c].ced * LUCRO_POR_NEGOCIO.ced + NEGOCIOS_ANO[c].flip * LUCRO_POR_NEGOCIO.flip + LUCRO_EM_ANDAMENTO[c]
+// Lucro médio de um negócio novo do plano, para saber quanto devia estar garantido a cada data.
+export const lucroMedioNegocio = c => (objetivoLucro(c) - LUCRO_EM_ANDAMENTO[c]) / (NEGOCIOS_ANO[c].ced + NEGOCIOS_ANO[c].flip)

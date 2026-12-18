@@ -59,12 +59,12 @@ const NOMES_BLOCO = { dash: 'Comercial e Financeiro', analises: 'Análises de re
 
 export function Dashboard() {
   const [dept, setDept] = useState('objetivos')
-  // Filtro do topo. Antes de 2027 abre no ano corrente, em teste contra as
-  // metas de 2027; a partir daí, nos anos com objetivos até ao corrente.
+  // Filtro do topo: só anos com objetivos, de 2027 até ao corrente. Antes de
+  // 2027 começar abre já em 2027, com os períodos «por começar» (decisão de 18/12/2026).
   const anoAtual = new Date().getFullYear()
-  const listaAnos = anoAtual < ANO_OBJETIVOS ? [ANO_OBJETIVOS, anoAtual] : Array.from({ length: anoAtual - ANO_OBJETIVOS + 1 }, (_, k) => anoAtual - k)
-  const anos = listaAnos.map(a => ({ key: a, label: a < ANO_OBJETIVOS ? `${a} (teste)` : String(a) }))
-  const [ano, setAno] = useState(anoAtual)
+  const anoInicial = Math.max(anoAtual, ANO_OBJETIVOS)
+  const anos = Array.from({ length: anoInicial - ANO_OBJETIVOS + 1 }, (_, k) => anoInicial - k).map(a => ({ key: a, label: String(a) }))
+  const [ano, setAno] = useState(anoInicial)
   const [periodo, setPeriodo] = useState('semana')
   const [indices, setIndices] = useState({})
   const cal = useMemo(() => calendario(ano), [ano])
@@ -196,11 +196,7 @@ export function Dashboard() {
           </button>
         </div>
 
-        {!P && dept !== 'glossario' ? (
-          <p className="rounded-xl border border-line bg-surface-raised px-4 py-6 text-sm text-ink-muted text-center">
-            O ano de {ano} começa a {cal.wk[0].s.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' })}. Até lá, escolhe {anoAtual} (teste) para ver os dados reais deste ano contra as metas de {ANO_OBJETIVOS}.
-          </p>
-        ) : <>
+        {P && dept !== 'glossario' && <>
           {dept === 'objetivos' && <ObjetivosDashboard regiao={regiao} alertas={alertas} ano={ano} tipo={periodo} periodo={P}
             departamentos={{ dash: dashData, finKpis, abas }} onDepartamento={setDept}
             onTrimestre={(q) => { setPeriodo('trimestre'); setIndices(x => ({ ...x, [`${ano}:trimestre`]: q })) }} />}

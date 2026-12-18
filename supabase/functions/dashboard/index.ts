@@ -1360,14 +1360,17 @@ app.get("/comercial/metricas-temporais", async (c: any) => {
 // região: a página separa Porto e Coimbra e soma o Geral.
 app.get("/comercial/objetivos", endpointCache(60000), async (c: any) => {
   try {
-    const [imoveis, eventos, analises, consultores, chamadas] = await Promise.all([
+    const [imoveis, eventos, analises, consultores, chamadas, negocios] = await Promise.all([
       pool.query(`SELECT id, regiao, origem, tipo_oportunidade, estado, nome_consultor, motivo_nao_interessa, data_adicionado, data_chamada, data_visita, data_estudo_mercado, data_proposta, data_proposta_aceite, criterio_equity, criterio_obra, criterio_pressao FROM imoveis`),
       pool.query(`SELECT h.entidade_id AS imovel_id, x->>'antes' AS antes, x->>'depois' AS depois, h.created_at AS em FROM historico_alteracoes h CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(h.alteracoes) = 'array' THEN h.alteracoes ELSE '[]'::jsonb END) x WHERE h.entidade = 'imoveis' AND x->>'campo' = 'estado'`),
       pool.query(`SELECT imovel_id, lucro_liquido, capital_necessario, meses FROM analises WHERE activa = true`),
       pool.query(`SELECT nome, regiao, estatuto FROM consultores`),
       pool.query(`SELECT c.regiao, ci.data_hora FROM consultor_interacoes ci JOIN consultores c ON c.id = ci.consultor_id WHERE ci.direcao = 'Enviado' AND ci.canal ~* 'chamada|telefone|call'`),
+      // Projetos ativos para o Lucro Líquido do ano: pagamentos (data, valor,
+      // recebido) e datas de venda; a cidade vem do projeto ou do imóvel.
+      pool.query(`SELECT n.id, n.movimento, n.categoria, n.fase, n.lucro_estimado, n.lucro_real, n.pagamentos_faseados, n.data_venda, n.data_escritura_venda, n.data_estimada_venda, n.created_at, COALESCE(n.regiao, im.regiao) AS regiao FROM negocios n LEFT JOIN imoveis im ON im.id = n.imovel_id WHERE n.deleted_at IS NULL`),
     ]);
-    return c.json({ imoveis: imoveis.rows, eventos: eventos.rows, analises: analises.rows, consultores: consultores.rows, chamadas: chamadas.rows });
+    return c.json({ imoveis: imoveis.rows, eventos: eventos.rows, analises: analises.rows, consultores: consultores.rows, chamadas: chamadas.rows, negocios: negocios.rows });
   } catch (err: any) {
     console.error("[comercial/objetivos]", err.message);
     return c.json({ error: err.message }, 500);

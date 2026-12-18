@@ -3,7 +3,7 @@
 // constroem-se as séries semanais por cidade e as metas de cada semana, para a
 // página somar qualquer período (semana, mês, trimestre, semestre ou ano).
 import {
-  CIDADES, REGIAO_CIDADE, METAS_ANUAIS, PLANO_NEGOCIOS, PESO_TRIMESTRE, CONSULTORES,
+  CIDADES, REGIAO_CIDADE, METAS_ANUAIS, PLANO_NEGOCIOS, PESO_TRIMESTRE, CONSULTORES, TAXA_IMPOSTO, LUCRO_POR_NEGOCIO,
 } from './metas2027.js'
 import { motivoPrincipal } from '../components/crm/detailPanelConstants.js'
 
@@ -157,15 +157,15 @@ const cap = s => s[0].toUpperCase() + s.slice(1)
 
 // Períodos navegáveis, só até à semana atual. `ks` = índices das semanas.
 export function periodos(m, tipo) {
-  const { wk, W, ano } = m
-  if (!W) return []
+  // Antes de o ano começar mostra-se o primeiro período de cada tipo, «por começar».
+  const { wk, ano } = m, W = Math.max(m.W, 1)
   const ks = f => { const r = []; for (let k = 0; k < W; k++) if (f(wk[k], k)) r.push(k); return r }
-  const emCurso = lista => lista.includes(W - 1) && W < m.NW
+  const emCurso = lista => lista.includes(m.W - 1) && m.W < m.NW
   // `de` e `ate` são as datas que os departamentos pedem ao servidor; o texto
   // por baixo do período mostra sempre os dias exatos que entram na conta.
   const p = (l, lab) => {
     const de = wk[l[0]].s, ate = wk[l[l.length - 1]].e
-    return { ks: l, lab, de, ate, sub: `${intervalo(de, ate)}${emCurso(l) ? ' · em curso' : ''}` }
+    return { ks: l, lab, de, ate, sub: `${intervalo(de, ate)}${l[0] >= m.W ? ' · por começar' : emCurso(l) ? ' · em curso' : ''}` }
   }
   if (tipo === 'semana') return ks(() => true).map(k => p([k], `Semana ${k + 1}`))
   if (tipo === 'mes') {
@@ -190,4 +190,47 @@ export function mediana(v) {
   if (!v.length) return null
   const s = [...v].sort((a, b) => a - b), h = s.length >> 1
   return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2
+}
+
+// ── Lucro Líquido da Somnium Properties no ano ─────────────────────────────
+// Conta-se dinheiro, não negócios: cada pagamento entra no ano da sua data.
+// Cedências, mediação e consultoria guardam o valor faturado (antes de
+// impostos), por isso o líquido é 79,75% dele; no CAEP e no Fix and Flip o
+// lucro do projeto já é a parte líquida da Somnium (análise ativa). Projeto sem
+// lucro calculado conta pelo valor médio do objetivo, assinalado.
+const FATURADO = new Set(['Wholesaling', 'Mediação Imobiliária', 'Consultoria/Assessoria'])
+const num = v => (Number.isFinite(+v) ? +v : 0)
+
+export function lucroDoAno(negocios, ano, ate, hoje = new Date()) {
+  const fimAno = new Date(ano, 11, 31, 23, 59, 59)
+  const corte = ate < fimAno ? ate : fimAno
+  const cidadeDe = r => (r === REGIAO_CIDADE.Porto ? 'Porto' : r === REGIAO_CIDADE.Coimbra ? 'Coimbra' : null)
+  const linhas = []
+  for (const n of negocios || []) {
+    const fator = FATURADO.has(n.categoria) ? 1 - TAXA_IMPOSTO : 1
+    const flip = n.categoria === 'CAEP' || n.categoria === 'Fix and Flip'
+    let estimado = num(n.lucro_estimado) * fator, fonte = 'análise'
+    if (estimado <= 0) { estimado = n.categoria === 'Wholesaling' ? LUCRO_POR_NEGOCIO.ced : flip ? LUCRO_POR_NEGOCIO.flip : 0; fonte = 'valor médio' }
+    let pags = n.pagamentos_faseados
+    if (typeof pags === 'string') { try { pags = JSON.parse(pags || '[]') } catch { pags = [] } }
+    pags = Array.isArray(pags) ? pags.filter(p => num(p.valor) > 0) : []
+    const dataVenda = lerData(n.data_escritura_venda) || lerData(n.data_venda) || lerData(n.data_estimada_venda)
+    const entradas = pags.length
+      ? pags.map(p => ({ d: lerData(p.data), v: num(p.valor) * fator, rec: !!p.recebido }))
+      : [{ d: dataVenda, v: num(n.lucro_real) > 0 ? num(n.lucro_real) * fator : estimado, rec: num(n.lucro_real) > 0 }]
+    let recebido = 0, aReceber = 0, semData = false, atraso = false, proxima = null
+    for (const e of entradas) {
+      if (e.d && e.d.getFullYear() !== ano) continue
+      if (!e.d) semData = true
+      if (e.rec && e.d && e.d <= corte) recebido += e.v
+      else {
+        aReceber += e.v
+        if (e.d && e.d < hoje && !e.rec) atraso = true
+        if (e.d && (!proxima || e.d < proxima)) proxima = e.d
+      }
+    }
+    if (recebido + aReceber <= 0) continue
+    linhas.push({ id: n.id, nome: n.movimento || 'Projeto sem nome', categoria: n.categoria, cidade: cidadeDe(n.regiao), recebido, aReceber, semData, atraso, proxima, fonte })
+  }
+  return linhas.sort((a, b) => (b.recebido + b.aReceber) - (a.recebido + a.aReceber))
 }

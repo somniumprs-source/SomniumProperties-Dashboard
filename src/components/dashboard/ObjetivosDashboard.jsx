@@ -13,9 +13,9 @@ import { Tabs } from '../ui/Tabs.jsx'
 import { Badge } from '../ui/Badge.jsx'
 import { apiFetch } from '../../lib/api.js'
 import {
-  CIDADES, NEGOCIOS_ANO, PLANO_NEGOCIOS, META_AMBICIOSA, GATILHO, CONSULTORES, CONVERSAO, OFF_MARKET_MIN, PRAZOS,
+  CIDADES, METAS_ANUAIS, NEGOCIOS_ANO, LUCRO_EM_ANDAMENTO, objetivoLucro, lucroMedioNegocio, PLANO_NEGOCIOS, META_AMBICIOSA, GATILHO, CONSULTORES, CONVERSAO, OFF_MARKET_MIN, PRAZOS,
 } from '../../lib/metas2027.js'
-import { construir, mediana } from '../../lib/objetivos2027.js'
+import { construir, mediana, lucroDoAno } from '../../lib/objetivos2027.js'
 
 const METRICAS = [{ key: 'receb', label: 'Imóveis' }, { key: 'visitas', label: 'Visitas' }, { key: 'propostas', label: 'Propostas' }]
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
@@ -49,8 +49,17 @@ function Variacao({ cur, prev }) {
 }
 
 // Mesmo desenho do KpiCard da plataforma, com a barra de progresso contra a meta.
-function Cartao({ icon: Icon, label, valor, extra, r, s, sub, compacto }) {
-  const tom = s ?? estado(r)
+// Leitura do ritmo face à meta: período em curso, fechado ou ainda por começar.
+function textoRitmo(r, fase) {
+  if (fase === 'futuro') return ['Por começar', 'na']
+  if (r == null || !isFinite(r)) return null
+  if (fase === 'fechado') return r >= 1 ? ['Meta cumprida', 'ok'] : ['Meta não cumprida', r >= 0.7 ? 'warn' : 'bad']
+  return r >= 1 ? ['Dentro do ritmo', 'ok'] : r >= 0.7 ? ['Ligeiramente atrás do ritmo', 'warn'] : ['Atrás do ritmo', 'bad']
+}
+
+function Cartao({ icon: Icon, label, valor, extra, r, s, sub, compacto, fase }) {
+  const tom = s ?? (fase === 'futuro' ? 'na' : estado(r))
+  const ritmo = fase && textoRitmo(r, fase)
   return (
     <div className={`rounded-xl border border-line bg-surface-raised ${compacto ? 'p-3.5' : 'p-4'} flex items-start gap-3`}>
       <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${ICON_TOM[tom]}`}><Icon className="w-4 h-4" aria-hidden="true" /></div>
@@ -60,6 +69,7 @@ function Cartao({ icon: Icon, label, valor, extra, r, s, sub, compacto }) {
           {valor}{extra && <span className="text-ui text-ink-muted font-normal"> {extra}</span>}
         </p>
         {r !== undefined && <Progresso r={r} />}
+        {ritmo && <p className={`text-caption font-semibold mt-1 ${TEXTO[ritmo[1]] || 'text-ink-muted'}`}>{ritmo[0]}</p>}
         {sub && <p className="text-caption text-ink-muted mt-1">{sub}</p>}
       </div>
     </div>
@@ -82,10 +92,10 @@ const MESES_TRIMESTRE = ['janeiro a março', 'abril a junho', 'julho a setembro'
 
 // Plano de negócios por trimestre. Cada trimestre diz o que é (realizado de
 // previsto), em que estado está e, ao clicar, leva o filtro do topo para ele.
-function Trimestres({ plano, porCidade, realizado, atual, completo, selecionado, onTrimestre }) {
+function Trimestres({ plano, porCidade, realizado, atual, completo, comecou, selecionado, onTrimestre }) {
   const [foco, setFoco] = useState(null)
   const q0 = foco ?? selecionado ?? atual
-  const estadoQ = q => (q < atual || completo ? 'concluído' : q === atual ? 'em curso' : 'por começar')
+  const estadoQ = q => (!comecou || q > atual ? 'por começar' : q < atual || completo ? 'concluído' : 'em curso')
   const r = realizado[q0]
   return (
     <div className="mt-4">
@@ -119,6 +129,71 @@ function Trimestres({ plano, porCidade, realizado, atual, completo, selecionado,
   )
 }
 
+const eur0 = v => `${Math.round(v).toLocaleString('pt-PT')} €`
+const MODELO_CURTO = { Wholesaling: 'Cedência', CAEP: 'CAEP', 'Fix and Flip': 'Fix and Flip', 'Mediação Imobiliária': 'Mediação', 'Consultoria/Assessoria': 'Consultoria' }
+
+// Lucro Líquido da Somnium Properties no ano: recebido, garantido para entrar
+// no ano e o que falta angariar, contra o que devia estar garantido a esta data.
+function LucroLiquido({ ano, linhas, objetivo, esperado, porCidade, medio, fase }) {
+  const recebido = linhas.reduce((s, l) => s + l.recebido, 0), aReceber = linhas.reduce((s, l) => s + l.aReceber, 0)
+  const garantido = recebido + aReceber, falta = Math.max(0, objetivo - garantido)
+  const r = esperado ? garantido / esperado : null, s = estado(r)
+  const dif = garantido - esperado
+  const pc0 = v => `${Math.min(100, (v / Math.max(objetivo, garantido, 1)) * 100)}%`
+  const status = !esperado ? 'Por começar' : s === 'ok' ? 'Dentro do ritmo' : s === 'warn' ? 'Ligeiramente atrás do ritmo' : s === 'bad' ? 'Atrás do ritmo' : 'Sem meta'
+  const notas = l => [l.fonte === 'valor médio' && 'valor médio do objetivo', l.semData && 'sem data de venda', l.atraso && 'pagamento em atraso'].filter(Boolean).join(' · ')
+  return (
+    <Painel titulo={`Lucro Líquido da Somnium Properties em ${ano}`} nota={`Objetivo ${eur0(objetivo)}${porCidade ? ` (${porCidade})` : ''} · depois de IRC e derrama (20,25%)`}
+      acao={<Badge tone={BADGE[s]}>{status}</Badge>}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          ['Recebido', recebido, 'bg-success', 'pagamentos já confirmados'],
+          [`A receber em ${ano}`, aReceber, 'bg-accent', 'negócios feitos, com data neste ano'],
+          ['Garantido', garantido, null, `esperado até hoje ${eur0(esperado)}`],
+          ['Por angariar', falta, 'bg-surface-muted border border-line', medio ? `cerca de ${Math.ceil(falta / medio)} ${Math.ceil(falta / medio) === 1 ? 'negócio' : 'negócios'} ao valor médio` : ''],
+        ].map(([t, v, cor, sub]) => (
+          <div key={t}>
+            <p className="text-overline uppercase font-medium text-ink-muted flex items-center gap-1.5">{cor && <span className={`inline-block w-2 h-2 rounded-sm ${cor}`} />}{t}</p>
+            <p className={`font-display text-xl font-medium num ${t === 'Garantido' ? TEXTO[s] || 'text-ink' : 'text-ink'}`}>{eur0(v)}</p>
+            <p className="text-caption text-ink-muted">{sub}</p>
+          </div>
+        ))}
+      </div>
+      <div className="relative mt-4">
+        <div className="flex h-3 rounded bg-surface-muted overflow-hidden">
+          <div className="bg-success" style={{ width: pc0(recebido) }} />
+          <div className="bg-accent" style={{ width: pc0(aReceber) }} />
+        </div>
+        <div className="absolute -top-1 -bottom-1 border-l-2 border-ink" style={{ left: pc0(esperado) }} title={`Devia estar garantido até hoje: ${eur0(esperado)}`} />
+      </div>
+      <p className="text-caption text-ink-muted mt-1.5">
+        {fase === 'futuro' ? 'O ano ainda não começou: conta já o que está garantido para entrar em ' + ano + '. ' : ''}
+        {!esperado ? null : dif >= 0 ? <>Garantido acima do ritmo em <b className="text-success">{eur0(dif)}</b>.</> : <>Faltam <b className="text-danger">{eur0(-dif)}</b> para estar no ritmo.</>}
+        {' '}A linha preta marca o que devia estar garantido até hoje.
+      </p>
+      {linhas.length > 0 && (
+        <div className="overflow-x-auto mt-3 border-t border-line">
+          <table className="w-full text-ui">
+            <thead><tr className="text-caption text-ink-muted text-left">
+              <th className="py-2 font-medium">Projeto</th><th className="py-2 font-medium">Modelo</th><th className="py-2 font-medium">Cidade</th>
+              <th className="py-2 font-medium text-right">Recebido</th><th className="py-2 font-medium text-right">A receber</th><th className="py-2 font-medium text-right">Próxima data</th><th className="py-2 font-medium pl-3">Nota</th>
+            </tr></thead>
+            <tbody>{linhas.map(l => (
+              <tr key={l.id} className="border-t border-line">
+                <td className="py-2 text-ink">{l.nome}</td><td className="py-2 text-ink-muted">{MODELO_CURTO[l.categoria] || l.categoria}</td><td className="py-2 text-ink-muted">{l.cidade || '—'}</td>
+                <td className="py-2 text-right num">{l.recebido ? eur0(l.recebido) : '—'}</td><td className="py-2 text-right num">{l.aReceber ? eur0(l.aReceber) : '—'}</td>
+                <td className="py-2 text-right num text-ink-muted">{l.proxima ? l.proxima.toLocaleDateString('pt-PT') : '—'}</td>
+                <td className={`py-2 pl-3 text-caption ${l.atraso ? 'text-danger' : 'text-ink-muted'}`}>{notas(l)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-caption text-ink-muted mt-3">Cada pagamento conta no ano da sua data. Cedências, mediação e consultoria entram pelo valor faturado menos 20,25%; no CAEP e no Fix and Flip entra a parte líquida da Somnium Properties na análise ativa. Projeto sem lucro calculado conta pelo valor médio do objetivo.</p>
+    </Painel>
+  )
+}
+
 export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P, departamentos, onDepartamento, onTrimestre }) {
   const loc = regiao === 'AMP' ? 'Porto' : regiao === 'Coimbra' ? 'Coimbra' : 'Geral'
   const [raw, setRaw] = useState(null)
@@ -137,7 +212,7 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
   const m = useMemo(() => (raw ? construir(raw, ano) : null), [raw, ano])
   if (erro) return <p className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-2 text-sm text-ink">Não foi possível ler os dados dos objetivos ({erro}).</p>
   if (!m) return <p className="text-sm text-ink-muted">A carregar os objetivos…</p>
-  if (!m.W || !P) return null
+  if (!P) return null
 
   const ks = P.ks, fim = ks[ks.length - 1]
   const curto = per === 'semana' || per === 'mes'
@@ -145,18 +220,27 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
   const locs = loc === 'Geral' ? CIDADES : [loc]
   const S = (key, lista, l = locs) => l.reduce((s, c) => s + lista.reduce((a, k) => a + (m.D[c][key][k] || 0), 0), 0)
   const T = (key, lista, l = locs) => l.reduce((s, c) => s + lista.reduce((a, k) => a + m.tw(c, key, k), 0), 0)
-  const TN = (lista, l = locs) => l.reduce((s, c) => s + lista.reduce((a, k) => a + m.tn(c, k), 0), 0)
+  // Metas «até hoje»: a semana em curso conta só os dias já passados; as futuras não contam.
+  const hoje = new Date()
+  const frac = k => (k < m.W - 1 ? 1 : k > m.W - 1 ? 0 : Math.min(1, (Math.floor((hoje - m.wk[k].s) / 86400000) + 1) / 7))
+  const TA = (key, lista, l = locs) => l.reduce((s, c) => s + lista.reduce((a, k) => a + m.tw(c, key, k) * frac(k), 0), 0)
+  const TNA = (lista, l = locs) => l.reduce((s, c) => s + lista.reduce((a, k) => a + m.tn(c, k) * frac(k), 0), 0)
+  const fase = ks[0] >= m.W ? 'futuro' : ks.includes(m.W - 1) && frac(m.W - 1) < 1 ? 'curso' : 'fechado'
   const LIST = (key, lista) => locs.flatMap(c => lista.flatMap(k => m.D[c][key][k]))
   const ant = ks[0] - ks.length >= 0 ? ks.map(k => k - ks.length) : null
   const doAno = ate(fim)
   const anoMeta = locs.reduce((s, c) => s + NEGOCIOS_ANO[c].ced + NEGOCIOS_ANO[c].flip, 0)
 
   // 1. Cartões principais
-  const negYtd = S('neg', doAno), negMeta = TN(doAno)
+  const negYtd = S('neg', doAno), negMeta = TNA(doAno)
   const tReceb = lista => T('recebC', lista) + T('recebP', lista)
+  const tRecebA = lista => TA('recebC', lista) + TA('recebP', lista)
+  const n1 = t => nf(t, t < 10 ? 1 : 0)
   const vol = (key, label, icon) => {
-    const v = S(key, ks), t = key === 'receb' ? tReceb(ks) : T(key, ks)
-    return <Cartao icon={icon} label={label} valor={nf(v)} r={v / t} sub={<>Meta {nf(t, t < 10 ? 1 : 0)}{ant && S(key, ant) > 0 && <> · <Variacao cur={v} prev={S(key, ant)} /></>}</>} />
+    const v = S(key, ks), t = key === 'receb' ? tReceb(ks) : T(key, ks), ta = key === 'receb' ? tRecebA(ks) : TA(key, ks)
+    const meta = fase === 'futuro' ? `Meta do período ${n1(t)}` : fase === 'curso' ? `Meta até hoje ${n1(ta)} · do período ${n1(t)}` : `Meta ${n1(t)}`
+    return <Cartao icon={icon} label={label} valor={nf(v)} fase={fase} r={fase === 'futuro' ? undefined : ta ? v / ta : null}
+      sub={<>{meta}{ant && S(key, ant) > 0 && <> · <Variacao cur={v} prev={S(key, ant)} /></>}</>} />
   }
 
   // 2. Gráfico do objetivo (acumulado por semana, ano inteiro)
@@ -165,8 +249,8 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
   for (let k = 0; k < m.NW; k++) { acM += locs.reduce((s, c) => s + m.tn(c, k), 0); meta.push(acM); if (k < m.W) { acR += S('neg', [k]); real.push(acR) } }
   const mx = Math.max(anoMeta, ...real, 1) * 1.08
   const xy = (k, v) => `${((k + 0.5) / m.NW) * 100},${100 - (v / mx) * 100}`
-  const sObj = estado(negYtd / negMeta)
-  const negHoje = S('neg', ate(m.W - 1)), metaHoje = TN(ate(m.W - 1))
+  const sObj = m.W ? estado(negYtd / negMeta) : 'na'
+  const negHoje = S('neg', ate(m.W - 1)), metaHoje = TNA(ate(m.W - 1))
   const qPlano = [0, 1, 2, 3].map(q => locs.reduce((s, c) => s + PLANO_NEGOCIOS[c][q], 0))
 
   // 3. Funil (Semana e Mês: últimos 90 dias)
@@ -188,7 +272,7 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
   // 5. Cartões secundários
   const off = S('off', ks), rcP = S('recebC', ks)
   const nP = S('neg', ks), roiOk = S('roiOk', ks), roiSem = S('roiSem', ks)
-  const aks = curto ? doAno : ks, av = S('aceites', aks), at = T('aceites', aks)
+  const aks = curto ? doAno : ks, av = S('aceites', aks), at = TA('aceites', aks)
   const pcN = S('pcN', ks), pcIn = S('pcIn', ks), pr = S('propostas', ks), dpIn = S('dpIn', ks), ac = S('aceites', ks), daIn = S('daIn', ks)
 
   // 6. Motivos e rede
@@ -196,10 +280,16 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
   for (const x of m.motivos) if (locs.includes(x.c) && ks.includes(x.k)) { mot[x.motivo] = mot[x.motivo] || { n: 0, fases: {} }; mot[x.motivo].n++; mot[x.motivo].fases[x.fase] = (mot[x.motivo].fases[x.fase] || 0) + 1 }
   const motOrd = Object.entries(mot).sort((a, b) => b[1].n - a[1].n)
   const motTot = motOrd.reduce((s, [, v]) => s + v.n, 0), motMx = Math.max(1, ...motOrd.map(([, v]) => v.n))
-  const consGeral = CIDADES.reduce((s, c) => s + m.consAtivos(c, m.W - 1), 0)
+  const kAgora = Math.max(m.W - 1, 0)
+  const consGeral = CIDADES.reduce((s, c) => s + m.consAtivos(c, kAgora), 0)
   const diasGatilho = Math.ceil((new Date(GATILHO.data) - new Date()) / 86400000)
   const parados = alertas?.imoveisParados || 0
   const dash = departamentos?.dash
+  // 7. Lucro Líquido do ano (até ao fim do período escolhido)
+  const linhasLL = lucroDoAno(raw.negocios, ano, P.ate < hoje ? P.ate : hoje, hoje).filter(l => loc === 'Geral' || l.cidade === loc)
+  const objetivoLL = locs.reduce((s, c) => s + objetivoLucro(c), 0)
+  const esperadoLL = locs.reduce((s, c) => s + LUCRO_EM_ANDAMENTO[c] + TNA(ate(Math.max(m.W - 1, 0)), [c]) * lucroMedioNegocio(c), 0)
+  const medioLL = (objetivoLL - locs.reduce((s, c) => s + LUCRO_EM_ANDAMENTO[c], 0)) / anoMeta
 
   const linhaDiv = (nome, v, t) => (
     <div key={nome} className="mb-2.5">
@@ -219,7 +309,8 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <Cartao icon={Handshake} label="Negócios novos" valor={nf(negYtd)} extra={`de ${anoMeta}`} r={negMeta ? negYtd / negMeta : null} sub={`Meta até à data ${nf(negMeta, 1)} · acumulado no ano`} />
+        <Cartao icon={Handshake} label="Negócios novos" valor={nf(negYtd)} extra={`de ${anoMeta}`} fase={m.W ? 'curso' : 'futuro'} r={m.W ? (negMeta ? negYtd / negMeta : null) : undefined}
+          sub={m.W ? `Meta até hoje ${nf(negMeta, 1)} · acumulado no ano` : `Meta do ano ${anoMeta} · o ano começa a ${m.wk[0].s.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' })}`} />
         {vol('propostas', 'Propostas enviadas', Send)}
         {vol('visitas', 'Visitas com pré-estudo', MapPin)}
         {vol('receb', 'Imóveis recebidos', Inbox)}
@@ -227,7 +318,7 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         <Painel className="lg:col-span-2" titulo={`Negócios novos em ${ano}`} nota={`${loc === 'Geral' ? 'Porto e Coimbra' : loc} · acumulado por semana`}
-          acao={<Badge tone={BADGE[sObj]}>{sObj === 'ok' ? 'Acima do ritmo' : sObj === 'warn' ? 'Ligeiramente atrás' : sObj === 'bad' ? 'Atrás do ritmo' : 'Sem meta'}</Badge>}>
+          acao={<Badge tone={BADGE[sObj]}>{!m.W ? 'Por começar' : sObj === 'ok' ? 'Dentro do ritmo' : sObj === 'warn' ? 'Ligeiramente atrás do ritmo' : sObj === 'bad' ? 'Atrás do ritmo' : 'Sem meta'}</Badge>}>
           <div className="relative h-64">
             <div className="absolute inset-0" style={{ background: 'repeating-linear-gradient(to top, rgb(var(--line)) 0 1px, transparent 1px 25%)' }} />
             <svg className="absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Negócios acumulados contra a meta">
@@ -235,7 +326,7 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
               {real.length > 0 && <polygon fill="rgb(var(--accent) / 0.18)" points={`${xy(0, 0)} ${real.map((v, k) => xy(k, v)).join(' ')} ${xy(real.length - 1, 0)}`} />}
               <polyline fill="none" stroke="rgb(var(--accent))" strokeWidth="3" vectorEffect="non-scaling-stroke" points={real.map((v, k) => xy(k, v)).join(' ')} />
             </svg>
-            {m.W < m.NW && (
+            {m.W > 0 && m.W < m.NW && (
               <div className="absolute top-0 bottom-0 border-l border-dashed border-ink-muted" style={{ left: `${((m.W - 0.5) / m.NW) * 100}%` }}>
                 <span className={`absolute top-0 text-caption text-ink-muted whitespace-nowrap ${m.W / m.NW > 0.75 ? 'right-1' : 'left-1'}`}>Hoje: {negHoje} de {nf(metaHoje, 1)}</span>
               </div>
@@ -254,19 +345,22 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
           {flY > 0 && linhaDiv('Flips', S('flip', doAno), flY)}
           <Trimestres plano={qPlano} porCidade={[0, 1, 2, 3].map(q => locs.map(c => `${c} ${PLANO_NEGOCIOS[c][q]}`).join(' · '))}
             realizado={[0, 1, 2, 3].map(q => { const l = ate(m.W - 1).filter(k => m.wk[k].q === q); return l.length ? S('neg', l) : null })}
-            atual={m.W ? m.wk[m.W - 1].q : 0} completo={m.W >= m.NW}
+            atual={m.W ? m.wk[m.W - 1].q : 0} completo={m.W >= m.NW} comecou={m.W > 0}
             selecionado={per === 'trimestre' ? m.wk[ks[0]].q : null} onTrimestre={onTrimestre} />
           <ul className="mt-3 border-t border-line text-ui">
             {loc === 'Geral' ? <>
               <li className="flex justify-between py-2 gap-2"><b className="text-ink">Meta ambiciosa ({META_AMBICIOSA.Geral})</b>{diasGatilho > 0 && <Badge tone="gray">decide-se em {diasGatilho} dias</Badge>}</li>
               <li className="flex justify-between py-2 border-t border-line"><span className="text-ink-muted">Consultores ativos</span><b className={consGeral >= GATILHO.consultores ? 'text-success' : 'text-warning'}>{consGeral} de {GATILHO.consultores}</b></li>
             </> : <>
-              <li className="flex justify-between py-2"><span className="text-ink-muted">Consultores ativos</span><b className="num">{m.consAtivos(loc, m.W - 1)} <span className="font-normal text-ink-muted">meta {CONSULTORES[loc][1]} em junho</span></b></li>
+              <li className="flex justify-between py-2"><span className="text-ink-muted">Consultores ativos</span><b className="num">{m.consAtivos(loc, kAgora)} <span className="font-normal text-ink-muted">meta {CONSULTORES[loc][1]} em junho</span></b></li>
               <li className="flex justify-between py-2 border-t border-line"><span className="text-ink-muted">Meta ambiciosa</span><b>{META_AMBICIOSA[loc]} negócios</b></li>
             </>}
           </ul>
         </Painel>
       </div>
+
+      <LucroLiquido ano={ano} linhas={linhasLL} objetivo={objetivoLL} esperado={esperadoLL} medio={medioLL} fase={m.W ? 'curso' : 'futuro'}
+        porCidade={loc === 'Geral' ? CIDADES.map(c => `${c} ${eur0(objetivoLucro(c))}`).join(' · ') : null} />
 
       <section aria-label="Departamentos" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {[
@@ -322,7 +416,7 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
         <Cartao compacto icon={KeyRound} label="Imóveis Off Market" valor={pc(rcP ? off / rcP : null)} extra={rcP ? `${off} de ${rcP}` : ''} r={rcP ? off / rcP / OFF_MARKET_MIN : null} sub="Meta 30% dos imóveis de consultores e parceiros" />
         <Cartao compacto icon={ShieldCheck} label="Dentro dos mínimos de ROI" valor={nP ? `${roiOk} de ${nP}` : '—'} s={nP ? (roiOk === nP ? 'ok' : 'bad') : 'na'}
           sub={nP ? `ROI ≥ 20% e anualizado ≥ 30%, após impostos${roiSem ? ` · ${roiSem} sem análise ativa` : ''}` : 'Sem negócios no período'} />
-        <Cartao compacto icon={CheckCircle2} label="Propostas aceites" valor={nf(av)} extra={curto ? 'no ano' : ''} r={at ? av / at : null} sub={`Meta ${curto ? 'até à data ' : ''}${nf(at, 1)}`} />
+        <Cartao compacto icon={CheckCircle2} label="Propostas aceites" fase={curto ? (m.W ? 'curso' : 'futuro') : fase} valor={nf(av)} extra={curto ? 'no ano' : ''} r={at ? av / at : null} sub={m.W ? `Meta ${curto ? 'até hoje ' : ''}${nf(at, 1)}` : `Meta do ano ${nf(locs.reduce((s, c) => s + METAS_ANUAIS[c].aceites, 0))}`} />
         <Cartao compacto icon={PhoneCall} label="Primeiro contacto em 1 dia útil" valor={pcN ? pc(pcIn / pcN) : '—'} extra={pcN ? `${pcIn} de ${pcN}` : ''} r={pcN ? pcIn / pcN / PRAZOS.cumprimento : null} sub={`Meta 90% · mediana ${nf(mediana(LIST('pcDias', ks)), 1)} dias`} />
         <Cartao compacto icon={FileText} label="Proposta em 10 dias úteis" valor={pr ? pc(dpIn / pr) : '—'} extra={pr ? `${dpIn} de ${pr}` : ''} r={pr ? dpIn / pr / PRAZOS.cumprimento : null} sub={`Meta 90% · mediana ${nf(mediana(LIST('dpDias', ks)))} dias`} />
         <Cartao compacto icon={FileCheck} label="Aceite em 15 dias úteis" valor={ac ? pc(daIn / ac) : '—'} extra={ac ? `${daIn} de ${ac}` : ''} r={ac ? daIn / ac / PRAZOS.cumprimento : null} sub={ac ? `Meta 90% · mediana ${nf(mediana(LIST('daDias', ks)))} dias` : 'Sem propostas aceites no período'} />
