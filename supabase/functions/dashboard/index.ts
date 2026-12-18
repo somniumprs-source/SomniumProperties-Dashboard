@@ -1377,7 +1377,7 @@ app.get("/comercial/objetivos", endpointCache(60000), async (c: any) => {
 app.get("/comercial/dashboard", endpointCache(120000), async (c: any) => {
   try {
     const pq = c.req.query("periodo");
-    const periodo = ["semana", "mes", "trimestre", "ano"].includes(pq) ? pq : "mes";
+    const periodo = ["semana", "mes", "trimestre", "semestre", "ano"].includes(pq) ? pq : "mes";
     const regiao = c.req.header("x-regiao") || undefined;
 
     const [imoveisRaw, investidoresRaw, consultores, negocios, despesas, ci, ii, pi, fasesRes, analisesRes, historicoRes, tarefasRes, bloqueiosRes, analisesAtivasRes, custoRes, despesasProjetoRes] = await Promise.all([
@@ -1418,13 +1418,24 @@ app.get("/comercial/dashboard", endpointCache(120000), async (c: any) => {
       }
       if (p === "mes") return [new Date(Y, MM + off, 1), new Date(Y, MM + off + 1, 0, 23, 59, 59, 999)];
       if (p === "trimestre") { const q = Math.floor(MM / 3) + off; return [new Date(Y, q * 3, 1), new Date(Y, q * 3 + 3, 0, 23, 59, 59, 999)]; }
+      if (p === "semestre") { const h = Math.floor(MM / 6) + off; return [new Date(Y, h * 6, 1), new Date(Y, h * 6 + 6, 0, 23, 59, 59, 999)]; }
       return [new Date(Y + off, 0, 1), new Date(Y + off, 11, 31, 23, 59, 59, 999)];
     }
-    const [start, end] = range(periodo, 0);
-    const [prevStart, prevFim] = range(periodo, -1);
-    // Comparação justa: o período atual ainda vai a meio, por isso o anterior
-    // conta só o mesmo número de dias (ex.: 1–19 set. contra 1–19 out.).
-    const prevEnd = new Date(Math.min(prevFim.getTime(), prevStart.getTime() + (now.getTime() - start.getTime())));
+    // Intervalo exato do filtro do topo do Dashboard (?de=&ate=, semanas ISO);
+    // sem ele, o período corrente. O anterior tem a mesma duração, logo antes.
+    const dataQ = (v: string | undefined) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+    const deQ = dataQ(c.req.query("de")), ateQ = dataQ(c.req.query("ate"));
+    let start: Date, end: Date, prevStart: Date, prevFim: Date;
+    if (deQ && ateQ && ateQ >= deQ && ateQ.getTime() - deQ.getTime() <= 400 * 86400000) {
+      start = deQ; end = new Date(ateQ.getFullYear(), ateQ.getMonth(), ateQ.getDate(), 23, 59, 59, 999);
+      prevFim = new Date(start.getTime() - 1); prevStart = new Date(start.getTime() - (end.getTime() - start.getTime()) - 1);
+    } else {
+      [start, end] = range(periodo, 0);
+      [prevStart, prevFim] = range(periodo, -1);
+    }
+    // Comparação justa: se o período ainda vai a meio, o anterior conta só o
+    // mesmo número de dias (ex.: 1–19 set. contra 1–19 out.).
+    const prevEnd = new Date(Math.min(prevFim.getTime(), prevStart.getTime() + (Math.min(now.getTime(), end.getTime()) - start.getTime())));
     const diasPeriodo = Math.max(1, (end as any - (start as any)) / 86400000);
     const mesesPeriodo = diasPeriodo / 30.44;
     const fatorAnual = 365 / diasPeriodo;

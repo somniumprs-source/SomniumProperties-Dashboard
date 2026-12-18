@@ -6,6 +6,7 @@ import { Subdivisoes, Bloco, Numeros, PrecisaAcao, fmtNum, fmtData } from './_sh
 import { Indicador, PorMedir } from './Indicador.jsx'
 
 // Departamento de Obras: cada projeto no seu cartão, prazos e bloqueios à parte.
+// Mesma ordem dos outros departamentos: números, detalhe e, no fim, o que precisa de ação.
 const SUBDIVISOES = [
   { key: 'projetos', label: 'Projetos',           icon: Construction },
   { key: 'prazos',   label: 'Prazos e bloqueios', icon: CalendarClock },
@@ -56,17 +57,8 @@ export function ObrasDashboard({ data: d }) {
   return (
     <div className="flex flex-col gap-5">
       <Subdivisoes items={SUBDIVISOES} value={sub} onChange={setSub} />
-      <PrecisaAcao itens={[
-        { valor: f?.atrasadas, texto: 'fases em atraso', para: '/projectos' },
-        { valor: bl?.prazosVencidos, texto: 'prazos contratuais ultrapassados', para: '/projectos' },
-      ]} />
 
       {sub === 'projetos' && <>
-        <Bloco titulo="Projetos" nota="situação atual">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {o?.projetos?.map(p => <CartaoProjeto key={p.id} p={p} bloqueios={bl} custo={o?.custoFinal?.find(c => c.id === p.id)} />)}
-          </div>
-        </Bloco>
         <Bloco titulo="Situação atual">
           <Numeros>
             <Indicador id="G46" value={fmtNum(o?.negociosAtivos)} />
@@ -78,6 +70,11 @@ export function ObrasDashboard({ data: d }) {
                 sub={o.custoFinal.length ? `orçamento ${EUR(orc)} · ${o.custoFinal.length} ${o.custoFinal.length === 1 ? 'projeto' : 'projetos'}` : 'sem projetos com análise final'} />
             })()}
           </Numeros>
+        </Bloco>
+        <Bloco titulo="Projetos" nota="situação atual">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {o?.projetos?.map(p => <CartaoProjeto key={p.id} p={p} bloqueios={bl} custo={o?.custoFinal?.find(c => c.id === p.id)} />)}
+          </div>
         </Bloco>
       </>}
 
@@ -112,6 +109,11 @@ export function ObrasDashboard({ data: d }) {
           </Bloco>
         )}
       </>}
+
+      <PrecisaAcao itens={[
+        { valor: f?.atrasadas, texto: 'fases em atraso', para: '/projectos' },
+        { valor: bl?.prazosVencidos, texto: 'prazos contratuais ultrapassados', para: '/projectos' },
+      ]} />
 
       <PorMedir ids={POR_MEDIR.obras[sub]} />
     </div>

@@ -1,24 +1,22 @@
-// Separador «Objetivos 2027» do Dashboard: objetivo do ano, OKR-1 do PRC-1 e
-// KPI de suporte, por cidade (seletor de região do cabeçalho) e por período.
+// Separador «Visão geral» do Dashboard (topo da escada): objetivo do ano, OKR-1
+// do PRC-1, KPI de suporte e um indicador por departamento. Ano, período e
+// cidade vêm do filtro do topo e do cabeçalho, comuns a todos os separadores.
 // Desenho validado na página de teste a 18/12/2026.
 import { useEffect, useMemo, useState } from 'react'
 import {
   Handshake, Send, MapPin, Inbox, KeyRound, ShieldCheck, CheckCircle2, PhoneCall, FileText, FileCheck,
-  ChevronLeft, ChevronRight, AlertTriangle, ArrowUpRight, ArrowDownRight, ArrowRight,
+  AlertTriangle, ArrowUpRight, ArrowDownRight, ArrowRight, Construction, Wallet, ChevronRight,
 } from 'lucide-react'
+import { EUR } from '../../constants.js'
 import { Tabs } from '../ui/Tabs.jsx'
 import { Badge } from '../ui/Badge.jsx'
 import { apiFetch } from '../../lib/api.js'
 import {
-  ANO_OBJETIVOS, CIDADES, NEGOCIOS_ANO, PLANO_NEGOCIOS, META_AMBICIOSA, GATILHO, CONSULTORES, CHAMADAS_SEMANA,
+  CIDADES, NEGOCIOS_ANO, PLANO_NEGOCIOS, META_AMBICIOSA, GATILHO, CONSULTORES, CHAMADAS_SEMANA,
   IMOVEIS_POR_CONSULTOR_SEMANA, CONVERSAO, OFF_MARKET_MIN, PRAZOS,
 } from '../../lib/metas2027.js'
-import { construir, periodos, mediana } from '../../lib/objetivos2027.js'
+import { construir, mediana } from '../../lib/objetivos2027.js'
 
-const PERIODOS = [
-  { key: 'semana', label: 'Semana' }, { key: 'mes', label: 'Mês' }, { key: 'trimestre', label: 'Trimestre' },
-  { key: 'semestre', label: 'Semestre' }, { key: 'ano', label: 'Ano' },
-]
 const METRICAS = [{ key: 'receb', label: 'Imóveis' }, { key: 'visitas', label: 'Visitas' }, { key: 'propostas', label: 'Propostas' }]
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
@@ -80,15 +78,10 @@ function Painel({ titulo, nota, acao, children, className = '' }) {
   )
 }
 
-export function ObjetivosDashboard({ regiao, alertas }) {
+export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P, departamentos, onDepartamento }) {
   const loc = regiao === 'AMP' ? 'Porto' : regiao === 'Coimbra' ? 'Coimbra' : 'Geral'
-  const anoAtual = new Date().getFullYear()
-  const anos = anoAtual < ANO_OBJETIVOS ? [ANO_OBJETIVOS, anoAtual] : [ANO_OBJETIVOS]
-  const [ano, setAno] = useState(ANO_OBJETIVOS)
   const [raw, setRaw] = useState(null)
   const [erro, setErro] = useState(null)
-  const [per, setPer] = useState('semana')
-  const [idx, setIdx] = useState({})
   const [met, setMet] = useState('visitas')
 
   useEffect(() => {
@@ -103,25 +96,9 @@ export function ObjetivosDashboard({ regiao, alertas }) {
   const m = useMemo(() => (raw ? construir(raw, ano) : null), [raw, ano])
   if (erro) return <p className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-2 text-sm text-ink">Não foi possível ler os dados dos objetivos ({erro}).</p>
   if (!m) return <p className="text-sm text-ink-muted">A carregar os objetivos…</p>
+  if (!m.W || !P) return null
 
-  const seletorAno = anos.length > 1 && (
-    <Tabs variant="segmented" size="sm" value={ano} onChange={setAno}
-      items={anos.map(a => ({ key: a, label: a === ANO_OBJETIVOS ? String(a) : `${a} (teste)` }))} />
-  )
-  if (!m.W) {
-    return (
-      <div className="flex flex-col gap-4">
-        {seletorAno}
-        <p className="rounded-xl border border-line bg-surface-raised px-4 py-6 text-sm text-ink-muted text-center">
-          O ano de {ano} começa a {m.wk[0].s.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' })}. Até lá, escolhe {anoAtual} (teste) para ver os dados reais deste ano contra as metas de {ANO_OBJETIVOS}.
-        </p>
-      </div>
-    )
-  }
-
-  const ps = periodos(m, per)
-  const i = Math.min(Math.max(idx[per] ?? ps.length - 1, 0), ps.length - 1)
-  const P = ps[i], ks = P.ks, fim = ks[ks.length - 1]
+  const ks = P.ks, fim = ks[ks.length - 1]
   const curto = per === 'semana' || per === 'mes'
   const ate = n => Array.from({ length: n + 1 }, (_, k) => k)
   const locs = loc === 'Geral' ? CIDADES : [loc]
@@ -183,6 +160,7 @@ export function ObjetivosDashboard({ regiao, alertas }) {
   const consGeral = CIDADES.reduce((s, c) => s + m.consAtivos(c, m.W - 1), 0)
   const diasGatilho = Math.ceil((new Date(GATILHO.data) - new Date()) / 86400000)
   const parados = alertas?.imoveisParados || 0
+  const dash = departamentos?.dash
 
   const linhaDiv = (nome, v, t) => (
     <div key={nome} className="mb-2.5">
@@ -194,18 +172,6 @@ export function ObjetivosDashboard({ regiao, alertas }) {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      <div className="flex flex-wrap items-center gap-3">
-        {seletorAno}
-        <Tabs variant="segmented" size="sm" items={PERIODOS} value={per} onChange={setPer} className="max-w-full overflow-x-auto" />
-        <div className="flex items-center gap-2 ml-auto">
-          <button type="button" aria-label="Período anterior" disabled={i === 0} onClick={() => setIdx({ ...idx, [per]: i - 1 })}
-            className="w-9 h-9 rounded-lg border border-line bg-surface-raised inline-flex items-center justify-center disabled:opacity-35 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"><ChevronLeft className="w-4 h-4" /></button>
-          <div className="min-w-[150px] text-center leading-tight"><p className="text-ui font-semibold text-ink">{P.lab}</p><p className="text-caption text-ink-muted">{P.sub}</p></div>
-          <button type="button" aria-label="Período seguinte" disabled={i === ps.length - 1} onClick={() => setIdx({ ...idx, [per]: i + 1 })}
-            className="w-9 h-9 rounded-lg border border-line bg-surface-raised inline-flex items-center justify-center disabled:opacity-35 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"><ChevronRight className="w-4 h-4" /></button>
-        </div>
-      </div>
-
       {parados > 0 && (
         <div role="alert" className="flex items-center gap-2.5 rounded-xl border border-danger/30 bg-danger/10 px-4 py-2.5 text-sm font-medium text-danger">
           <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -270,6 +236,28 @@ export function ObjetivosDashboard({ regiao, alertas }) {
           </ul>
         </Painel>
       </div>
+
+      <section aria-label="Departamentos" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {[
+          { key: 'comercial', icon: Handshake, nome: 'Departamento Comercial', label: 'Pipeline ponderado', valor: dash ? EUR(dash.pipelinePonderado) : '—' },
+          { key: 'obras', icon: Construction, nome: 'Departamento de Obras', label: 'Projetos ativos', valor: dash?.obras ? nf(dash.obras.negociosAtivos) : '—' },
+          { key: 'financeiro', icon: Wallet, nome: 'Departamento Financeiro', label: 'Lucro realizado', valor: departamentos?.finKpis ? EUR(departamentos.finKpis.lucroRealTotal) : '—' },
+        ].map(({ key, icon: Icon, nome, label, valor }) => {
+          const n = departamentos?.abas?.find(t => t.key === key)?.count || 0
+          return (
+            <button key={key} type="button" onClick={() => onDepartamento?.(key)}
+              className="group text-left rounded-xl border border-line bg-surface-raised p-4 flex items-start gap-3 hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-accent/10 text-accent"><Icon className="w-4 h-4" aria-hidden="true" /></div>
+              <div className="min-w-0 flex-1">
+                <p className="text-overline uppercase font-medium text-ink-muted">{nome}</p>
+                <p className="font-display text-xl font-medium num leading-tight text-ink">{valor}</p>
+                <p className="text-caption text-ink-muted mt-1">{label} · <span className={n ? 'text-danger font-medium' : ''}>{n ? `${n} a precisar de ação` : 'nada a precisar de ação'}</span></p>
+              </div>
+              <ChevronRight className="w-4 h-4 text-ink-muted group-hover:text-accent self-center" aria-hidden="true" />
+            </button>
+          )
+        })}
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <Painel titulo="Funil de aquisição" nota="Imóveis por fase e conversão para a fase seguinte" acao={<Badge tone="gray">{curto ? 'Últimos 90 dias' : P.lab}</Badge>}>

@@ -45,12 +45,20 @@ export function semanasDoAno(ano) {
   return wk
 }
 
-export function construir(raw, ano, hoje = new Date()) {
+// Calendário do filtro de período do Dashboard: semanas ISO do ano e quantas
+// já começaram. Serve a Visão geral e os departamentos, para todos os
+// separadores contarem exatamente os mesmos dias.
+export function calendario(ano, hoje = new Date()) {
   const wk = semanasDoAno(ano), NW = wk.length
   const ini = wk[0].s.getTime()
   const semana = d => { if (!d) return -1; const k = Math.floor((soDia(d).getTime() - ini) / (7 * DIA)); return k >= 0 && k < NW ? k : -1 }
   const kHoje = semana(hoje)
   const W = hoje < wk[0].s ? 0 : kHoje < 0 ? NW : kHoje + 1 // semanas já começadas
+  return { ano, wk, NW, W, semana }
+}
+
+export function construir(raw, ano, hoje = new Date()) {
+  const { wk, NW, W, semana } = calendario(ano, hoje)
   const nQ = [0, 0, 0, 0]; wk.forEach(w => nQ[w.q]++)
   const cidadeDe = regiao => (regiao === REGIAO_CIDADE.Porto ? 'Porto' : regiao === REGIAO_CIDADE.Coimbra ? 'Coimbra' : null)
 
@@ -142,9 +150,9 @@ export function construir(raw, ano, hoje = new Date()) {
   return { ano, wk, NW, W, D, motivos, negocios, consAtivos, tw, tn, consT, nQ }
 }
 
-const intervalo = (a, b) => a.getMonth() === b.getMonth()
+const intervalo = (a, b) => a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()
   ? `${a.getDate()} a ${b.getDate()} de ${MES[a.getMonth()]}`
-  : `${a.getDate()} de ${MES[a.getMonth()]} a ${b.getDate()} de ${MES[b.getMonth()]}`
+  : `${a.getDate()} de ${MES[a.getMonth()]}${a.getFullYear() !== b.getFullYear() ? ` de ${a.getFullYear()}` : ''} a ${b.getDate()} de ${MES[b.getMonth()]}${a.getFullYear() !== b.getFullYear() ? ` de ${b.getFullYear()}` : ''}`
 const cap = s => s[0].toUpperCase() + s.slice(1)
 
 // Períodos navegáveis, só até à semana atual. `ks` = índices das semanas.
@@ -153,23 +161,30 @@ export function periodos(m, tipo) {
   if (!W) return []
   const ks = f => { const r = []; for (let k = 0; k < W; k++) if (f(wk[k], k)) r.push(k); return r }
   const emCurso = lista => lista.includes(W - 1) && W < m.NW
-  const sub = (lista, completo) => (emCurso(lista) ? 'em curso' : completo)
-  if (tipo === 'semana') return ks(() => true).map(k => ({ ks: [k], lab: `Semana ${k + 1}`, sub: intervalo(wk[k].s, wk[k].e) }))
+  // `de` e `ate` são as datas que os departamentos pedem ao servidor; o texto
+  // por baixo do período mostra sempre os dias exatos que entram na conta.
+  const p = (l, lab) => {
+    const de = wk[l[0]].s, ate = wk[l[l.length - 1]].e
+    return { ks: l, lab, de, ate, sub: `${intervalo(de, ate)}${emCurso(l) ? ' · em curso' : ''}` }
+  }
+  if (tipo === 'semana') return ks(() => true).map(k => p([k], `Semana ${k + 1}`))
   if (tipo === 'mes') {
     const meses = [...new Set(ks(() => true).map(k => wk[k].m))]
-    return meses.map(mm => { const l = ks(w => w.m === mm); return { ks: l, lab: `${cap(MES[mm])} de ${ano}`, sub: sub(l, 'mês completo') } })
+    return meses.map(mm => p(ks(w => w.m === mm), `${cap(MES[mm])} de ${ano}`))
   }
   if (tipo === 'trimestre') {
     const qs = [...new Set(ks(() => true).map(k => wk[k].q))]
-    return qs.map(q => { const l = ks(w => w.q === q); return { ks: l, lab: `${q + 1}.º trimestre`, sub: sub(l, 'completo') } })
+    return qs.map(q => p(ks(w => w.q === q), `${q + 1}.º trimestre`))
   }
   if (tipo === 'semestre') {
     const ss = [...new Set(ks(() => true).map(k => (wk[k].q < 2 ? 0 : 1)))]
-    return ss.map(s => { const l = ks(w => (w.q < 2 ? 0 : 1) === s); return { ks: l, lab: `${s + 1}.º semestre`, sub: sub(l, 'completo') } })
+    return ss.map(s => p(ks(w => (w.q < 2 ? 0 : 1) === s), `${s + 1}.º semestre`))
   }
-  const l = ks(() => true)
-  return [{ ks: l, lab: `Ano de ${ano}`, sub: emCurso(l) ? 'até hoje' : 'completo' }]
+  return [p(ks(() => true), `Ano de ${ano}`)]
 }
+
+// Data local em 'AAAA-MM-DD', para os parâmetros ?de=&ate= do servidor.
+export const dataISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 export function mediana(v) {
   if (!v.length) return null

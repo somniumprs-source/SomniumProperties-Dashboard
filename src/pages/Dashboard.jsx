@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { BookOpen, Construction, Handshake, Target, Wallet } from 'lucide-react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { BookOpen, Construction, Handshake, LayoutGrid, Wallet } from 'lucide-react'
 import { Header } from '../components/layout/Header.jsx'
 import { ErrorState } from '../components/ui/ErrorState.jsx'
 import { ComercialDashboard } from '../components/dashboard/ComercialDashboard.jsx'
@@ -13,11 +13,15 @@ import { KPISkeleton } from '../components/ui/Skeleton.jsx'
 import { Tabs } from '../components/ui/Tabs.jsx'
 import { apiFetch } from '../lib/api.js'
 import { RegiaoToggle } from '../components/RegiaoBadge.jsx'
+import { FiltroPeriodo } from '../components/dashboard/FiltroPeriodo.jsx'
+import { ANO_OBJETIVOS } from '../lib/metas2027.js'
+import { calendario, periodos, dataISO } from '../lib/objetivos2027.js'
 
-// As abas têm os mesmos nomes dos departamentos no menu (navConfig.js).
-// «Objetivos 2027» abre primeiro: tudo o resto existe para servir o objetivo do ano.
+// Escada do Dashboard: o filtro do topo (ano, período e, no cabeçalho, a
+// cidade) vale para todos os separadores; a Visão geral abre primeiro e cada
+// departamento tem os mesmos nomes do menu (navConfig.js).
 const DEPT_TABS = [
-  { key: 'objetivos',  label: 'Objetivos 2027',            icon: Target },
+  { key: 'objetivos',  label: 'Visão geral',               icon: LayoutGrid },
   { key: 'comercial',  label: 'Departamento Comercial',    icon: Handshake },
   { key: 'obras',      label: 'Departamento de Obras',     icon: Construction },
   { key: 'financeiro', label: 'Departamento Financeiro',   icon: Wallet },
@@ -55,7 +59,20 @@ const NOMES_BLOCO = { dash: 'Comercial e Financeiro', analises: 'Análises de re
 
 export function Dashboard() {
   const [dept, setDept] = useState('objetivos')
-  const [periodo, setPeriodo] = useState('mes')
+  // Filtro do topo. Antes de 2027 abre no ano corrente, em teste contra as
+  // metas de 2027; a partir daí, nos anos com objetivos até ao corrente.
+  const anoAtual = new Date().getFullYear()
+  const listaAnos = anoAtual < ANO_OBJETIVOS ? [ANO_OBJETIVOS, anoAtual] : Array.from({ length: anoAtual - ANO_OBJETIVOS + 1 }, (_, k) => anoAtual - k)
+  const anos = listaAnos.map(a => ({ key: a, label: a < ANO_OBJETIVOS ? `${a} (teste)` : String(a) }))
+  const [ano, setAno] = useState(anoAtual)
+  const [periodo, setPeriodo] = useState('semana')
+  const [indices, setIndices] = useState({})
+  const cal = useMemo(() => calendario(ano), [ano])
+  const lista = useMemo(() => periodos(cal, periodo), [cal, periodo])
+  const iPer = lista.length ? Math.min(Math.max(indices[`${ano}:${periodo}`] ?? lista.length - 1, 0), lista.length - 1) : -1
+  const P = lista[iPer] || null
+  const irPara = (i) => setIndices(x => ({ ...x, [`${ano}:${periodo}`]: i }))
+  const de = P ? dataISO(P.de) : '', ate = P ? dataISO(P.ate) : ''
   const [dashData, setDashData] = useState(null)
   const [regiao, setRegiaoState] = useState(() => readRegiaoFromStorage())
   const setRegiao = (r) => {
@@ -73,7 +90,7 @@ export function Dashboard() {
   const pedidosRef = useRef({})
 
   const lerDash = useCallback((fresco) => lerBloco(pedidosRef, 'dash',
-    `/api/comercial/dashboard?periodo=${periodo}${fresco ? `&_t=${Date.now()}` : ''}`, { regiao }, setDashData, setBlocos), [periodo, regiao])
+    `/api/comercial/dashboard?periodo=${periodo}${de ? `&de=${de}&ate=${ate}` : ''}${fresco ? `&_t=${Date.now()}` : ''}`, { regiao }, setDashData, setBlocos), [periodo, de, ate, regiao])
   const lerSecundarios = useCallback(() => Promise.all([
     lerBloco(pedidosRef, 'pulse', '/api/weekly-pulse', { regiao }, setPulse, setBlocos),
     lerBloco(pedidosRef, 'analises', '/api/crm/analises-kpis', {}, setAnalises, setBlocos),
@@ -163,6 +180,10 @@ export function Dashboard() {
             os números antigos ficam visíveis sem flash. */}
         {loading && !error && !dashData && !kpis && <KPISkeleton count={8} />}
 
+        <FiltroPeriodo anos={anos} ano={ano} onAno={setAno} tipo={periodo} onTipo={setPeriodo} periodo={P}
+          temAnterior={iPer > 0} temSeguinte={iPer >= 0 && iPer < lista.length - 1}
+          onAnterior={() => irPara(iPer - 1)} onSeguinte={() => irPara(iPer + 1)} />
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Tabs variant="underline" items={abas} value={dept} onChange={setDept} className="max-w-full" />
           <button
@@ -175,10 +196,17 @@ export function Dashboard() {
           </button>
         </div>
 
-        {dept === 'objetivos' && <ObjetivosDashboard regiao={regiao} alertas={alertas} />}
-        {dept === 'comercial' && <ComercialDashboard data={dashData} comKpis={comKpis} alertas={alertas} periodo={periodo} onPeriodo={setPeriodo} />}
-        {dept === 'obras' && <ObrasDashboard data={dashData} />}
-        {dept === 'financeiro' && <FinanceiroDashboard data={dashData} finKpis={finKpis} analises={analises} periodo={periodo} onPeriodo={setPeriodo} />}
+        {!P && dept !== 'glossario' ? (
+          <p className="rounded-xl border border-line bg-surface-raised px-4 py-6 text-sm text-ink-muted text-center">
+            O ano de {ano} começa a {cal.wk[0].s.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' })}. Até lá, escolhe {anoAtual} (teste) para ver os dados reais deste ano contra as metas de {ANO_OBJETIVOS}.
+          </p>
+        ) : <>
+          {dept === 'objetivos' && <ObjetivosDashboard regiao={regiao} alertas={alertas} ano={ano} tipo={periodo} periodo={P}
+            departamentos={{ dash: dashData, finKpis, abas }} onDepartamento={setDept} />}
+          {dept === 'comercial' && <ComercialDashboard data={dashData} comKpis={comKpis} alertas={alertas} />}
+          {dept === 'obras' && <ObrasDashboard data={dashData} />}
+          {dept === 'financeiro' && <FinanceiroDashboard data={dashData} finKpis={finKpis} analises={analises} />}
+        </>}
         {dept === 'glossario' && <Glossario />}
 
       </div>

@@ -5,22 +5,22 @@ import { POR_MEDIR } from '../../lib/catalogoMetricas.js'
 import { PainelRedeConsultores } from '../crm/RedeConsultores.jsx'
 import { Subdivisoes, Bloco, Numeros, PrecisaAcao, RankList, fmtNum, pctOuNulo, numOuNulo } from './_shared.jsx'
 import { Indicador, PorMedir } from './Indicador.jsx'
-import { PeriodSelector } from './PeriodSelector.jsx'
 import { FunilLanding } from './FunilLanding.jsx'
 import { FunilSop23 } from './FunilSop23.jsx'
 import { CapitalDisciplina } from './CapitalDisciplina.jsx'
 
 // Departamento Comercial: as três entidades que gere, cada uma na sua vista.
+// Ordem comum a todos os departamentos: resultado no período, o que o explica,
+// controlo e, no fim, o que precisa de ação. O período vem do filtro do topo.
 const SUBDIVISOES = [
   { key: 'imoveis',      label: 'Imóveis',      icon: Building2 },
   { key: 'investidores', label: 'Investidores', icon: Users },
   { key: 'consultores',  label: 'Consultores',  icon: Handshake },
 ]
 
-export function ComercialDashboard({ data: d, comKpis, alertas, periodo, onPeriodo }) {
+export function ComercialDashboard({ data: d, comKpis, alertas }) {
   const [sub, setSub] = useState('imoveis')
   const fn = d?.funil, ve = d?.velocidade, ca = d?.capital, at = d?.atividade, co = d?.consultores
-  const seletor = <PeriodSelector value={periodo} onChange={onPeriodo} />
   const notaPeriodo = d?.intervalo ? `${d.intervalo.de} a ${d.intervalo.ate}` : undefined
 
   return (
@@ -28,19 +28,7 @@ export function ComercialDashboard({ data: d, comKpis, alertas, periodo, onPerio
       <Subdivisoes items={SUBDIVISOES} value={sub} onChange={setSub} />
 
       {sub === 'imoveis' && <>
-        <PrecisaAcao itens={[
-          { valor: fn?.backlogPorContactar, texto: 'imóveis por contactar', para: '/crm' },
-          { valor: alertas?.imoveisParados, texto: 'imóveis parados há mais de 7 dias', para: '/crm' },
-        ]} />
-        <Bloco titulo="Situação atual">
-          <Numeros>
-            <Indicador id="G06" value={fmtNum(fn?.backlogPorContactar)} tone={fn?.backlogPorContactar ? 'amber' : 'green'} />
-            <Indicador id="C11" value={numOuNulo(fn?.diasNaFase?.mediana)} sub={fn?.diasNaFase ? `mediana de ${fn.diasNaFase.amostra} imóveis` : undefined} tone="amber" />
-            <Indicador id="G14" value={d ? EUR(d.pipelinePonderado) : null} sub="probabilidades estimadas" />
-            <Indicador id="G12" value={numOuNulo(ve?.diasAteFechar)} tone="blue" />
-          </Numeros>
-        </Bloco>
-        <Bloco titulo="Atividade no período" nota={notaPeriodo} acao={seletor}>
+        <Bloco titulo="Atividade no período" nota={notaPeriodo}>
           <Numeros>
             <Indicador id="G01" value={fmtNum(fn?.atividade?.adicionados?.valor)} delta={fn?.atividade?.adicionados?.delta} />
             <Indicador id="G02" value={fmtNum(fn?.atividade?.chamadas?.valor)} delta={fn?.atividade?.chamadas?.delta}
@@ -60,6 +48,19 @@ export function ComercialDashboard({ data: d, comKpis, alertas, periodo, onPerio
             <Indicador id="G10" value={pctOuNulo(d?.economia?.descontoMedio)} tone="amber" />
           </Numeros>
         </Bloco>
+        {fn?.origem?.length > 0 && (
+          <Bloco titulo="Origem dos imóveis adicionados no período">
+            <Barras linhas={fn.origem.map((o) => ({ nome: o.origem, total: o.total }))} />
+          </Bloco>
+        )}
+        <Bloco titulo="Situação atual">
+          <Numeros>
+            <Indicador id="G06" value={fmtNum(fn?.backlogPorContactar)} tone={fn?.backlogPorContactar ? 'amber' : 'green'} />
+            <Indicador id="C11" value={numOuNulo(fn?.diasNaFase?.mediana)} sub={fn?.diasNaFase ? `mediana de ${fn.diasNaFase.amostra} imóveis` : undefined} tone="amber" />
+            <Indicador id="G14" value={d ? EUR(d.pipelinePonderado) : null} sub="probabilidades estimadas" />
+            <Indicador id="G12" value={numOuNulo(ve?.diasAteFechar)} tone="blue" />
+          </Numeros>
+        </Bloco>
         <Bloco titulo="Contacto, prazos e fecho no período" nota={notaPeriodo}>
           <Numeros>
             <Indicador id="C01" value={pctOuNulo(fn?.contactoEfetivo?.pct)} tone="indigo"
@@ -71,11 +72,10 @@ export function ComercialDashboard({ data: d, comKpis, alertas, periodo, onPerio
               sub={co?.lucroPorFonte?.[0] ? EUR(co.lucroPorFonte[0].lucro) : undefined} />
           </Numeros>
         </Bloco>
-        {fn?.origem?.length > 0 && (
-          <Bloco titulo="Origem dos imóveis adicionados no período">
-            <Barras linhas={fn.origem.map((o) => ({ nome: o.origem, total: o.total }))} />
-          </Bloco>
-        )}
+        <PrecisaAcao itens={[
+          { valor: fn?.backlogPorContactar, texto: 'imóveis por contactar', para: '/crm' },
+          { valor: alertas?.imoveisParados, texto: 'imóveis parados há mais de 7 dias', para: '/crm' },
+        ]} />
         {fn?.motivosPerda?.perdas > 0 && (
           <Bloco titulo="Motivos de perda" nota={`C15 · ${fn.motivosPerda.comMotivo} de ${fn.motivosPerda.perdas} perdas com motivo`}>
             <Barras linhas={fn.motivosPerda.motivos.map((m) => ({ nome: m.motivo, total: m.total }))} />
@@ -84,13 +84,19 @@ export function ComercialDashboard({ data: d, comKpis, alertas, periodo, onPerio
       </>}
 
       {sub === 'investidores' && <>
-        <PrecisaAcao itens={[
-          { valor: alertas?.classesPorValidar24h, texto: 'classes de investidor por validar há mais de 24 horas (SOP 23)', para: '/crm', destaque: true, detalhe: alertas?.porValidar?.map(i => `${i.nome} (${i.proposta}, proposta por ${i.proposta_por || 'IA'})`).join(' · ') },
-          { valor: alertas?.apresentacoesADesmarcar, texto: 'apresentações de negócio a desmarcar: investidor validado em C ou D', para: '/crm', destaque: true, detalhe: alertas?.desmarcar?.map(i => `${i.nome} (${i.classe}${i.conduzida_por ? `, ${i.conduzida_por}` : ''})`).join(' · ') },
-          { valor: alertas?.investSemContacto, texto: 'investidores sem contacto há mais de 14 dias', para: '/crm' },
-        ]} />
+        <Bloco titulo="Atividade no período" nota={notaPeriodo}>
+          <Numeros>
+            <Indicador id="G54" value={fmtNum(at?.coldCalls?.valor)} delta={at?.coldCalls?.delta} tone="indigo" />
+            <Indicador id="G55" value={at?.melhorHoraAtendimento ? `${at.melhorHoraAtendimento.hora}h-${at.melhorHoraAtendimento.hora + 1}h` : null} tone="green"
+              sub={at?.melhorHoraAtendimento ? `${at.melhorHoraAtendimento.taxa}% atendidas (${at.melhorHoraAtendimento.atendidas} de ${at.melhorHoraAtendimento.total})` : "menos de 3 chamadas por hora"} />
+            <Indicador id="G15" value={fmtNum(at?.discoveryCalls?.valor)} delta={at?.discoveryCalls?.delta} tone="indigo" />
+            <Indicador id="G16" value={fmtNum(at?.followUpCalls?.valor)} delta={at?.followUpCalls?.delta} tone="indigo" />
+            <Indicador id="G17" value={fmtNum(at?.novosInvestidores)} delta={at?.deltas?.novosInvestidores} />
+            <Indicador id="G20" value={pctOuNulo(ca?.saidaInvestidores)} tone={ca?.saidaInvestidores > 0 ? 'red' : 'green'} />
+          </Numeros>
+        </Bloco>
         <FunilSop23 />
-        <CapitalDisciplina />
+        <FunilLanding dados={d?.landing} nota={notaPeriodo} />
         <Bloco titulo="Situação atual">
           <Numeros>
             <Indicador id="I10" value={ca?.parceria ? `${ca.parceria.porEstado} / ${ca.parceria.comAporte}` : null} sub="por estado / com capital" tone="green" />
@@ -102,22 +108,22 @@ export function ComercialDashboard({ data: d, comKpis, alertas, periodo, onPerio
               sub={ca?.confirmado ? (ca.confirmado.confirmacoes ? `${ca.confirmado.validas} de ${ca.confirmado.confirmacoes} confirmações válidas` : 'sem confirmações registadas') : undefined} />
           </Numeros>
         </Bloco>
-        <Bloco titulo="Atividade no período" nota={notaPeriodo} acao={seletor}>
-          <Numeros>
-            <Indicador id="G54" value={fmtNum(at?.coldCalls?.valor)} delta={at?.coldCalls?.delta} tone="indigo" />
-            <Indicador id="G55" value={at?.melhorHoraAtendimento ? `${at.melhorHoraAtendimento.hora}h-${at.melhorHoraAtendimento.hora + 1}h` : null} tone="green"
-              sub={at?.melhorHoraAtendimento ? `${at.melhorHoraAtendimento.taxa}% atendidas (${at.melhorHoraAtendimento.atendidas} de ${at.melhorHoraAtendimento.total})` : "menos de 3 chamadas por hora"} />
-            <Indicador id="G15" value={fmtNum(at?.discoveryCalls?.valor)} delta={at?.discoveryCalls?.delta} tone="indigo" />
-            <Indicador id="G16" value={fmtNum(at?.followUpCalls?.valor)} delta={at?.followUpCalls?.delta} tone="indigo" />
-            <Indicador id="G17" value={fmtNum(at?.novosInvestidores)} delta={at?.deltas?.novosInvestidores} />
-            <Indicador id="G20" value={pctOuNulo(ca?.saidaInvestidores)} tone={ca?.saidaInvestidores > 0 ? 'red' : 'green'} />
-          </Numeros>
-        </Bloco>
-        <FunilLanding dados={d?.landing} nota={notaPeriodo} acao={seletor} />
+        <CapitalDisciplina />
+        <PrecisaAcao itens={[
+          { valor: alertas?.classesPorValidar24h, texto: 'classes de investidor por validar há mais de 24 horas (SOP 23)', para: '/crm', destaque: true, detalhe: alertas?.porValidar?.map(i => `${i.nome} (${i.proposta}, proposta por ${i.proposta_por || 'IA'})`).join(' · ') },
+          { valor: alertas?.apresentacoesADesmarcar, texto: 'apresentações de negócio a desmarcar: investidor validado em C ou D', para: '/crm', destaque: true, detalhe: alertas?.desmarcar?.map(i => `${i.nome} (${i.classe}${i.conduzida_por ? `, ${i.conduzida_por}` : ''})`).join(' · ') },
+          { valor: alertas?.investSemContacto, texto: 'investidores sem contacto há mais de 14 dias', para: '/crm' },
+        ]} />
       </>}
 
       {sub === 'consultores' && <>
-        <PrecisaAcao itens={[{ valor: alertas?.consFollowUpAtrasado, texto: 'follow-ups de consultores atrasados', para: '/crm' }]} />
+        <Bloco titulo="Atividade no período" nota={notaPeriodo}>
+          <Numeros>
+            <Indicador id="C16" value={fmtNum(at?.chamadasConsultor)} delta={at?.deltas?.chamadasConsultor} />
+            <Indicador id="G22" value={fmtNum(at?.chamadasSomnium)} delta={at?.deltas?.chamadasSomnium} />
+            <Indicador id="G23" value={fmtNum(at?.novosConsultores)} delta={at?.deltas?.novosConsultores} />
+          </Numeros>
+        </Bloco>
         <Bloco titulo="Situação atual">
           <Numeros>
             <Indicador id="G25" value={pctOuNulo(co?.ativacao)} tone="green" />
@@ -134,13 +140,7 @@ export function ComercialDashboard({ data: d, comKpis, alertas, periodo, onPerio
             })}
           </Numeros>
         </Bloco>
-        <Bloco titulo="Atividade no período" nota={notaPeriodo} acao={seletor}>
-          <Numeros>
-            <Indicador id="C16" value={fmtNum(at?.chamadasConsultor)} delta={at?.deltas?.chamadasConsultor} />
-            <Indicador id="G22" value={fmtNum(at?.chamadasSomnium)} delta={at?.deltas?.chamadasSomnium} />
-            <Indicador id="G23" value={fmtNum(at?.novosConsultores)} delta={at?.deltas?.novosConsultores} />
-          </Numeros>
-        </Bloco>
+        <PrecisaAcao itens={[{ valor: alertas?.consFollowUpAtrasado, texto: 'follow-ups de consultores atrasados', para: '/crm' }]} />
         {co?.premium?.length > 0 && (
           <Bloco titulo="Lista Premium" nota="parceiros por imóveis enviados">
             <RankList rows={co.premium} valueFmt={(v) => (v ? EUR(v) : '—')} />

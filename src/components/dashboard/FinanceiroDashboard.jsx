@@ -5,9 +5,9 @@ import { POR_MEDIR } from '../../lib/catalogoMetricas.js'
 import { resumoAnalisesNegocios } from '../../../supabase/functions/_shared/regrasDashboard.js'
 import { Subdivisoes, Bloco, Numeros, PrecisaAcao, pctOuNulo, numOuNulo, fmtNum } from './_shared.jsx'
 import { Indicador, PorMedir } from './Indicador.jsx'
-import { PeriodSelector } from './PeriodSelector.jsx'
 
 // Departamento Financeiro: caixa, capital e rentabilidade em vistas separadas.
+// Mesma ordem dos outros departamentos; o período vem do filtro do topo.
 const SUBDIVISOES = [
   { key: 'caixa',         label: 'Caixa e recebimentos', icon: Receipt },
   { key: 'capital',       label: 'Capital',              icon: Wallet },
@@ -16,13 +16,12 @@ const SUBDIVISOES = [
 
 const eur = (v) => (v == null ? null : EUR(v))
 
-export function FinanceiroDashboard({ data: d, finKpis: f, analises: a, periodo, onPeriodo }) {
+export function FinanceiroDashboard({ data: d, finKpis: f, analises: a }) {
   const [sub, setSub] = useState('caixa')
   const ca = d?.capital, ec = d?.economia
   const fechados = d?.fecho?.negociosFechados
   const semFechos = fechados === 0 ? 'sem negócios fechados no período' : undefined
   const notaPeriodo = d?.intervalo ? `${d.intervalo.de} a ${d.intervalo.ate}` : undefined
-  const seletor = <PeriodSelector value={periodo} onChange={onPeriodo} />
   const vencidos = f?.tranchesAtrasadas?.reduce((s, t) => s + t.valor, 0)
   const r = resumoAnalisesNegocios(a?.analises)
 
@@ -31,7 +30,6 @@ export function FinanceiroDashboard({ data: d, finKpis: f, analises: a, periodo,
       <Subdivisoes items={SUBDIVISOES} value={sub} onChange={setSub} />
 
       {sub === 'caixa' && <>
-        <PrecisaAcao itens={[{ valor: f?.tranchesAtrasadas?.length, texto: 'recebimentos vencidos', para: '/financeiro' }]} />
         <Bloco titulo="Situação atual">
           <Numeros>
             <Indicador id="W01" value={eur(f?.lucroRealTotal)} tone="green" />
@@ -40,9 +38,16 @@ export function FinanceiroDashboard({ data: d, finKpis: f, analises: a, periodo,
             <Indicador id="F02" value={eur(f?.burnRate)} tone="amber" />
           </Numeros>
         </Bloco>
+        <PrecisaAcao itens={[{ valor: f?.tranchesAtrasadas?.length, texto: 'recebimentos vencidos', para: '/financeiro' }]} />
       </>}
 
       {sub === 'capital' && <>
+        <Bloco titulo="No período" nota={notaPeriodo}>
+          <Numeros>
+            <Indicador id="G42" value={eur(ca?.capitalPerdido)} sub={ca?.capitalPerdidoPct != null ? `${pctOuNulo(ca.capitalPerdidoPct)} do capital` : undefined} tone={ca?.capitalPerdido > 0 ? 'red' : 'green'} />
+            <Indicador id="G39" value={numOuNulo(d?.velocidade?.capitalTurns)} sub={semFechos ?? 'vezes por ano'} tone="indigo" />
+          </Numeros>
+        </Bloco>
         <Bloco titulo="Situação atual" nota="capital efetivamente investido">
           <Numeros>
             <Indicador id="I03" value={eur(ca?.mobilizado)} sub="só capital recebido" tone="green" />
@@ -60,16 +65,10 @@ export function FinanceiroDashboard({ data: d, finKpis: f, analises: a, periodo,
                 : 'sem operações em fase de proposta') : undefined} />
           </Numeros>
         </Bloco>
-        <Bloco titulo="No período" nota={notaPeriodo} acao={seletor}>
-          <Numeros>
-            <Indicador id="G42" value={eur(ca?.capitalPerdido)} sub={ca?.capitalPerdidoPct != null ? `${pctOuNulo(ca.capitalPerdidoPct)} do capital` : undefined} tone={ca?.capitalPerdido > 0 ? 'red' : 'green'} />
-            <Indicador id="G39" value={numOuNulo(d?.velocidade?.capitalTurns)} sub={semFechos ?? 'vezes por ano'} tone="indigo" />
-          </Numeros>
-        </Bloco>
       </>}
 
       {sub === 'rentabilidade' && <>
-        <Bloco titulo="Realizado no período" nota={notaPeriodo ? `só com escritura de venda · ${notaPeriodo}` : undefined} acao={seletor}>
+        <Bloco titulo="Realizado no período" nota={notaPeriodo ? `só com escritura de venda · ${notaPeriodo}` : undefined}>
           <Numeros>
             <Indicador id="G30" value={fmtNum(fechados)} tone="green" />
             <Indicador id="G31" value={eur(ec?.lucroMedio)} sub={semFechos ?? 'alvo: 15 000 € a 20 000 €'} tone="green" />
