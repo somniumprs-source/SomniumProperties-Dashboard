@@ -19,8 +19,6 @@ export const METAS_ANUAIS = {
 // Negócios novos por trimestre (meta base) e divisão por modelo.
 export const PLANO_NEGOCIOS = { Porto: [0, 1, 2, 2], Coimbra: [1, 2, 2, 2] }
 export const NEGOCIOS_ANO = { Porto: { ced: 5, flip: 0 }, Coimbra: { ced: 3, flip: 4 } }
-export const META_AMBICIOSA = { Geral: '17 a 19', Porto: '10', Coimbra: '7 a 9' }
-export const GATILHO = { data: '2027-06-30', consultores: 15 }
 
 // Os volumes crescem com a rede: 20%, 25%, 27% e 28% do ano em cada trimestre.
 export const PESO_TRIMESTRE = [0.20, 0.25, 0.27, 0.28]

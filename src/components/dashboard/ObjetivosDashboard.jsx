@@ -13,7 +13,7 @@ import { Tabs } from '../ui/Tabs.jsx'
 import { Badge } from '../ui/Badge.jsx'
 import { apiFetch } from '../../lib/api.js'
 import {
-  CIDADES, METAS_ANUAIS, NEGOCIOS_ANO, LUCRO_EM_ANDAMENTO, objetivoLucro, lucroMedioNegocio, PLANO_NEGOCIOS, META_AMBICIOSA, GATILHO, CONSULTORES, CONVERSAO, OFF_MARKET_MIN, PRAZOS,
+  CIDADES, METAS_ANUAIS, NEGOCIOS_ANO, LUCRO_EM_ANDAMENTO, objetivoLucro, lucroMedioNegocio, PLANO_NEGOCIOS, CONVERSAO, OFF_MARKET_MIN, PRAZOS,
 } from '../../lib/metas2027.js'
 import { construir, mediana, lucroDoAno } from '../../lib/objetivos2027.js'
 
@@ -280,9 +280,6 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
   for (const x of m.motivos) if (locs.includes(x.c) && ks.includes(x.k)) { mot[x.motivo] = mot[x.motivo] || { n: 0, fases: {} }; mot[x.motivo].n++; mot[x.motivo].fases[x.fase] = (mot[x.motivo].fases[x.fase] || 0) + 1 }
   const motOrd = Object.entries(mot).sort((a, b) => b[1].n - a[1].n)
   const motTot = motOrd.reduce((s, [, v]) => s + v.n, 0), motMx = Math.max(1, ...motOrd.map(([, v]) => v.n))
-  const kAgora = Math.max(m.W - 1, 0)
-  const consGeral = CIDADES.reduce((s, c) => s + m.consAtivos(c, kAgora), 0)
-  const diasGatilho = Math.ceil((new Date(GATILHO.data) - new Date()) / 86400000)
   const parados = alertas?.imoveisParados || 0
   const dash = departamentos?.dash
   // 7. Lucro Líquido do ano (até ao fim do período escolhido)
@@ -347,15 +344,6 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
             realizado={[0, 1, 2, 3].map(q => { const l = ate(m.W - 1).filter(k => m.wk[k].q === q); return l.length ? S('neg', l) : null })}
             atual={m.W ? m.wk[m.W - 1].q : 0} completo={m.W >= m.NW} comecou={m.W > 0}
             selecionado={per === 'trimestre' ? m.wk[ks[0]].q : null} onTrimestre={onTrimestre} />
-          <ul className="mt-3 border-t border-line text-ui">
-            {loc === 'Geral' ? <>
-              <li className="flex justify-between py-2 gap-2"><b className="text-ink">Meta ambiciosa ({META_AMBICIOSA.Geral})</b>{diasGatilho > 0 && <Badge tone="gray">decide-se em {diasGatilho} dias</Badge>}</li>
-              <li className="flex justify-between py-2 border-t border-line"><span className="text-ink-muted">Consultores ativos</span><b className={consGeral >= GATILHO.consultores ? 'text-success' : 'text-warning'}>{consGeral} de {GATILHO.consultores}</b></li>
-            </> : <>
-              <li className="flex justify-between py-2"><span className="text-ink-muted">Consultores ativos</span><b className="num">{m.consAtivos(loc, kAgora)} <span className="font-normal text-ink-muted">meta {CONSULTORES[loc][1]} em junho</span></b></li>
-              <li className="flex justify-between py-2 border-t border-line"><span className="text-ink-muted">Meta ambiciosa</span><b>{META_AMBICIOSA[loc]} negócios</b></li>
-            </>}
-          </ul>
         </Painel>
       </div>
 
