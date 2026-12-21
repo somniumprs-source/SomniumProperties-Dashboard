@@ -56,11 +56,11 @@ const SUB_TABS = [
 const GOLD = '#C9A84C'
 const BLACK = '#1A1A1A'
 
-export function AnaliseTab({ imovelId, imovelNome, imovel, readOnly = false, emProjeto = false }) {
+export function AnaliseTab({ imovelId, imovelNome, imovel, readOnly = false, emProjeto = false, listUrl = null }) {
   const {
     analises, selected, loading, saving, lastSaveStatus,
     select, criar, guardar, guardarAgora, flush, activar, duplicar, apagar,
-  } = useAnalise(imovelId)
+  } = useAnalise(imovelId, { listUrl })
 
   const [subTab, setSubTab] = useState('Calculadora')
 

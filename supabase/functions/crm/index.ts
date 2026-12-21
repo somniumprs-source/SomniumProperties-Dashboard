@@ -6776,6 +6776,11 @@ app.put("/relatorios-semanais/:id", async (c: any) => {
 //   - path negocioId-first → valida acesso ao negócio via `acessos`
 //   - path por sub-recurso → bloqueado (sem resolução barata para o negócio dono)
 //   - rotas agregadas já auto-filtradas dentro do handler → passam
+// Lucro do negocio inteiro (lucro bruto da analise activa do imovel), com
+// fallback para lucro_estimado. Usado na vista do investidor. Requer alias `n`.
+const LUCRO_TOTAL_NEGOCIO_SQL =
+  "COALESCE((SELECT an.lucro_bruto FROM analises an WHERE an.imovel_id = n.imovel_id AND an.activa ORDER BY an.updated_at DESC LIMIT 1), n.lucro_estimado)";
+
 const PROJETOS_SUBRESOURCE_BLOQUEADO = new Set([
   "fases", "tarefas", "fotos", "documentos", "despesas", "investidores", "fracoes", "comentarios", "reunioes",
 ]);
@@ -6821,15 +6826,31 @@ app.get("/projetos/meus", async (c: any) => {
       return c.json({ data: rows, role: u.role });
     }
     const { rows } = await pool.query(
-      `SELECT n.*, i.nome AS imovel_nome FROM negocios n
+      `SELECT n.*, i.nome AS imovel_nome, ${LUCRO_TOTAL_NEGOCIO_SQL} AS lucro_total_negocio FROM negocios n
        JOIN acessos a ON a.entidade = 'negocio' AND a.entidade_id = n.id
        LEFT JOIN imoveis i ON n.imovel_id = i.id
        WHERE a.user_id = $1 AND n.deleted_at IS NULL
        ORDER BY n.created_at DESC`,
       [u.id],
     );
+    // Investidor ve o lucro do negocio inteiro, nao a quota da Somnium.
+    if (u.role === "investidor") for (const r of rows) r.lucro_estimado = r.lucro_total_negocio;
     return c.json({ data: rows, role: u.role });
   } catch (e) { console.error("[projetos/meus]", (e as Error).message); return c.json({ error: (e as Error).message }, 500); }
+});
+
+// ── GET analises (cenarios) do imovel de um projecto, so leitura ──
+// Para o investidor/parceiro, que nao tem o modulo crm.imoveis: o acesso ao
+// negocio ja foi validado pelo middleware /projetos/* (tabela acessos).
+app.get("/projetos/:negocioId/analises", async (c: any) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT a.* FROM analises a JOIN negocios n ON n.imovel_id = a.imovel_id
+       WHERE n.id = $1 AND n.deleted_at IS NULL ORDER BY a.activa DESC, a.updated_at DESC`,
+      [c.req.param("negocioId")],
+    );
+    return c.json(rows);
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
 });
 
 // ── GET fases + tarefas + fotos — port de routes.js 3546-3583 ──
@@ -8582,12 +8603,15 @@ app.get("/projetos/portfolio/kpis", async (c: any) => {
       conds.push(`n.regiao = $${params.length}`);
     }
     const filterNegocio = conds.length ? conds.join(" AND ") : "1=1";
+    // Investidor ve a faturacao estimada do negocio inteiro (lucro bruto da
+    // analise activa), nao a quota da Somnium.
+    const estimadoExpr = u?.role === "investidor" ? LUCRO_TOTAL_NEGOCIO_SQL : "n.lucro_estimado";
 
     const { rows: stats } = await pool.query(
       `SELECT
          COUNT(*) AS total,
          COUNT(*) FILTER (WHERE n.fase <> 'Vendido') AS ativos,
-         COALESCE(SUM(n.lucro_estimado), 0) AS lucro_estimado_total,
+         COALESCE(SUM(${estimadoExpr}), 0) AS lucro_estimado_total,
          COALESCE(SUM(n.lucro_real), 0) AS lucro_real_total,
          COALESCE(SUM(n.capital_total), 0) AS capital_total
        FROM negocios n WHERE ${filterNegocio}`,

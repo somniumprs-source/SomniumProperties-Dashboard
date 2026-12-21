@@ -369,8 +369,9 @@ export function ProjectoDetalhe() {
             {tab === 'analise' && (
               imovel
                 ? <>
-                    <AnaliseFinalBar negocioId={id} analiseFinal={resumo.analiseFinal} podeGuardar={role === 'admin'} onChange={load} />
-                    <AnaliseTab imovelId={imovel.id} imovelNome={imovel.nome} imovel={imovel} emProjeto />
+                    {!isReadOnly && <AnaliseFinalBar negocioId={id} analiseFinal={resumo.analiseFinal} podeGuardar={role === 'admin'} onChange={load} />}
+                    <AnaliseTab imovelId={imovel.id} imovelNome={imovel.nome} imovel={imovel} emProjeto
+                      readOnly={isReadOnly} listUrl={isReadOnly ? `/api/crm/projetos/${id}/analises` : null} />
                   </>
                 : <p className="text-sm text-ink-muted py-8 text-center">Sem imóvel associado a este projeto.</p>
             )}

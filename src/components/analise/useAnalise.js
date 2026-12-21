@@ -7,7 +7,9 @@ import { apiFetch } from '../../lib/api.js'
 
 const SAVE_DEBOUNCE_MS = 1200
 
-export function useAnalise(imovelId) {
+// listUrl: endpoint alternativo de leitura (ex. /api/crm/projetos/:id/analises
+// para investidores, que nao tem acesso a /imoveis).
+export function useAnalise(imovelId, { listUrl = null } = {}) {
   const [analises, setAnalises] = useState([])
   const [selected, setSelected] = useState(null) // análise completa seleccionada
   const [loading, setLoading] = useState(false)
@@ -57,7 +59,8 @@ export function useAnalise(imovelId) {
     if (!imovelId) return
     setLoading(true)
     try {
-      const r = await apiFetch(`/api/crm/imoveis/${imovelId}/analises`)
+      const r = await apiFetch(listUrl || `/api/crm/imoveis/${imovelId}/analises`)
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
       const data = await r.json()
       setAnalises(data)
       // Seleccionar a activa, ou a primeira
@@ -68,7 +71,7 @@ export function useAnalise(imovelId) {
       setAnalises([])
     }
     setLoading(false)
-  }, [imovelId])
+  }, [imovelId, listUrl])
 
   useEffect(() => { load() }, [load])
 
