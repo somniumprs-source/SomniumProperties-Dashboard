@@ -4914,6 +4914,12 @@ app.post("/despesas/:id/upload", async (c: any) => {
       uploaded_at: new Date().toISOString(),
     });
     await Despesas.update(id, { documentos: JSON.stringify(docs) });
+    // Espelho no Google Drive ("06 Financeiro" do imóvel), como no upload do projecto.
+    if (driveConfigured()) {
+      try {
+        await uploadComprovativoToFolder(id, bytes, file.name, file.type || "application/octet-stream");
+      } catch (e) { console.error("[drive] espelho documento despesa:", (e as Error).message); }
+    }
     await lerAnexoDespesa(id, docs[docs.length - 1].id, "despesas", storagePath, file.name, file.type, bytes.length);
     return c.json({ ok: true, documentos: docs, leitura: null, preenchidos: [], leitura_em_fila: true });
   } catch (e) { return c.json({ error: (e as Error).message }, 500); }
