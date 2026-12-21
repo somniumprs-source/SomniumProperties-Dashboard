@@ -7109,6 +7109,7 @@ app.post("/projetos/fases/:faseId/fotos", async (c: any) => {
     const legenda = (typeof form.get("legenda") === "string" ? form.get("legenda") as string : "") || "";
     for (const file of files) assertSafeUpload(file);
     const inserted: any[] = [];
+    const driveJobs: Promise<any>[] = [];
     for (const file of files) {
       const id = crypto.randomUUID();
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -7121,9 +7122,57 @@ app.post("/projetos/fases/:faseId/fotos", async (c: any) => {
         [id, c.req.param("faseId"), negocioId, url, legenda, tipo],
       );
       inserted.push(rows[0]);
+      if (driveConfigured()) driveJobs.push(espelharFotoObraNoDrive(rows[0].id, bytes, safeName, file.type));
     }
+    await Promise.all(driveJobs);
     return c.json({ fotos: inserted }, 201);
   } catch (e) { console.error("[projetos/fotos] upload", (e as Error).message); return c.json({ error: (e as Error).message }, 500); }
+});
+
+// Espelho de uma foto de obra na pasta de fotos do imóvel no Drive ("Fotos"
+// nos imóveis antigos, "05 Fotos" nos novos). Nome com a fase à frente.
+// Falha no Drive não estraga o upload: a foto fica no Storage e é alertada.
+async function espelharFotoObraNoDrive(fotoId: string, bytes: Uint8Array | null, nome: string, mime?: string) {
+  try {
+    const { rows: [f] } = await pool.query(
+      `SELECT p.url, p.drive_file_id, fa.nome AS fase, n.imovel_id, i.nome AS imovel_nome
+       FROM projeto_fotos p JOIN projeto_fases fa ON fa.id = p.fase_id
+       JOIN negocios n ON n.id = p.negocio_id LEFT JOIN imoveis i ON i.id = n.imovel_id
+       WHERE p.id = $1`, [fotoId]);
+    if (!f?.imovel_id || f.drive_file_id) return false;
+    if (!bytes) {
+      const r = await fetch(f.url);
+      if (!r.ok) throw new Error(`download ${r.status}`);
+      bytes = new Uint8Array(await r.arrayBuffer());
+      mime = mime || r.headers.get("content-type") || undefined;
+    }
+    const fileName = `Obra - ${f.fase} - ${nome}`;
+    const driveId = await uploadUserFileToFolder(f.imovel_id, bytes, fileName, { isPhoto: true, mimeType: mime || "image/jpeg" });
+    if (!driveId) { alertarFalhaUploadDrive(f.imovel_nome || f.imovel_id, fileName); return false; }
+    await pool.query("UPDATE projeto_fotos SET drive_file_id = $1 WHERE id = $2", [driveId, fotoId]);
+    return true;
+  } catch (e) {
+    console.error("[drive] foto obra:", (e as Error).message);
+    return false;
+  }
+}
+
+// ── POST recuperar fotos de obra sem cópia no Drive (só admin) ──
+app.post("/projetos/:negocioId/fotos/sync-drive", async (c: any) => {
+  try {
+    const u = await resolveCrmUser(c);
+    if (CRM_AUTH_CONFIGURED && u?.role !== "admin") return c.json({ error: "Só administradores" }, 403);
+    if (!driveConfigured()) return c.json({ error: "Drive não configurado" }, 400);
+    const { rows } = await pool.query(
+      "SELECT id, url FROM projeto_fotos WHERE negocio_id = $1 AND drive_file_id IS NULL ORDER BY created_at",
+      [c.req.param("negocioId")]);
+    let ok = 0;
+    for (const r of rows) {
+      const nome = decodeURIComponent(String(r.url).split("/").pop() || "foto.jpg").replace(/^[0-9a-f-]{36}_/, "");
+      if (await espelharFotoObraNoDrive(r.id, null, nome)) ok++;
+    }
+    return c.json({ pendentes: rows.length, enviadas: ok });
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
 });
 
 // ── PUT foto — port de routes.js 3752-3772 ──

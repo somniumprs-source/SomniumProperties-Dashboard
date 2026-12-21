@@ -170,8 +170,27 @@ async function uploadBytesToFolder(drive, folderId, bytes, fileName, mimeType, {
 }
 
 // Upload para uma subpasta (por nome) da pasta do imóvel, criando-a se faltar.
-async function uploadBytesToSubfolder(drive, imovelFolderId, subfolderName, bytes, fileName, mimeType, opts) {
-  const target = (await ensureSubfolder(drive, imovelFolderId, subfolderName)) || imovelFolderId
+// Pastas da estrutura antiga (imóveis criados antes da taxonomia 01-06).
+// Se a pasta antiga existir no imóvel, usa-se essa em vez de criar a nova.
+const SUBFOLDER_LEGADO = { [SUB_FOTOS]: ['Fotos'] }
+const DOC_TIPO_LEGADO = { estudo_comparaveis: ['Estudo de Mercado'], relatorio_comparaveis: ['Estudo de Mercado'] }
+
+async function findSubfolder(drive, parentFolderId, nome) {
+  const list = await drive.files.list({
+    q: `'${parentFolderId}' in parents and name='${escapeQ(nome)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`,
+    fields: 'files(id)',
+    supportsAllDrives: true,
+  })
+  return list.data.files?.[0]?.id || null
+}
+
+async function uploadBytesToSubfolder(drive, imovelFolderId, subfolderName, bytes, fileName, mimeType, opts: any = {}) {
+  let target = null
+  for (const legado of [...(opts?.legado || []), ...(SUBFOLDER_LEGADO[subfolderName] || [])]) {
+    target = await findSubfolder(drive, imovelFolderId, legado)
+    if (target) break
+  }
+  if (!target) target = (await ensureSubfolder(drive, imovelFolderId, subfolderName)) || imovelFolderId
   return uploadBytesToFolder(drive, target, bytes, fileName, mimeType, opts)
 }
 
@@ -390,7 +409,8 @@ export async function uploadDocToFolder(imovelId, pdfData, fileName, opts = {}) 
     const mimeType = opts.mimeType || 'application/pdf'
     const bytes = await toBytes(pdfData)
 
-    const id = await uploadBytesToSubfolder(drive, imovel.drive_folder_id, subfolder, bytes, fileName, mimeType)
+    const id = await uploadBytesToSubfolder(drive, imovel.drive_folder_id, subfolder, bytes, fileName, mimeType,
+      { legado: (opts.tipo && DOC_TIPO_LEGADO[opts.tipo]) || [] })
     console.log(`[drive] Upload: ${fileName} → ${imovel.nome}/${subfolder} (${id})`)
     return id
   } catch (e) {

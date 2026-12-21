@@ -6061,6 +6061,20 @@ router.post('/projetos/fases/:faseId/fotos', uploadRateLimit, uploadFoto.array('
         [id, req.params.faseId, negocioId, url, legenda, tipo]
       )
       inserted.push(rows[0])
+      // Espelho no Drive (pasta Fotos/05 Fotos do imóvel), como em produção.
+      if (driveConfigured()) {
+        try {
+          const { rows: [f] } = await pool.query(
+            `SELECT fa.nome AS fase, n.imovel_id FROM projeto_fases fa JOIN negocios n ON n.id = fa.negocio_id WHERE fa.id = $1`,
+            [req.params.faseId])
+          if (f?.imovel_id) {
+            const { readFile } = await import('node:fs/promises')
+            const driveId = await uploadUserFileToFolder(f.imovel_id, await readFile(file.path),
+              `Obra - ${f.fase} - ${file.originalname}`, { isPhoto: true, mimeType: file.mimetype })
+            if (driveId) await pool.query('UPDATE projeto_fotos SET drive_file_id = $1 WHERE id = $2', [driveId, id])
+          }
+        } catch (e) { console.error('[drive] foto obra:', e.message) }
+      }
     }
     res.status(201).json({ fotos: inserted })
   } catch (e) { console.error('[projetos/fotos] upload', e.message); res.status(500).json({ error: e.message }) }
