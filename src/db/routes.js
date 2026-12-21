@@ -6080,6 +6080,12 @@ router.post('/projetos/fases/:faseId/fotos', uploadRateLimit, uploadFoto.array('
   } catch (e) { console.error('[projetos/fotos] upload', e.message); res.status(500).json({ error: e.message }) }
 })
 
+// Recuperar fotos de obra sem copia no Drive: so em producao (Storage publico);
+// em dev as fotos estao em disco local e o upload ja espelha no momento.
+router.post('/projetos/:negocioId/fotos/sync-drive', (req, res) => {
+  res.status(501).json({ error: 'Disponível só em produção' })
+})
+
 router.put('/projetos/fotos/:fotoId', async (req, res) => {
   try {
     const allowed = ['legenda', 'tipo', 'ordem']
