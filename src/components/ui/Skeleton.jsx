@@ -49,9 +49,9 @@ export function TableSkeleton({ rows = 6, cols = 5 }) {
 /** Kanban board skeleton */
 export function KanbanSkeleton({ columns = 4 }) {
   return (
-    <div className="flex gap-4 overflow-x-auto pb-4">
+    <div className="flex gap-2 overflow-x-auto pb-4">
       {Array.from({ length: columns }, (_, i) => (
-        <div key={i} className="flex-shrink-0 w-64 bg-surface-muted/60 rounded-xl p-3">
+        <div key={i} className="flex-shrink-0 w-56 bg-surface-muted/60 rounded-xl p-3">
           <Pulse className="h-4 w-28 mb-3" />
           {Array.from({ length: 2 + (i % 2) }, (_, j) => (
             <div key={j} className="bg-surface-raised rounded-lg p-3 mb-2 border border-line">

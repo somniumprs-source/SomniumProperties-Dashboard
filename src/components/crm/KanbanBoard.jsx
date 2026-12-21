@@ -168,7 +168,7 @@ function KanbanBoardImpl({ columns, items, groupField, renderCard, onMove, onCar
         return (
           <div
             key={col}
-            className={`flex-shrink-0 snap-center sm:snap-align-none w-[85vw] sm:w-48 rounded-xl border border-line bg-surface-muted/50 flex flex-col overflow-hidden transition-shadow duration-fast ${isDragTarget ? 'ring-2 ring-accent/60' : ''}`}
+            className={`flex-shrink-0 snap-center sm:snap-align-none w-[85vw] sm:w-56 rounded-xl border border-line bg-surface-muted/50 flex flex-col overflow-hidden transition-shadow duration-fast ${isDragTarget ? 'ring-2 ring-accent/60' : ''}`}
             onDragOver={e => handleDragOver(e, col)}
             onDrop={e => handleDrop(e, col)}
           >
