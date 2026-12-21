@@ -23,6 +23,7 @@ import pool from "./pg.ts"
 import { supabase } from "./storage.ts"
 import { streamToBuffer } from "./pdfkitGuard.ts"
 import { Buffer } from "node:buffer"
+import { uploadDocToFolder, isConfigured as isDriveConfigured } from "./driveSync.ts"
 
 // Labels usados pelo footer dos PDFs — espelha DOC_LABELS em pdfImovelDocs.ts
 // (mantido aqui para evitar dependencia circular).
@@ -112,7 +113,23 @@ async function removeFromStorage(url) {
   try { await supabase.storage.from(BUCKET).remove([p]) } catch {}
 }
 
+// Documentos gerados que também ficam no Drive do imóvel (pasta "Estudo de
+// Mercado" nos imóveis antigos, "02 Análises e Estudos" nos novos).
+const TIPOS_ESPELHO_DRIVE = new Set(['estudo_comparaveis', 'relatorio_comparaveis'])
+
 export async function persistDocumento(imovel, tipo, opts = {}) {
+  const out = await persistDocumentoInterno(imovel, tipo, opts)
+  if (out?.buffer && TIPOS_ESPELHO_DRIVE.has(tipo) && isDriveConfigured()) {
+    try {
+      const nome = `Estudo de Mercado - ${imovel.nome || imovel.id}.pdf`
+      // dedup por nome: substitui a versão anterior no Drive em vez de acumular cópias
+      await uploadDocToFolder(imovel.id, out.buffer, nome, { tipo })
+    } catch (e) { console.error('[docs] espelho Drive:', e.message) }
+  }
+  return out
+}
+
+async function persistDocumentoInterno(imovel, tipo, opts = {}) {
   const { trigger, generatedBy = 'system', frozen = false, analise = null } = opts
   const slug = slugify(imovel.nome || imovel.ref_interna || imovel.id)
   const generatedAt = new Date()

@@ -20,6 +20,7 @@ import { resolveDealData } from './dossier/dataResolver.js'
 import { computeContentHash, shortHash } from './dossier/contentHash.js'
 import { getFichaVisitaParaImovel } from './queries.js'
 import pool from './pg.js'
+import { uploadDocToFolder, isConfigured as isDriveConfigured } from './driveSync.js'
 
 // Labels usados pelo footer dos PDFs — espelha DOC_LABELS em pdfImovelDocs.js
 // (mantido aqui para evitar dependencia circular).
@@ -157,7 +158,22 @@ export function streamPdfToResAndPersist(pdfDoc, res, { storagePath, localPath }
   pdfDoc.pipe(res)
 }
 
-export async function persistDocumento(imovel, tipo, { trigger, generatedBy = 'system', frozen = false, analise = null } = {}) {
+// Documentos gerados que também ficam no Drive do imóvel (pasta "Estudo de
+// Mercado" nos imóveis antigos, "02 Análises e Estudos" nos novos).
+const TIPOS_ESPELHO_DRIVE = new Set(['estudo_comparaveis', 'relatorio_comparaveis'])
+
+export async function persistDocumento(imovel, tipo, opts = {}) {
+  const out = await persistDocumentoInterno(imovel, tipo, opts)
+  if (out?.buffer && TIPOS_ESPELHO_DRIVE.has(tipo) && isDriveConfigured()) {
+    try {
+      // dedup por nome: substitui a versão anterior no Drive em vez de acumular cópias
+      await uploadDocToFolder(imovel.id, out.buffer, `Estudo de Mercado - ${imovel.nome || imovel.id}.pdf`, { tipo })
+    } catch (e) { console.error('[docs] espelho Drive:', e.message) }
+  }
+  return out
+}
+
+async function persistDocumentoInterno(imovel, tipo, { trigger, generatedBy = 'system', frozen = false, analise = null } = {}) {
   const slug = slugify(imovel.nome || imovel.ref_interna || imovel.id)
   const generatedAt = new Date()
 
