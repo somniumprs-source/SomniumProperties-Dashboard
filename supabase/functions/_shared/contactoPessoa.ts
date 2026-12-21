@@ -294,17 +294,19 @@ async function agendarContactoPessoaTx(pool, tipo, id, { data, quando = null, as
   let t = await tarefaAberta(pool, tipo, id)
   // Mudar a hora mantém a duração que o contacto já tinha (ex.: blocos de 15 min).
   const durAnterior = t?.inicio && t?.fim && String(t.inicio).length > 10 ? new Date(t.fim).getTime() - new Date(t.inicio).getTime() : 0
-  const duracao = durAnterior > 0 && durAnterior <= 4 * 3600000 ? durAnterior : 0.5 * 3600000
+  // Cold Call: blocos de 15 min (SOP-2.2: 15 min de chamada + 5 de intervalo).
+  const cold = tipoContacto === 'cold_call'
+  const duracao = cold ? 0.25 * 3600000 : durAnterior > 0 && durAnterior <= 4 * 3600000 ? durAnterior : 0.5 * 3600000
   const fim = comHora ? new Date(hora.getTime() + duracao).toISOString() : data
   if (t) {
-    await pool.query('UPDATE tarefas SET data_limite = $1, inicio = $2, fim = $3, updated_at = NOW() WHERE id = $4', [data, inicio, fim, t.id])
+    await pool.query('UPDATE tarefas SET data_limite = $1, inicio = $2, fim = $3, tempo_horas = $5, updated_at = NOW() WHERE id = $4', [data, inicio, fim, t.id, duracao / 3600000])
   } else {
     t = { id: randomUUID() }
     await pool.query(
       `INSERT INTO tarefas (id, tarefa, categoria, status, prioridade, data_limite, inicio, fim, user_id, funcionario,
                             tempo_horas, origem_tipo, origem_id, origem_campo, por_aprovar)
-       VALUES ($1,$2,$3,'A fazer','alta',$4,$5,$6,$7,$8,0.5,$9,$10,$11,true)`,
-      [t.id, `${p.rotulo} — ${p.nome || 'Sem nome'}`, p.cfg.categorias[tipoPadrao(p.cfg, p.fase)], data, inicio, fim, user?.id || null, user?.nome || null, tipo, id, CAMPO]
+       VALUES ($1,$2,$3,'A fazer','alta',$4,$5,$6,$7,$8,$12,$9,$10,$11,true)`,
+      [t.id, `${p.rotulo} — ${p.nome || 'Sem nome'}`, p.cfg.categorias[tipoPadrao(p.cfg, p.fase)], data, inicio, fim, user?.id || null, user?.nome || null, tipo, id, CAMPO, duracao / 3600000]
     )
   }
   if (Array.isArray(assuntos)) {
