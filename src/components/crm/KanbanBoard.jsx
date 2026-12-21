@@ -157,7 +157,7 @@ function KanbanBoardImpl({ columns, items, groupField, renderCard, onMove, onCar
 
   return (
     <>
-    <div className="flex gap-2 sm:gap-3 overflow-x-auto pb-4 -mx-4 px-4 sm:mx-0 sm:px-0 snap-x snap-mandatory sm:snap-none" style={{ minHeight: '350px' }}>
+    <div className="flex gap-2 overflow-x-auto pb-4 -mx-4 px-4 sm:mx-0 sm:px-0 snap-x snap-mandatory sm:snap-none" style={{ minHeight: '350px' }}>
       {columns.map((col, i) => {
         const tone = toneDe(col)
         const colItems = grouped[col] ?? []
@@ -168,7 +168,7 @@ function KanbanBoardImpl({ columns, items, groupField, renderCard, onMove, onCar
         return (
           <div
             key={col}
-            className={`flex-shrink-0 snap-center sm:snap-align-none w-[85vw] sm:w-64 rounded-xl border border-line bg-surface-muted/50 flex flex-col overflow-hidden transition-shadow duration-fast ${isDragTarget ? 'ring-2 ring-accent/60' : ''}`}
+            className={`flex-shrink-0 snap-center sm:snap-align-none w-[85vw] sm:w-48 rounded-xl border border-line bg-surface-muted/50 flex flex-col overflow-hidden transition-shadow duration-fast ${isDragTarget ? 'ring-2 ring-accent/60' : ''}`}
             onDragOver={e => handleDragOver(e, col)}
             onDrop={e => handleDrop(e, col)}
           >

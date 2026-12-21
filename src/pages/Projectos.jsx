@@ -646,14 +646,14 @@ function KanbanBoard({ colunas, cardsPorColuna, fasesInfo, onCardClick, onMoveCa
 
   return (
     <div className="overflow-x-auto pb-4 -mx-4 sm:-mx-6 px-4 sm:px-6">
-      <div className="flex flex-col sm:flex-row gap-3 sm:min-w-max">
+      <div className="flex flex-col sm:flex-row gap-3 sm:gap-2 sm:min-w-max">
         {colunas.map((col, i) => {
           const cards = cardsPorColuna[col.key] || []
           const isOver = overCol === col.key
           return (
             <motion.div key={col.key}
               variants={staggerItemVariants} initial="hidden" animate="show" custom={i}
-              className="w-full sm:w-72 sm:flex-shrink-0"
+              className="w-full sm:w-56 sm:flex-shrink-0"
               onDragOver={onDragOver(col.key)}
               onDragLeave={() => overCol === col.key && setOverCol(null)}
               onDrop={onDrop(col.key)}>
