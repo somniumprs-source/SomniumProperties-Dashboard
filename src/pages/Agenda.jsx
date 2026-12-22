@@ -238,7 +238,7 @@ export function Agenda({ embutido = false }) {
         {!loading && tab !== 'preparacao' && <ProximasCloseCalls tarefas={daAgenda} abrir={setModal} />}
 
         {!loading && porAprovar.length > 0 && tab !== 'preparacao' && (
-          <PorAprovar lista={porAprovar} agenda={daAgenda} aprovar={aprovar} eliminarVarias={eliminarVarias} accao={accao} abrir={setModal} />
+          <PorAprovar lista={porAprovar} agenda={daAgenda} aprovar={aprovar} eliminar={eliminar} eliminarVarias={eliminarVarias} accao={accao} abrir={setModal} />
         )}
 
         {tab === 'preparacao' ? <PreparacaoSemana /> : loading ? <PageSkeleton /> : tab === 'calendario'
@@ -686,34 +686,12 @@ function ProximasCloseCalls({ tarefas, abrir }) {
   )
 }
 
-function PorAprovar({ lista: todas, agenda, aprovar, eliminarVarias, accao, abrir }) {
-  // Rejeitar tem de ser rápido: a linha some logo (otimista) e o pedido segue
-  // em fundo; se falhar, volta a aparecer. Seleção múltipla, por origem e
-  // "Rejeitar duplicados" para limpar em lote.
-  const [escondidas, setEscondidas] = useState(new Set())
-  const [sel, setSel] = useState(new Set())
-  const lista = todas.filter(t => !escondidas.has(t.id))
+function PorAprovar({ lista, agenda, aprovar, eliminar, eliminarVarias, accao, abrir }) {
   // Possível duplicado: já há na Agenda uma tarefa aberta com o mesmo título,
   // ou da mesma pessoa/imóvel.
   const duplicadoDe = t => agenda.find(o => !concluida(o) && (normTitulo(o.tarefa) === normTitulo(t.tarefa)
     || (t.origem_tipo && o.origem_tipo === t.origem_tipo && o.origem_id === t.origem_id)))
-  const duplicadas = lista.filter(t => duplicadoDe(t))
-  const origens = [...lista.reduce((m, t) => m.set(origemDe(t), (m.get(origemDe(t)) || 0) + 1), new Map())]
   const quando = s => s ? new Date(s).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' }) + (temHora(s) ? ' ' + s.slice(11, 16) : '') : 'sem data'
-  const alternar = id => setSel(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
-  const selecionarTodas = () => setSel(sel.size === lista.length ? new Set() : new Set(lista.map(t => t.id)))
-  const selecionarOrigem = o => setSel(new Set(lista.filter(t => origemDe(t) === o).map(t => t.id)))
-
-  function rejeitar(alvo) {
-    if (!alvo.length) return
-    const ids = alvo.map(t => t.id)
-    setEscondidas(p => new Set([...p, ...ids]))
-    setSel(p => { const n = new Set(p); ids.forEach(i => n.delete(i)); return n })
-    accao(async () => {
-      try { await eliminarVarias(alvo) }
-      finally { setEscondidas(p => { const n = new Set(p); ids.forEach(i => n.delete(i)); return n }) }
-    })
-  }
   async function aprovarTodas() {
     const prontas = lista.filter(t => !faltaNaTarefa(t))
     if (!prontas.length) return
@@ -722,58 +700,24 @@ function PorAprovar({ lista: todas, agenda, aprovar, eliminarVarias, accao, abri
   }
   async function rejeitarTodas() {
     if (!(await confirmar(`Rejeitar e apagar as ${lista.length} tarefa(s) por aprovar?`))) return
-    rejeitar(lista)
+    accao(() => eliminarVarias(lista))
   }
-  async function rejeitarSelecionadas() {
-    const alvo = lista.filter(t => sel.has(t.id))
-    if (alvo.length > 1 && !(await confirmar(`Rejeitar e apagar ${alvo.length} tarefa(s) selecionada(s)?`))) return
-    rejeitar(alvo)
-  }
-  async function rejeitarDuplicadas() {
-    if (!(await confirmar(`Rejeitar e apagar ${duplicadas.length} possível(eis) duplicado(s)? As tarefas que já estão na Agenda ficam.`))) return
-    rejeitar(duplicadas)
-  }
-  if (!lista.length) return null
-  const botao = 'px-3 py-1 text-xs font-semibold rounded-lg border'
   return (
     <div className="rounded-xl border border-warning/40 bg-warning/5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-center gap-2 mb-2">
+      <div className="flex flex-wrap items-center gap-2 mb-3">
         <ShieldCheck className="w-4 h-4 text-ink-muted" />
         <h3 className="text-sm font-semibold text-ink">Por aprovar <span className="text-ink-muted font-normal">({lista.length})</span></h3>
         <span className="text-xs text-ink-muted">Criadas sozinhas pelo CRM. Só entram na Agenda e no Google Calendar depois de aprovadas.</span>
         <div className="ml-auto flex gap-2">
-          <button onClick={aprovarTodas} className={`${botao} border-line text-ink bg-surface-raised hover:bg-surface-muted`}>Aprovar todas</button>
-          <button onClick={rejeitarTodas} className={`${botao} border-danger/30 text-danger bg-danger/10 hover:bg-danger/15`}>Rejeitar todas</button>
+          <button onClick={aprovarTodas} className="px-3 py-1 text-xs font-semibold rounded-lg border border-line text-ink bg-surface-raised hover:bg-surface-muted">Aprovar todas</button>
+          <button onClick={rejeitarTodas} className="px-3 py-1 text-xs font-semibold rounded-lg border border-danger/30 text-danger bg-danger/10 hover:bg-danger/15">Rejeitar todas</button>
         </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <label className="flex items-center gap-2 text-xs text-ink-muted cursor-pointer select-none">
-          <input type="checkbox" checked={sel.size > 0 && sel.size === lista.length} onChange={selecionarTodas} className="rounded border-line" />
-          {sel.size > 0 ? `${sel.size} selecionada(s)` : 'Selecionar todas'}
-        </label>
-        {sel.size > 0 ? (
-          <>
-            <button onClick={rejeitarSelecionadas} className={`${botao} border-danger/30 text-danger bg-danger/10 hover:bg-danger/15`}>Rejeitar {sel.size} selecionada(s)</button>
-            <button onClick={() => setSel(new Set())} className="px-3 py-1 text-xs rounded-lg border border-line text-ink-muted hover:bg-surface-muted">Limpar seleção</button>
-          </>
-        ) : (
-          <>
-            {origens.length > 1 && origens.map(([o, n]) => (
-              <button key={o} onClick={() => selecionarOrigem(o)} title={`Selecionar as tarefas com origem «${o}»`}
-                className="px-2 py-0.5 text-[11px] rounded-full border border-line text-ink-muted bg-surface-raised hover:bg-surface-muted">{o} · {n}</button>
-            ))}
-            {duplicadas.length > 0 && (
-              <button onClick={rejeitarDuplicadas} className={`${botao} border-danger/30 text-danger bg-danger/10 hover:bg-danger/15`}>Rejeitar {duplicadas.length} duplicado(s)</button>
-            )}
-          </>
-        )}
       </div>
       <div className="flex flex-col gap-1.5">
         {lista.map(t => {
           const dup = duplicadoDe(t)
           return (
-            <div key={t.id} className={`flex flex-wrap items-center gap-2 bg-surface-raised border rounded-lg px-3 py-2 ${sel.has(t.id) ? 'border-accent ring-1 ring-accent/30' : 'border-line'}`}>
-              <input type="checkbox" checked={sel.has(t.id)} onChange={() => alternar(t.id)} className="w-4 h-4 rounded border-line shrink-0 cursor-pointer" />
+            <div key={t.id} className="flex flex-wrap items-center gap-2 bg-surface-raised border border-line rounded-lg px-3 py-2">
               <div className="flex-1 min-w-[200px] cursor-pointer" onClick={() => abrir({ tarefa: t, aprovar: true })}>
                 <p className="text-sm text-ink font-medium leading-tight">{t.tarefa}</p>
                 <div className="flex flex-wrap gap-1 mt-1">
@@ -784,7 +728,7 @@ function PorAprovar({ lista: todas, agenda, aprovar, eliminarVarias, accao, abri
                 </div>
               </div>
               <button onClick={() => accao(() => aprovar(t))} className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-success/30 text-success bg-success/10 hover:bg-success/15"><Check className="w-3.5 h-3.5" />Aprovar</button>
-              <button onClick={() => rejeitar([t])} title="Rejeitar e apagar" className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-danger/30 text-danger bg-danger/10 hover:bg-danger/15"><X className="w-3.5 h-3.5" />Rejeitar</button>
+              <button onClick={() => accao(() => eliminar(t))} className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-danger/30 text-danger bg-danger/10 hover:bg-danger/15"><X className="w-3.5 h-3.5" />Rejeitar</button>
             </div>
           )
         })}
