@@ -36,7 +36,8 @@ export const CONVERSAO = {
   negocio: { Porto: 0.65, Coimbra: 0.67 },
 }
 export const OFF_MARKET_MIN = 0.30
-export const PRAZOS = { contacto: 1, proposta: 10, aceite: 15, cumprimento: 0.90 }
+// Primeiro contacto em 24 horas desde a entrada no CRM; proposta e aceite em dias úteis.
+export const PRAZOS = { contactoHoras: 24, proposta: 10, aceite: 15, cumprimento: 0.90 }
 export const ROI_MIN = { total: 20, anualizado: 30 }
 
 // Lucro Líquido da Somnium Properties em 2027 (decisão de 18/12/2026): depois de

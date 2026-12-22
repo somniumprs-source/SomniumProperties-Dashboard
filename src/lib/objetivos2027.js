@@ -21,6 +21,8 @@ export function lerData(v) {
   return isNaN(d) ? null : d
 }
 const soDia = d => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+// Primeiro contacto em 24 horas: com só o dia da chamada, é o próprio dia ou o seguinte.
+const PRAZO_CONTACTO_DIAS = 1
 
 // Dias úteis (segunda a sexta) entre duas datas; 0 no mesmo dia.
 export function diasUteis(a, b) {
@@ -80,7 +82,9 @@ export function construir(raw, ano, hoje = new Date()) {
       if (!portal && i.nome_consultor) D[c].recebCons[kA]++
       D[c].pcN[kA]++
       const dCh = lerData(i.data_chamada)
-      if (dCh) { const du = diasUteis(dAdd, dCh); D[c].pcDias[kA].push(du); if (du <= 1) D[c].pcIn[kA]++ }
+      // Prazo de 24 horas desde a hora de entrada no CRM. O CRM guarda só o dia da
+      // chamada, por isso cumpre quando a chamada é no próprio dia ou no seguinte.
+      if (dCh && dAdd) { const dd = Math.max(0, Math.round((soDia(dCh) - soDia(dAdd)) / DIA)); D[c].pcDias[kA].push(dd); if (dd <= PRAZO_CONTACTO_DIAS) D[c].pcIn[kA]++ }
     }
     if (i.criterio_equity && (i.criterio_obra || i.criterio_pressao)) {
       const kq = add(c, 'qual', lerData(i.data_chamada) || dAdd)
