@@ -242,7 +242,7 @@ export function Agenda({ embutido = false }) {
         )}
 
         {tab === 'preparacao' ? <PreparacaoSemana /> : loading ? <PageSkeleton /> : tab === 'calendario'
-          ? <CalendarioTab tarefas={daAgenda} todas={tarefas} guardar={guardar} accao={accao} abrir={setModal} sincronizar={sincronizar} />
+          ? <CalendarioTab tarefas={daAgenda} todas={tarefas} guardar={guardar} eliminarVarias={eliminarVarias} accao={accao} abrir={setModal} sincronizar={sincronizar} />
           : <TarefasTab tarefas={daAgenda} guardar={guardar} eliminarVarias={eliminarVarias} eliminar={eliminar} accao={accao} abrir={setModal} />}
       </div>
 
@@ -418,13 +418,17 @@ function TarefaModal({ modal, saving, onClose, onSave, onDelete }) {
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 const ALTURA = (HORA_FIM - HORA_INI) * 60 * PX_MIN
 
-function CalendarioTab({ tarefas, todas = tarefas, guardar, accao, abrir, sincronizar }) {
+function CalendarioTab({ tarefas, todas = tarefas, guardar, eliminarVarias, accao, abrir, sincronizar }) {
   const [ref, setRef] = useState(() => new Date())
   const [quem, setQuem] = useState('todos')
   const [gcal, setGcal] = useState([])
   const [drag, setDrag] = useState(null)
   const grelha = useRef(null)
   const dragRef = useRef(null)
+  // Sem hora marcada: apagar depressa. A tarefa some logo e o pedido segue em
+  // fundo (volta se falhar); seleção múltipla para apagar várias de uma vez.
+  const [selSH, setSelSH] = useState(new Set())
+  const [escondidasSH, setEscondidasSH] = useState(new Set())
 
   const seg = useMemo(() => segunda(ref), [ref])
   const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => isoDia(maisDias(seg, i))), [seg])
@@ -480,9 +484,27 @@ function CalendarioTab({ tarefas, todas = tarefas, guardar, accao, abrir, sincro
       }
       if (grupo.length) fechar()
     }
-    const semHora = tarefas.filter(t => !t.inicio && !concluida(t) && passaFiltro(t))
+    const semHora = tarefas.filter(t => !t.inicio && !concluida(t) && passaFiltro(t) && !escondidasSH.has(t.id))
     return { comHora, diaInteiro, semHora }
-  }, [tarefas, todas, gcal, dias, quem, passaFiltro])
+  }, [tarefas, todas, gcal, dias, quem, passaFiltro, escondidasSH])
+
+  const alternarSH = id => setSelSH(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const todasSH = semHora.length > 0 && semHora.every(t => selSH.has(t.id))
+  function apagarSH(alvo) {
+    if (!alvo.length) return
+    const ids = alvo.map(t => t.id)
+    setEscondidasSH(p => new Set([...p, ...ids]))
+    setSelSH(p => { const n = new Set(p); ids.forEach(i => n.delete(i)); return n })
+    accao(async () => {
+      try { await eliminarVarias(alvo) }
+      finally { setEscondidasSH(p => { const n = new Set(p); ids.forEach(i => n.delete(i)); return n }) }
+    })
+  }
+  async function apagarSelecionadasSH() {
+    const alvo = semHora.filter(t => selSH.has(t.id))
+    if (alvo.length > 1 && !(await confirmar(`Apagar ${alvo.length} tarefa(s) sem hora marcada?`))) return
+    apagarSH(alvo)
+  }
 
   // ── Arrastar na grelha ───────────────────────────────────────
   function posicao(e) {
@@ -631,13 +653,33 @@ function CalendarioTab({ tarefas, todas = tarefas, guardar, accao, abrir, sincro
       <aside className="lg:w-72 shrink-0 bg-surface-raised rounded-xl border border-line p-3 self-start w-full">
         <h3 className="text-sm font-semibold text-ink flex items-center gap-1.5"><Inbox className="w-4 h-4 text-ink-muted" /> Sem hora marcada <span className="text-ink-muted font-normal">({semHora.length})</span></h3>
         <p className="text-[11px] text-ink-muted mt-0.5 mb-2">Arrasta para um dia da grelha para agendar.</p>
+        {semHora.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <label className="flex items-center gap-1.5 text-[11px] text-ink-muted cursor-pointer select-none">
+              <input type="checkbox" checked={todasSH} onChange={() => setSelSH(todasSH ? new Set() : new Set(semHora.map(t => t.id)))} className="rounded border-line" />
+              {selSH.size > 0 ? `${selSH.size} selecionada(s)` : 'Selecionar todas'}
+            </label>
+            {selSH.size > 0 && (
+              <>
+                <button onClick={apagarSelecionadasSH} className="ml-auto px-2 py-0.5 text-[11px] font-semibold rounded-lg border border-danger/30 text-danger bg-danger/10 hover:bg-danger/15">Apagar {selSH.size}</button>
+                <button onClick={() => setSelSH(new Set())} className="px-2 py-0.5 text-[11px] rounded-lg border border-line text-ink-muted hover:bg-surface-muted">Limpar</button>
+              </>
+            )}
+          </div>
+        )}
         <div className="flex flex-col gap-1.5 max-h-[640px] overflow-y-auto">
           {semHora.map(t => (
             <div key={t.id} draggable onDragStart={e => { e.dataTransfer.setData('text/tarefa', t.id); e.dataTransfer.effectAllowed = 'move' }}
               onClick={() => abrir({ tarefa: t })}
-              className={`rounded-lg border-l-4 px-2 py-1.5 text-xs cursor-grab hover:shadow-sm ${corResponsavel(t.funcionario)}`}>
-              <p className="leading-snug">{t.tarefa}</p>
-              <p className="text-[10px] opacity-70 mt-0.5">{t.funcionario || 'Por atribuir'}{t.data_limite ? ` · até ${t.data_limite.slice(8, 10)}/${t.data_limite.slice(5, 7)}` : ''}{t.origem_tipo === 'whatsapp' ? ' · WhatsApp' : ''}</p>
+              className={`group flex items-start gap-1.5 rounded-lg border-l-4 px-2 py-1.5 text-xs cursor-grab hover:shadow-sm ${corResponsavel(t.funcionario)} ${selSH.has(t.id) ? 'ring-1 ring-accent/50' : ''}`}>
+              <input type="checkbox" checked={selSH.has(t.id)} onChange={() => alternarSH(t.id)} onClick={e => e.stopPropagation()}
+                className="mt-0.5 rounded border-line shrink-0 cursor-pointer" />
+              <div className="flex-1 min-w-0">
+                <p className="leading-snug">{t.tarefa}</p>
+                <p className="text-[10px] opacity-70 mt-0.5">{t.funcionario || 'Por atribuir'}{t.data_limite ? ` · até ${t.data_limite.slice(8, 10)}/${t.data_limite.slice(5, 7)}` : ''}{t.origem_tipo === 'whatsapp' ? ' · WhatsApp' : ''}</p>
+              </div>
+              <button onClick={e => { e.stopPropagation(); apagarSH([t]) }} title="Apagar tarefa" aria-label="Apagar tarefa"
+                className="shrink-0 p-0.5 rounded text-ink-muted hover:text-danger hover:bg-danger/10"><Trash2 className="w-3.5 h-3.5" /></button>
             </div>
           ))}
           {!semHora.length && <p className="text-xs text-ink-muted/70 text-center py-6">Nada por agendar</p>}
