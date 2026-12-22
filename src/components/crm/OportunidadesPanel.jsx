@@ -4,6 +4,7 @@
  * para Cold Call em 24h; rejeitar descarta e não volta a aparecer.
  */
 import { useEffect, useState } from 'react'
+import { confirmar } from '../ui/ConfirmDialog.jsx'
 import { ImageOff, MapPin, Home, Calendar, Ruler } from 'lucide-react'
 import { apiFetch } from '../../lib/api.js'
 import { useToast } from '../ui/Toast.jsx'
@@ -21,6 +22,8 @@ export function OportunidadesPanel({ regiao }) {
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(true)
   const [rentAlvo, setRentAlvo] = useState(null) // candidato aberto no modal de rentabilidade
+  const [sel, setSel] = useState(new Set())
+  const [aRejeitar, setARejeitar] = useState(false)
   const toast = useToast()
 
   const load = async () => {
@@ -48,20 +51,53 @@ export function OportunidadesPanel({ regiao }) {
     } catch (e) { toast(e.message, 'error') }
   }
 
-  const rejeitar = async (id) => {
-    const motivo = window.prompt('Motivo da rejeição (opcional):') || null
-    try {
-      const r = await apiFetch(`/api/crm/oportunidades/${id}/rejeitar`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ motivo }),
-      })
-      const d = await r.json()
-      if (!r.ok) throw new Error(d.error || 'Falhou rejeitar')
-      setData(prev => prev.filter(c => c.id !== id))
-      setRentAlvo(null)
-      toast('Oportunidade rejeitada', 'success')
-    } catch (e) { toast(e.message, 'error') }
+  // Rejeitar é rápido: sem pedir motivo, o cartão sai logo e o pedido segue em
+  // fundo (volta se falhar). Em lote, 6 de cada vez, pela mesma rota.
+  const pedirRejeicao = async (id) => {
+    const r = await apiFetch(`/api/crm/oportunidades/${id}/rejeitar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ motivo: null }),
+    })
+    if (!r.ok && r.status !== 409) throw new Error('Falhou rejeitar')
+  }
+
+  const rejeitarVarias = async (ids) => {
+    if (!ids.length) return
+    const guardadas = data.filter(c => ids.includes(c.id))
+    setData(prev => prev.filter(c => !ids.includes(c.id)))
+    setSel(p => { const n = new Set(p); ids.forEach(i => n.delete(i)); return n })
+    setRentAlvo(null)
+    setARejeitar(true)
+    const falhadas = []
+    for (let i = 0; i < ids.length; i += 6) {
+      const lote = ids.slice(i, i + 6)
+      const res = await Promise.allSettled(lote.map(pedirRejeicao))
+      res.forEach((x, k) => { if (x.status === 'rejected') falhadas.push(lote[k]) })
+    }
+    setARejeitar(false)
+    if (falhadas.length) {
+      setData(prev => [...guardadas.filter(c => falhadas.includes(c.id)), ...prev])
+      toast(`${falhadas.length} de ${ids.length} não foram rejeitadas. Tenta de novo.`, 'error')
+    } else {
+      toast(ids.length === 1 ? 'Oportunidade rejeitada' : `${ids.length} oportunidades rejeitadas`, 'success')
+    }
+    if (!falhadas.length && data.length - ids.length <= 0) load()
+  }
+
+  const rejeitar = (id) => rejeitarVarias([id])
+  const alternar = id => setSel(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const todasSel = data.length > 0 && sel.size === data.length
+  const selecionarTodas = () => setSel(todasSel ? new Set() : new Set(data.map(c => c.id)))
+  const rejeitarSelecionadas = async () => {
+    const ids = data.filter(c => sel.has(c.id)).map(c => c.id)
+    if (ids.length > 1 && !(await confirmar(`Rejeitar ${ids.length} oportunidade(s)? Não voltam a aparecer.`))) return
+    rejeitarVarias(ids)
+  }
+  const rejeitarSemSinal = async () => {
+    const ids = data.filter(semSinal).map(c => c.id)
+    if (!(await confirmar(`Rejeitar as ${ids.length} oportunidade(s) sem sinal de equity? Não voltam a aparecer.`))) return
+    rejeitarVarias(ids)
   }
 
   if (loading) return <div className="text-center text-sm text-ink-muted py-12">A carregar oportunidades...</div>
@@ -74,11 +110,29 @@ export function OportunidadesPanel({ regiao }) {
     )
   }
 
+  const nSemSinal = data.filter(semSinal).length
+  const botao = 'px-3 py-1 text-xs font-semibold rounded-lg border'
   return (
     <>
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 mb-3 py-2 bg-surface/95 backdrop-blur">
+        <label className="flex items-center gap-2 text-xs text-ink-muted cursor-pointer select-none">
+          <input type="checkbox" checked={todasSel} onChange={selecionarTodas} className="w-4 h-4 rounded border-line" />
+          {sel.size > 0 ? `${sel.size} de ${data.length} selecionada(s)` : `Selecionar todas (${data.length})`}
+        </label>
+        {sel.size > 0 ? (
+          <>
+            <button onClick={rejeitarSelecionadas} disabled={aRejeitar} className={`${botao} border-danger/30 text-danger bg-danger/10 hover:bg-danger/15 disabled:opacity-50`}>Rejeitar {sel.size} selecionada(s)</button>
+            <button onClick={() => setSel(new Set())} className="px-3 py-1 text-xs rounded-lg border border-line text-ink-muted hover:bg-surface-muted">Limpar seleção</button>
+          </>
+        ) : nSemSinal > 0 && (
+          <button onClick={rejeitarSemSinal} disabled={aRejeitar} className={`${botao} border-danger/30 text-danger bg-danger/10 hover:bg-danger/15 disabled:opacity-50`}>Rejeitar {nSemSinal} sem sinal de equity</button>
+        )}
+        {aRejeitar && <span className="text-xs text-ink-muted">A rejeitar…</span>}
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {data.map((c, i) => (
           <OportunidadeCard key={c.id} candidato={c} tone={PLACEHOLDER_TONES[i % PLACEHOLDER_TONES.length]}
+            selecionada={sel.has(c.id)} onSelecionar={() => alternar(c.id)}
             onOpen={() => setRentAlvo(c)} onAprovar={() => aprovar(c.id)} onRejeitar={() => rejeitar(c.id)} />
         ))}
       </div>
@@ -109,6 +163,8 @@ export function OportunidadesPanel({ regiao }) {
   )
 }
 
+const semSinal = c => !c.sinal_equity_ano && !c.sinal_equity_preco_m2 && !c.sinal_obras
+
 function estimativaAnalise(c) {
   const area = Number(c.area) || 0
   const compra = Number(c.preco) || 0
@@ -118,11 +174,13 @@ function estimativaAnalise(c) {
   return { compra, obra, vvr, meses: 6 }
 }
 
-function OportunidadeCard({ candidato: c, tone, onOpen, onAprovar, onRejeitar }) {
+function OportunidadeCard({ candidato: c, tone, selecionada, onSelecionar, onOpen, onAprovar, onRejeitar }) {
   return (
-    <div className="rounded-2xl border border-line  bg-surface-raised  shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-[background-color,border-color,color,box-shadow,opacity,transform] cursor-pointer overflow-hidden flex flex-col"
+    <div className={`rounded-2xl border ${selecionada ? 'border-accent ring-2 ring-accent/30' : 'border-line'} bg-surface-raised  shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-[background-color,border-color,color,box-shadow,opacity,transform] cursor-pointer overflow-hidden flex flex-col`}
       onClick={onOpen}>
       <div className={`relative h-36 bg-gradient-to-br ${tone} flex items-center justify-center`}>
+        <input type="checkbox" checked={selecionada} onChange={onSelecionar} onClick={e => e.stopPropagation()}
+          title="Selecionar" className="absolute top-2.5 left-2.5 w-5 h-5 rounded border-white/70 cursor-pointer" />
         <ImageOff className="w-8 h-8 text-white/60" />
         <span className="absolute top-2.5 right-2.5 text-[10.5px] font-semibold text-white bg-black/40 backdrop-blur px-2.5 py-1 rounded-full">
           {c.concelho}
