@@ -13,7 +13,7 @@ import { Tabs } from '../ui/Tabs.jsx'
 import { Badge } from '../ui/Badge.jsx'
 import { apiFetch } from '../../lib/api.js'
 import {
-  CIDADES, METAS_ANUAIS, NEGOCIOS_ANO, LUCRO_EM_ANDAMENTO, objetivoLucro, lucroMedioNegocio, PLANO_NEGOCIOS, CONVERSAO, OFF_MARKET_MIN, PRAZOS,
+  CIDADES, METAS_ANUAIS, NEGOCIOS_ANO, LUCRO_EM_ANDAMENTO, LUCRO_POR_NEGOCIO, TAXA_IMPOSTO, objetivoLucro, lucroMedioNegocio, PLANO_NEGOCIOS, CONVERSAO, OFF_MARKET_MIN, PRAZOS,
 } from '../../lib/metas2027.js'
 import { construir, mediana, lucroDoAno } from '../../lib/objetivos2027.js'
 
@@ -181,12 +181,12 @@ function LucroLiquido({ ano, linhas, objetivo, esperado, porCidade, medio, fase 
         <div className="overflow-x-auto mt-3 border-t border-line">
           <table className="w-full text-ui">
             <thead><tr className="text-caption text-ink-muted text-left">
-              <th className="py-2 font-medium">Projeto</th><th className="py-2 font-medium">Modelo</th><th className="py-2 font-medium">Cidade</th>
+              <th className="py-2 font-medium">Projeto</th><th className="py-2 font-medium">Modelo</th><th className="py-2 font-medium">Cidade</th><th className="py-2 font-medium text-right">Lucro bruto</th>
               <th className="py-2 font-medium text-right">Recebido</th><th className="py-2 font-medium text-right">A receber</th><th className="py-2 font-medium text-right">Próxima data</th><th className="py-2 font-medium pl-3">Nota</th>
             </tr></thead>
             <tbody>{linhas.map(l => (
               <tr key={l.id} className="border-t border-line">
-                <td className="py-2 text-ink">{l.nome}</td><td className="py-2 text-ink-muted">{MODELO_CURTO[l.categoria] || l.categoria}</td><td className="py-2 text-ink-muted">{l.cidade || '—'}</td>
+                <td className="py-2 text-ink">{l.nome}</td><td className="py-2 text-ink-muted">{MODELO_CURTO[l.categoria] || l.categoria}</td><td className="py-2 text-ink-muted">{l.cidade || '—'}</td><td className="py-2 text-right num text-ink-muted">{l.bruto ? eur0(l.bruto) : '—'}</td>
                 <td className="py-2 text-right num">{l.recebido ? eur0(l.recebido) : '—'}</td><td className="py-2 text-right num">{l.aReceber ? eur0(l.aReceber) : '—'}</td>
                 <td className="py-2 text-right num text-ink-muted">{l.proxima ? l.proxima.toLocaleDateString('pt-PT') : '—'}</td>
                 <td className={`py-2 pl-3 text-caption ${l.atraso ? 'text-danger' : 'text-ink-muted'}`}>{notas(l)}</td>
@@ -195,7 +195,7 @@ function LucroLiquido({ ano, linhas, objetivo, esperado, porCidade, medio, fase 
           </table>
         </div>
       )}
-      <p className="text-caption text-ink-muted mt-3">Cada pagamento conta no ano da sua data. Cedências, mediação e consultoria entram pelo valor faturado menos 20,25%; no CAEP e no Fix and Flip entra a parte líquida da Somnium Properties na análise ativa. Projeto sem lucro calculado conta pelo valor médio do objetivo.</p>
+      <p className="text-caption text-ink-muted mt-3">Cada pagamento conta no ano da sua data. Numa cedência, o lucro bruto é a fee faturada e o Lucro Líquido é a fee menos 20,25%; ao valor médio do objetivo, uma cedência dá {eur0(LUCRO_POR_NEGOCIO.ced / (1 - TAXA_IMPOSTO))} de lucro bruto e {eur0(LUCRO_POR_NEGOCIO.ced)} de Lucro Líquido. No CAEP e no Fix and Flip entra a parte líquida da Somnium Properties na análise ativa. Projeto sem lucro calculado conta pelo valor médio do objetivo.</p>
     </Painel>
   )
 }

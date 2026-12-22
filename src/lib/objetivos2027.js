@@ -234,7 +234,9 @@ export function lucroDoAno(negocios, ano, ate, hoje = new Date()) {
       }
     }
     if (recebido + aReceber <= 0) continue
-    linhas.push({ id: n.id, nome: n.movimento || 'Projeto sem nome', categoria: n.categoria, cidade: cidadeDe(n.regiao), recebido, aReceber, semData, atraso, proxima, fonte })
+    // Nas cedências (e na mediação e consultoria) mostra-se também o lucro bruto: o valor faturado antes de impostos.
+    const bruto = FATURADO.has(n.categoria) ? (recebido + aReceber) / (1 - TAXA_IMPOSTO) : null
+    linhas.push({ id: n.id, nome: n.movimento || 'Projeto sem nome', categoria: n.categoria, cidade: cidadeDe(n.regiao), recebido, aReceber, bruto, semData, atraso, proxima, fonte })
   }
   return linhas.sort((a, b) => (b.recebido + b.aReceber) - (a.recebido + a.aReceber))
 }
