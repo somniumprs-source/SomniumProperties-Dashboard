@@ -97,7 +97,7 @@ import {
 import { generateRelatorioExpansaoGaia } from './pdfRelatorioExpansaoGaia.js'
 import { gerarResumoProjeto, invalidarCacheAi, aplicarResumoProjeto } from './projetoAiAssistant.js'
 import { audit, descreverMudanca } from './projetoAuditLog.js'
-import { calcAnalise, calcStressTests, calcCAEP } from './calcEngine.js'
+import { calcAnalise, calcStressTests, calcCAEP, paraGravar } from './calcEngine.js'
 import rateLimit from 'express-rate-limit'
 
 // Rate limit para endpoints de IA (controla custos)
@@ -1488,7 +1488,7 @@ async function recalcAnaliseActivaCompra(imovelId) {
   const calculados = calcAnalise(inputs)
   const stress = calcStressTests(inputs)
   const now = new Date().toISOString()
-  const updates = { compra, fee_cedencia: feeCedencia, ...calculados, stress_tests: JSON.stringify(stress), updated_at: now }
+  const updates = { compra, fee_cedencia: feeCedencia, ...paraGravar(calculados), stress_tests: JSON.stringify(stress), updated_at: now }
 
   const entries = Object.entries(updates)
   const sets = entries.map(([k], i) => `${k} = $${i + 1}`)
@@ -3520,7 +3520,7 @@ async function recalcAnaliseAfetacao(imovelId, mista) {
   const caep = caepCfg ? calcCAEP(inputs, caepCfg) : null
   if (caep && caepCfg.investidores_fonte) caep.investidores_fonte = caepCfg.investidores_fonte
   const now = new Date().toISOString()
-  const updates = { vpt: mista.vpt, perc_servicos: mista.perc_servicos, ...calculados, stress_tests: stress, versao: (analise.versao || 1) + 1, updated_at: now }
+  const updates = { vpt: mista.vpt, perc_servicos: mista.perc_servicos, ...paraGravar(calculados), stress_tests: stress, versao: (analise.versao || 1) + 1, updated_at: now }
   if (caep) updates.caep = caep
   const entries = Object.entries(updates)
   const sets = entries.map(([k], i) => `${k} = $${i + 1}`)

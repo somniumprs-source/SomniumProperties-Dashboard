@@ -180,6 +180,19 @@ export function calcIRS({ categoria, maisValia, vvr, lucroBruto, englobamento, t
   }
 }
 
+// ── Campos só de ecrã ────────────────────────────────────────
+// O retorno depois de impostos sai do calcAnalise para o ecrã (Quick Check,
+// Stress Tests), mas não tem coluna em analises: o ecrã calcula-o a partir do
+// lucro líquido (src/lib/limitesROI.js). Gravá-lo fazia falhar todas as
+// gravações de análises desde 17/12/2026 («column retorno_total_liquido of
+// relation analises does not exist»). Tirar sempre antes de escrever na BD.
+export const CAMPOS_SO_ECRA = ['retorno_total_liquido', 'retorno_anualizado_liquido']
+export function paraGravar(calculados) {
+  const out = { ...calculados }
+  for (const k of CAMPOS_SO_ECRA) delete out[k]
+  return out
+}
+
 // ── Cálculo principal ────────────────────────────────────────
 
 export function calcAnalise(inputs) {

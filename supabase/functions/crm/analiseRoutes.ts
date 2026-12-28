@@ -8,7 +8,7 @@
  */
 import pool from "../_shared/pg.ts";
 import { ensureColumn } from "../_shared/crud.ts";
-import { calcAnalise, calcStressTests, calcCAEP, quickCheck } from "../_shared/calcEngine.ts";
+import { calcAnalise, calcStressTests, calcCAEP, quickCheck, paraGravar } from "../_shared/calcEngine.ts";
 import { calcOrcamentoObra } from "../_shared/orcamentoObraEngine.ts";
 import { uploadPublic, removeFromStorage } from "../_shared/storage.ts";
 import { isWholesaling } from "../_shared/modelos.ts";
@@ -408,7 +408,7 @@ export function registerAnaliseRoutes(app: any) {
         : null;
 
       // Montar SET
-      const updates: any = { ...merged, ...calculados, stress_tests: stress, versao: (existing.versao || 1) + 1, updated_at: now };
+      const updates: any = { ...merged, ...paraGravar(calculados), stress_tests: stress, versao: (existing.versao || 1) + 1, updated_at: now };
       if (caepResult) updates.caep = caepResult;
 
       const SKIP = new Set(["id", "imovel_id", "activa", "created_at"]);

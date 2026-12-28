@@ -99,7 +99,7 @@ import {
 import { registerRegiaoRoutes } from "./regiaoRoutes.ts";
 import { registerAnaliseRoutes, propagarParaImovel, resyncCaepInvestidores } from "./analiseRoutes.ts";
 import { registerOrcamentoRoutes } from "./orcamentoRoutes.ts";
-import { calcAnalise, calcStressTests, calcCAEP } from "../_shared/calcEngine.ts";
+import { calcAnalise, calcStressTests, calcCAEP, paraGravar } from "../_shared/calcEngine.ts";
 // ── Subsistema PROJETOS (Fix and Flip) ─────────────────────────
 import {
   FASES_POR_CATEGORIA, getTemplateFases, getFaseConfigGlobal,
@@ -1917,7 +1917,7 @@ async function recalcAnaliseActivaCompra(imovelId: string) {
   const calculados = calcAnalise(inputs);
   const stress = calcStressTests(inputs);
   const now = new Date().toISOString();
-  const updates: any = { compra, fee_cedencia: feeCedencia, ...calculados, stress_tests: JSON.stringify(stress), updated_at: now };
+  const updates: any = { compra, fee_cedencia: feeCedencia, ...paraGravar(calculados), stress_tests: JSON.stringify(stress), updated_at: now };
 
   const entries = Object.entries(updates);
   const sets = entries.map(([k], i) => `${k} = $${i + 1}`);
@@ -4698,7 +4698,7 @@ async function recalcAnaliseAfetacao(imovelId: string, mista: { vpt: number; per
   const caep: any = caepCfg ? calcCAEP(inputs, caepCfg) : null;
   if (caep && caepCfg.investidores_fonte) caep.investidores_fonte = caepCfg.investidores_fonte;
   const now = new Date().toISOString();
-  const updates: any = { vpt: mista.vpt, perc_servicos: mista.perc_servicos, ...calculados, stress_tests: stress, versao: (analise.versao || 1) + 1, updated_at: now };
+  const updates: any = { vpt: mista.vpt, perc_servicos: mista.perc_servicos, ...paraGravar(calculados), stress_tests: stress, versao: (analise.versao || 1) + 1, updated_at: now };
   if (caep) updates.caep = caep;
   const entries = Object.entries(updates);
   const sets = entries.map(([k], i) => `${k} = $${i + 1}`);

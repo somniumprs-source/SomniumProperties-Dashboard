@@ -10,7 +10,7 @@ import multer from 'multer'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import pool from './pg.js'
-import { calcAnalise, calcStressTests, calcCAEP, quickCheck } from './calcEngine.js'
+import { calcAnalise, calcStressTests, calcCAEP, quickCheck, paraGravar } from './calcEngine.js'
 import { calcOrcamentoObra } from './orcamentoObraEngine.js'
 import { uploadImovel, supabaseStorage } from './routes.js'
 import { isWholesaling } from '../lib/modelos.js'
@@ -205,7 +205,7 @@ router.put('/analises/:id', async (req, res) => {
       : null
 
     // Montar SET
-    const updates = { ...merged, ...calculados, stress_tests: stress, versao: (existing.versao || 1) + 1, updated_at: now }
+    const updates = { ...merged, ...paraGravar(calculados), stress_tests: stress, versao: (existing.versao || 1) + 1, updated_at: now }
     if (caepResult) updates.caep = caepResult
 
     const SKIP = new Set(['id', 'imovel_id', 'activa', 'created_at'])
