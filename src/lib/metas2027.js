@@ -16,8 +16,12 @@ export const METAS_ANUAIS = {
   Coimbra: { recebC: 245, recebP: 269, qualC: 98,  qualP: 54, visitas: 73, estudos: 66, propostas: 54, aceites: 11 },
 }
 
-// Negócios novos por trimestre (meta base) e divisão por modelo.
-export const PLANO_NEGOCIOS = { Porto: [0, 1, 2, 2], Coimbra: [1, 2, 2, 2] }
+// Cedências por trimestre. Os Flips não se dividem por trimestre: têm marcos com
+// data limite (decisão de 22/12/2026), para serem vendidos ainda em 2027 —
+// 1 assinado até ao fim de fevereiro e os restantes 3 até ao fim de agosto.
+export const PLANO_CEDENCIAS = { Porto: [0, 1, 2, 2], Coimbra: [0, 1, 1, 1] }
+// Marcos dos Flips novos: n Flips a mais até ao dia/mês indicado (acumulam).
+export const MARCOS_FLIPS = { Porto: [], Coimbra: [{ mes: 2, dia: 28, n: 1 }, { mes: 8, dia: 31, n: 3 }] }
 export const NEGOCIOS_ANO = { Porto: { ced: 5, flip: 0 }, Coimbra: { ced: 3, flip: 4 } }
 
 // Os volumes crescem com a rede: 20%, 25%, 27% e 28% do ano em cada trimestre.

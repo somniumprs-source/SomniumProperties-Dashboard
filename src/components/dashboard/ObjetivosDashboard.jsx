@@ -13,7 +13,7 @@ import { Tabs } from '../ui/Tabs.jsx'
 import { Badge } from '../ui/Badge.jsx'
 import { apiFetch } from '../../lib/api.js'
 import {
-  CIDADES, METAS_ANUAIS, NEGOCIOS_ANO, LUCRO_EM_ANDAMENTO, LUCRO_POR_NEGOCIO, TAXA_IMPOSTO, objetivoLucro, lucroMedioNegocio, PLANO_NEGOCIOS, CONVERSAO, OFF_MARKET_MIN, PRAZOS,
+  CIDADES, METAS_ANUAIS, NEGOCIOS_ANO, LUCRO_EM_ANDAMENTO, LUCRO_POR_NEGOCIO, TAXA_IMPOSTO, objetivoLucro, lucroMedioNegocio, PLANO_CEDENCIAS, CONVERSAO, OFF_MARKET_MIN, PRAZOS,
 } from '../../lib/metas2027.js'
 import { construir, mediana, lucroDoAno } from '../../lib/objetivos2027.js'
 
@@ -98,6 +98,30 @@ const MESES_TRIMESTRE = ['janeiro a março', 'abril a junho', 'julho a setembro'
 
 // Plano de negócios por trimestre. Cada trimestre diz o que é (realizado de
 // previsto), em que estado está e, ao clicar, leva o filtro do topo para ele.
+// Flips novos: marcos com data limite, para serem vendidos ainda no ano.
+function MarcosFlips({ marcos, geral }) {
+  return (
+    <div className="mt-4">
+      <p className="text-ui font-semibold text-ink">Flips novos: marcos</p>
+      <p className="text-caption text-ink-muted mb-2">Flips assinados até cada data limite, para serem vendidos ainda no ano.</p>
+      <div className="grid grid-cols-2 gap-1.5">
+        {marcos.map((x, i) => {
+          const s = !x.comecou ? 'na' : estado(x.r)
+          return (
+            <div key={i} title={`${x.feito} de ${x.alvo} Flips até ${x.lim.toLocaleDateString('pt-PT')}`} className="rounded-lg border border-line px-2 py-1.5">
+              <span className="block text-caption text-ink-muted">Até {x.lim.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}{geral ? ` · ${x.c}` : ''}</span>
+              <b className="block text-base text-ink num leading-tight">{x.comecou ? x.feito : '–'}<span className="text-caption font-normal text-ink-muted"> de {x.alvo}</span></b>
+              <span className="block h-1 rounded bg-surface-muted overflow-hidden mt-1">
+                <span className={`block h-full ${BARRA[s]}`} style={{ width: `${x.alvo ? Math.min(x.feito / x.alvo, 1) * 100 : 0}%` }} />
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function Trimestres({ plano, porCidade, realizado, atual, completo, comecou, selecionado, onTrimestre }) {
   const [foco, setFoco] = useState(null)
   const q0 = foco ?? selecionado ?? atual
@@ -105,7 +129,7 @@ function Trimestres({ plano, porCidade, realizado, atual, completo, comecou, sel
   const r = realizado[q0]
   return (
     <div className="mt-4">
-      <p className="text-ui font-semibold text-ink">Negócios por trimestre</p>
+      <p className="text-ui font-semibold text-ink">Cedências por trimestre</p>
       <p className="text-caption text-ink-muted mb-2">Realizado de previsto no plano. Clica num trimestre para o abrir.</p>
       <div className="grid grid-cols-4 gap-1.5" onMouseLeave={() => setFoco(null)}>
         {plano.map((v, q) => {
@@ -115,7 +139,7 @@ function Trimestres({ plano, porCidade, realizado, atual, completo, comecou, sel
           return (
             <button key={q} type="button" disabled={fut} onClick={() => onTrimestre?.(q)}
               onMouseEnter={() => setFoco(q)} onFocus={() => setFoco(q)} onBlur={() => setFoco(null)}
-              aria-label={`${q + 1}.º trimestre: ${fut ? 'por começar' : `${feito} de ${v} negócios`}`}
+              aria-label={`${q + 1}.º trimestre: ${fut ? 'por começar' : `${feito} de ${v} cedências`}`}
               className={`rounded-lg border px-2 py-1.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default
                 ${selecionado === q ? 'border-accent bg-accent/10' : ativo ? 'border-ink-muted' : 'border-line'} ${fut ? 'opacity-60' : 'hover:border-accent'}`}>
               <span className="block text-caption text-ink-muted">{q + 1}.º trim.</span>
@@ -129,7 +153,7 @@ function Trimestres({ plano, porCidade, realizado, atual, completo, comecou, sel
       </div>
       <p className="text-caption text-ink-muted mt-2 min-h-[2.5em]" aria-live="polite">
         <b className="text-ink">{q0 + 1}.º trimestre ({MESES_TRIMESTRE[q0]}), {estadoQ(q0)}:</b>{' '}
-        {r == null ? `${plano[q0]} ${plano[q0] === 1 ? 'negócio previsto' : 'negócios previstos'}` : `${r} de ${plano[q0]} ${plano[q0] === 1 ? 'negócio previsto' : 'negócios previstos'}`} ({porCidade[q0]}).
+        {r == null ? `${plano[q0]} ${plano[q0] === 1 ? 'cedência prevista' : 'cedências previstas'}` : `${r} de ${plano[q0]} ${plano[q0] === 1 ? 'cedência prevista' : 'cedências previstas'}`} ({porCidade[q0]}).
       </p>
     </div>
   )
@@ -258,7 +282,19 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
   const xy = (k, v) => `${((k + 0.5) / m.NW) * 100},${100 - (v / mx) * 100}`
   const sObj = m.W ? estado(negYtd / negMeta) : 'na'
   const negHoje = S('neg', ate(m.W - 1)), metaHoje = TNA(ate(m.W - 1))
-  const qPlano = [0, 1, 2, 3].map(q => locs.reduce((s, c) => s + PLANO_NEGOCIOS[c][q], 0))
+  const qPlano = [0, 1, 2, 3].map(q => locs.reduce((s, c) => s + PLANO_CEDENCIAS[c][q], 0))
+  // Marcos dos Flips: alvo acumulado até cada data limite e Flips feitos até lá (ou até hoje).
+  const marcosF = []
+  for (const c of locs) {
+    let alvo = 0
+    for (const x of m.marcos[c]) {
+      alvo += x.n
+      const ateK = Math.min(x.fim, m.W)
+      const feito = S('flip', ate(ateK - 1), [c])
+      const fechado = m.W >= x.fim, esperado = fechado ? alvo : alvo - x.n + x.porSemana * Math.max(0, Math.min(m.W, x.fim) - x.ini)
+      marcosF.push({ c, alvo, feito, lim: x.lim, fechado, comecou: m.W > 0, r: esperado ? feito / esperado : null })
+    }
+  }
 
   // 3. Funil (Semana e Mês: últimos 90 dias)
   const kf = curto ? ate(fim).filter(k => k > fim - 13) : ks
@@ -348,8 +384,9 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
           {loc === 'Geral' && CIDADES.map(c => linhaDiv(c, S('neg', doAno, [c]), NEGOCIOS_ANO[c].ced + NEGOCIOS_ANO[c].flip))}
           {linhaDiv('Cedências', S('ced', doAno), cedY)}
           {flY > 0 && linhaDiv('Flips', S('flip', doAno), flY)}
-          <Trimestres plano={qPlano} porCidade={[0, 1, 2, 3].map(q => locs.map(c => `${c} ${PLANO_NEGOCIOS[c][q]}`).join(' · '))}
-            realizado={[0, 1, 2, 3].map(q => { const l = ate(m.W - 1).filter(k => m.wk[k].q === q); return l.length ? S('neg', l) : null })}
+          {marcosF.length > 0 && <MarcosFlips marcos={marcosF} geral={loc === 'Geral'} />}
+          <Trimestres plano={qPlano} porCidade={[0, 1, 2, 3].map(q => locs.map(c => `${c} ${PLANO_CEDENCIAS[c][q]}`).join(' · '))}
+            realizado={[0, 1, 2, 3].map(q => { const l = ate(m.W - 1).filter(k => m.wk[k].q === q); return l.length ? S('ced', l) : null })}
             atual={m.W ? m.wk[m.W - 1].q : 0} completo={m.W >= m.NW} comecou={m.W > 0}
             selecionado={per === 'trimestre' ? m.wk[ks[0]].q : null} onTrimestre={onTrimestre} />
         </Painel>

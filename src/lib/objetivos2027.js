@@ -3,7 +3,7 @@
 // constroem-se as séries semanais por cidade e as metas de cada semana, para a
 // página somar qualquer período (semana, mês, trimestre, semestre ou ano).
 import {
-  CIDADES, REGIAO_CIDADE, METAS_ANUAIS, PLANO_NEGOCIOS, PESO_TRIMESTRE, CONSULTORES, TAXA_IMPOSTO, LUCRO_POR_NEGOCIO,
+  CIDADES, REGIAO_CIDADE, METAS_ANUAIS, PLANO_CEDENCIAS, MARCOS_FLIPS, PESO_TRIMESTRE, CONSULTORES, TAXA_IMPOSTO, LUCRO_POR_NEGOCIO,
 } from './metas2027.js'
 import { motivoPrincipal } from '../components/crm/detailPanelConstants.js'
 
@@ -144,14 +144,28 @@ export function construir(raw, ano, hoje = new Date()) {
   }
 
   const tw = (c, key, k) => METAS_ANUAIS[c][key] * PESO_TRIMESTRE[wk[k].q] / nQ[wk[k].q]
-  const tn = (c, k) => PLANO_NEGOCIOS[c][wk[k].q] / nQ[wk[k].q]
+  // Meta semanal de negócios: cedências repartidas pelo trimestre; cada marco de
+  // Flips repartido pelas semanas entre o marco anterior e a sua data limite.
+  const marcos = Object.fromEntries(CIDADES.map(c => {
+    let ini = 0
+    return [c, MARCOS_FLIPS[c].map(x => {
+      const lim = new Date(ano, x.mes - 1, x.dia)
+      let fim = ini; while (fim < NW && wk[fim].s <= lim) fim++
+      const o = { ...x, lim, ini, fim, porSemana: fim > ini ? x.n / (fim - ini) : 0 }
+      ini = fim
+      return o
+    })]
+  }))
+  const tf = (c, k) => marcos[c].reduce((s, x) => s + (k >= x.ini && k < x.fim ? x.porSemana : 0), 0)
+  const tc = (c, k) => PLANO_CEDENCIAS[c][wk[k].q] / nQ[wk[k].q]
+  const tn = (c, k) => tc(c, k) + tf(c, k)
   function consT(c, k) {
     const q = wk[k].q; let pos = 0
     for (let j = 0; j < k; j++) if (wk[j].q === q) pos++
     const s0 = q ? CONSULTORES[c][q - 1] : CONSULTORES[c][0] / 2
     return s0 + (CONSULTORES[c][q] - s0) * (pos + 1) / nQ[q]
   }
-  return { ano, wk, NW, W, D, motivos, negocios, consAtivos, tw, tn, consT, nQ }
+  return { ano, wk, NW, W, D, motivos, negocios, consAtivos, tw, tn, tc, tf, marcos, consT, nQ }
 }
 
 const intervalo = (a, b) => a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()
