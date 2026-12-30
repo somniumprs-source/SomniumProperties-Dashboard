@@ -10,7 +10,6 @@ import { AlertCircle, Loader2 } from 'lucide-react'
 import { apiFetch } from '../../lib/api.js'
 
 const NEG = '#a8432f'
-const GOLD = '#C9A84C'
 const fmtSemana = (s) => { const [, m, d] = String(s).split('-'); return `${d}/${m}` }
 const eur = (v) => `${Math.round(v || 0).toLocaleString('pt-PT')} €`
 
@@ -27,33 +26,30 @@ function Numero({ titulo, valor, unidade, comentario, negativo }) {
 }
 
 // Linha semanal com a meta a tracejado dourado; o último ponto fica a vermelho se falhar a meta.
+// Mesmo desenho do GraficoAcumulado (Objetivos): grelha de fundo, meta a
+// tracejado cinzento, realizado em linha e área douradas, eixo e legenda em HTML.
 function Multiplo({ titulo, legenda, semanas, campo, meta }) {
   const v = semanas.map(s => s[campo] ?? 0)
-  const W = 360, H = 56, TOPO = 12
-  const max = Math.max(meta * 1.5, ...v.map(x => Math.min(x, meta * 2)))
-  const y = (x) => H - Math.min(x, max) / max * (H - TOPO)
-  const X = (i) => 6 + i * (W - 12) / Math.max(1, v.length - 1)
-  const pontos = v.map((x, i) => `${X(i)},${y(x)}`).join(' ')
-  const ult = v.length - 1
+  const n = v.length
+  const mx = Math.max(meta * 1.5, ...v.map(x => Math.min(x, meta * 2.5)), 1) * 1.08
+  const xy = (k, x) => `${((k + 0.5) / n) * 100},${100 - (Math.min(x, mx) / mx) * 100}`
   return (
     <div>
-      <h5 className="text-xs font-medium text-ink">{titulo}</h5>
-      <p className="text-[10px] text-ink-muted">{legenda}</p>
-      <svg viewBox={`0 0 ${W} ${H + 18}`} className="w-full mt-1" role="img" aria-label={`${titulo}: ${v.join(', ')}; meta ${meta}`}>
-        <line x1="0" x2={W} y1={H} y2={H} stroke="currentColor" className="text-line" />
-        <line x1="0" x2={W} y1={y(meta)} y2={y(meta)} stroke={GOLD} strokeWidth="1.2" strokeDasharray="4 3" />
-        <text x={W} y={y(meta) - 5} textAnchor="end" fontSize="8" fill="#9a7f2e">meta {meta}</text>
-        <polygon points={`${X(0)},${H} ${pontos} ${X(ult)},${H}`} fill="currentColor" fillOpacity="0.05" className="text-ink" />
-        <polyline points={pontos} fill="none" stroke="currentColor" strokeWidth="1.3" className="text-ink" />
-        {v.map((x, i) => (
-          <g key={i}>
-            <circle cx={X(i)} cy={y(x)} r={i === ult ? 2.6 : 0} fill={i === ult && x < meta ? NEG : 'currentColor'} className="text-ink">
-              <title>{`${fmtSemana(semanas[i].semana)}: ${x}`}</title>
-            </circle>
-            <text x={X(i)} y={H + 14} textAnchor="middle" fontSize="7.5" fill="currentColor" className="text-ink-muted">{fmtSemana(semanas[i].semana)}</text>
-          </g>
-        ))}
-      </svg>
+      <h5 className="text-sm font-semibold text-ink">{titulo}</h5>
+      <p className="text-caption text-ink-muted">{legenda}</p>
+      <div className="relative h-36 mt-3">
+        <div className="absolute inset-0" style={{ background: 'repeating-linear-gradient(to top, rgb(var(--line)) 0 1px, transparent 1px 25%)' }} />
+        <svg className="absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${titulo}: ${v.join(', ')}; meta ${meta}`}>
+          <polyline fill="none" stroke="rgb(var(--ink-muted))" strokeWidth="1.5" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" points={`${xy(0, meta)} ${xy(n - 1, meta)}`} />
+          {n > 0 && <polygon fill="rgb(var(--accent) / 0.18)" points={`${xy(0, 0)} ${v.map((x, k) => xy(k, x)).join(' ')} ${xy(n - 1, 0)}`} />}
+          <polyline fill="none" stroke="rgb(var(--accent))" strokeWidth="3" vectorEffect="non-scaling-stroke" points={v.map((x, k) => xy(k, x)).join(' ')} />
+        </svg>
+      </div>
+      <div className="flex text-caption text-ink-muted mt-1">{semanas.map((s, k) => <span key={s.semana} className="flex-1 text-center num" title={`${v[k]}`}>{fmtSemana(s.semana)}</span>)}</div>
+      <div className="flex gap-4 text-caption text-ink-muted mt-2">
+        <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-0.5 bg-accent" />Realizado</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-3.5 border-t-2 border-dashed border-ink-muted" />Meta {meta}</span>
+      </div>
     </div>
   )
 }
