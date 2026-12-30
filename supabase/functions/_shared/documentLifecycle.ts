@@ -113,15 +113,22 @@ async function removeFromStorage(url) {
   try { await supabase.storage.from(BUCKET).remove([p]) } catch {}
 }
 
-// Documentos gerados que também ficam no Drive do imóvel (pasta "Estudo de
-// Mercado" nos imóveis antigos, "02 Análises e Estudos" nos novos).
-const TIPOS_ESPELHO_DRIVE = new Set(['estudo_comparaveis', 'relatorio_comparaveis'])
+// Documentos gerados que também ficam no Drive do imóvel (tipo -> nome do
+// ficheiro). A subpasta vem de DOC_SUBFOLDER_MAP em driveSync: estudos e análise
+// em "02 Análises e Estudos" ("Estudo de Mercado" nos imóveis antigos), dossier
+// em "03 Propostas".
+const NOMES_ESPELHO_DRIVE = {
+  estudo_comparaveis: 'Estudo de Mercado',
+  relatorio_comparaveis: 'Estudo de Mercado',
+  analise_rentabilidade: 'Análise de Rentabilidade',
+  dossier_investidor: 'Dossier de Investimento',
+}
 
 export async function persistDocumento(imovel, tipo, opts = {}) {
   const out = await persistDocumentoInterno(imovel, tipo, opts)
-  if (out?.buffer && TIPOS_ESPELHO_DRIVE.has(tipo) && isDriveConfigured()) {
+  if (out?.buffer && NOMES_ESPELHO_DRIVE[tipo] && isDriveConfigured()) {
     try {
-      const nome = `Estudo de Mercado - ${imovel.nome || imovel.id}.pdf`
+      const nome = `${NOMES_ESPELHO_DRIVE[tipo]} - ${imovel.nome || imovel.id}.pdf`
       // dedup por nome: substitui a versão anterior no Drive em vez de acumular cópias
       await uploadDocToFolder(imovel.id, out.buffer, nome, { tipo })
     } catch (e) { console.error('[docs] espelho Drive:', e.message) }
