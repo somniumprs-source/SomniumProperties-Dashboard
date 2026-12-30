@@ -3,7 +3,7 @@
 // constroem-se as séries semanais por cidade e as metas de cada semana, para a
 // página somar qualquer período (semana, mês, trimestre, semestre ou ano).
 import {
-  CIDADES, REGIAO_CIDADE, METAS_ANUAIS, PLANO_CEDENCIAS, MARCOS_FLIPS, PESO_TRIMESTRE, CONSULTORES, TAXA_IMPOSTO, LUCRO_POR_NEGOCIO, PRAZOS, ROI_MIN,
+  CIDADES, REGIAO_CIDADE, METAS_ANUAIS, PLANO_CEDENCIAS, MARCOS_FLIPS, PESO_TRIMESTRE, CONSULTORES, TAXA_IMPOSTO, LUCRO_POR_NEGOCIO, PRAZOS, ROI_MIN, INVESTIDORES_TRIMESTRE,
 } from './metas2027.js'
 import { motivoPrincipal } from '../components/crm/detailPanelConstants.js'
 
@@ -170,11 +170,23 @@ export function construir(raw, ano, hoje = new Date()) {
   return { ano, wk, NW, W, D, motivos, negocios, consAtivos, tw, tn, tc, tf, marcos, consT, nQ }
 }
 
-// OKR do PRC-3: investidores com capital confirmado em cada trimestre do ano.
-export function investidoresFechados(capital, ano) {
-  const q = [0, 0, 0, 0]
-  for (const x of capital || []) { const d = lerData(x.em); if (d && d.getFullYear() === ano) q[Math.floor(d.getMonth() / 3)]++ }
-  return q
+// OKR do PRC-3: investidores com capital confirmado, por semana do ano, nas mesmas
+// semanas ISO do PRC-1. O CRM não liga a confirmação a um negócio, por isso a divisão
+// segue o tipo do investidor: ativo compra cedências, passivo entra com capital nos
+// Flips; quem é os dois fica por atribuir.
+export function investidoresFechados(capital, ano, hoje = new Date()) {
+  const cal = calendario(ano, hoje), { wk, NW, W, semana } = cal
+  const nQ = [0, 0, 0, 0]; wk.forEach(w => nQ[w.q]++)
+  const S = { total: Array(NW).fill(0), ced: Array(NW).fill(0), flip: Array(NW).fill(0), ambos: Array(NW).fill(0) }
+  for (const x of capital || []) {
+    const k = semana(lerData(x.em)); if (k < 0) continue
+    const ativo = /Ativo/.test(x.tipo || ''), passivo = /Passivo/.test(x.tipo || '')
+    S.total[k]++; S[ativo && !passivo ? 'ced' : passivo && !ativo ? 'flip' : 'ambos'][k]++
+  }
+  const meta = wk.map(w => INVESTIDORES_TRIMESTRE[w.q] / nQ[w.q])
+  // A semana em curso conta só os dias já passados.
+  const frac = k => (k < W - 1 ? 1 : k > W - 1 ? 0 : Math.min(1, (Math.floor((hoje - wk[k].s) / DIA) + 1) / 7))
+  return { ...cal, S, meta, metaAte: n => meta.reduce((s, v, k) => s + (k <= n ? v * frac(k) : 0), 0) }
 }
 
 const intervalo = (a, b) => a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()

@@ -47,6 +47,7 @@ export const ROI_MIN = { total: 25, anualizado: 35 }
 
 // PRC-3 v1.6: investidores a fechar (capital confirmado) por trimestre; 12 no ano.
 export const INVESTIDORES_TRIMESTRE = [1, 3, 4, 4]
+export const INVESTIDORES_ANO = { ced: 8, flip: 4 }
 
 // Lucro Líquido da Somnium Properties em 2027 (decisão de 18/12/2026): depois de
 // IRC e derrama de Gaia (20,25%). Cada cedência vale 5 000 € e cada Flip 20 000 €;

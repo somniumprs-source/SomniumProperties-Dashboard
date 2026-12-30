@@ -20,7 +20,7 @@ const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 's
 
 const nf = (n, d = 0) => (n == null || !isFinite(n) ? '—' : n.toLocaleString('pt-PT', { maximumFractionDigits: d }))
 const pc = v => (v == null || !isFinite(v) ? '—' : `${Math.round(v * 100)}%`)
-const estado = r => (r == null || !isFinite(r) ? 'na' : r >= 1 ? 'ok' : r >= 0.7 ? 'warn' : 'bad')
+export const estado = r => (r == null || !isFinite(r) ? 'na' : r >= 1 ? 'ok' : r >= 0.7 ? 'warn' : 'bad')
 const ICON_TOM = { ok: 'bg-success/10 text-success', warn: 'bg-warning/10 text-warning', bad: 'bg-danger/10 text-danger', na: 'bg-surface-muted text-ink-muted' }
 const BARRA = { ok: 'bg-success', warn: 'bg-warning', bad: 'bg-danger', na: 'bg-ink-muted' }
 const TEXTO = { ok: 'text-success', warn: 'text-warning', bad: 'text-danger', na: '' }
@@ -28,7 +28,7 @@ const BADGE = { ok: 'green', warn: 'yellow', bad: 'red', na: 'gray' }
 
 // Barra contra a meta. Com «p», a barra mostra o avanço sobre a meta do período e a
 // «marca» assinala onde devíamos estar hoje; a cor vem sempre do ritmo (r).
-function Progresso({ r, cor, p, marca, tom }) {
+export function Progresso({ r, cor, p, marca, tom }) {
   const s = tom || estado(r)
   const w = p !== undefined ? p : r
   const pct = x => `${x == null || !isFinite(x) ? 0 : Math.max(0, Math.min(x, 1)) * 100}%`
@@ -80,7 +80,7 @@ function Cartao({ icon: Icon, label, valor, extra, r, s, sub, compacto, fase, pr
   )
 }
 
-function Painel({ titulo, nota, acao, children, className = '' }) {
+export function Painel({ titulo, nota, acao, children, className = '' }) {
   return (
     <section className={`rounded-xl border border-line bg-surface-raised p-4 ${className}`}>
       <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
@@ -120,14 +120,14 @@ function MarcosFlips({ marcos, geral }) {
   )
 }
 
-function Trimestres({ plano, porCidade, realizado, atual, completo, comecou, selecionado, onTrimestre }) {
+export function Trimestres({ titulo = 'Cedências por trimestre', nomes = ['cedência prevista', 'cedências previstas'], plano, porCidade, realizado, atual, completo, comecou, selecionado, onTrimestre }) {
   const [foco, setFoco] = useState(null)
   const q0 = foco ?? selecionado ?? atual
   const estadoQ = q => (!comecou || q > atual ? 'por começar' : q < atual || completo ? 'concluído' : 'em curso')
   const r = realizado[q0]
   return (
     <div className="mt-4">
-      <p className="text-ui font-semibold text-ink">Cedências por trimestre</p>
+      <p className="text-ui font-semibold text-ink">{titulo}</p>
       <p className="text-caption text-ink-muted mb-2">Realizado de previsto no plano. Clica num trimestre para o abrir.</p>
       <div className="grid grid-cols-4 gap-1.5" onMouseLeave={() => setFoco(null)}>
         {plano.map((v, q) => {
@@ -137,7 +137,7 @@ function Trimestres({ plano, porCidade, realizado, atual, completo, comecou, sel
           return (
             <button key={q} type="button" disabled={fut} onClick={() => onTrimestre?.(q)}
               onMouseEnter={() => setFoco(q)} onFocus={() => setFoco(q)} onBlur={() => setFoco(null)}
-              aria-label={`${q + 1}.º trimestre: ${fut ? 'por começar' : `${feito} de ${v} cedências`}`}
+              aria-label={`${q + 1}.º trimestre: ${fut ? 'por começar' : `${feito} de ${v} ${nomes[1]}`}`}
               className={`rounded-lg border px-2 py-1.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default
                 ${selecionado === q ? 'border-accent bg-accent/10' : ativo ? 'border-ink-muted' : 'border-line'} ${fut ? 'opacity-60' : 'hover:border-accent'}`}>
               <span className="block text-caption text-ink-muted">{q + 1}.º trim.</span>
@@ -151,7 +151,7 @@ function Trimestres({ plano, porCidade, realizado, atual, completo, comecou, sel
       </div>
       <p className="text-caption text-ink-muted mt-2 min-h-[2.5em]" aria-live="polite">
         <b className="text-ink">{q0 + 1}.º trimestre ({MESES_TRIMESTRE[q0]}), {estadoQ(q0)}:</b>{' '}
-        {r == null ? `${plano[q0]} ${plano[q0] === 1 ? 'cedência prevista' : 'cedências previstas'}` : `${r} de ${plano[q0]} ${plano[q0] === 1 ? 'cedência prevista' : 'cedências previstas'}`} ({porCidade[q0]}).
+        {r == null ? '' : `${r} de `}{plano[q0]} {nomes[plano[q0] === 1 ? 0 : 1]}{porCidade ? ` (${porCidade[q0]})` : ''}.
       </p>
     </div>
   )
@@ -222,6 +222,36 @@ function LucroLiquido({ ano, linhas, objetivo, esperado, porCidade, medio, fase 
   )
 }
 
+// Gráfico do objetivo do ano: realizado acumulado por semana contra a meta.
+// Partilhado pelo PRC-1 (negócios) e pelo PRC-3 (investidores fechados).
+export function GraficoAcumulado({ titulo, nota, rotulo, m, meta, real, total, s, hoje, metaHoje, className }) {
+  const mx = Math.max(total, ...real, 1) * 1.08
+  const xy = (k, v) => `${((k + 0.5) / m.NW) * 100},${100 - (v / mx) * 100}`
+  return (
+    <Painel className={className} titulo={titulo} nota={nota}
+      acao={<Badge tone={BADGE[s]}>{!m.W ? 'Por começar' : s === 'ok' ? 'Dentro do ritmo' : s === 'warn' ? 'Ligeiramente atrás do ritmo' : s === 'bad' ? 'Atrás do ritmo' : 'Sem meta'}</Badge>}>
+      <div className="relative h-64">
+        <div className="absolute inset-0" style={{ background: 'repeating-linear-gradient(to top, rgb(var(--line)) 0 1px, transparent 1px 25%)' }} />
+        <svg className="absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label={rotulo}>
+          <polyline fill="none" stroke="rgb(var(--ink-muted))" strokeWidth="1.5" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" points={meta.map((v, k) => xy(k, v)).join(' ')} />
+          {real.length > 0 && <polygon fill="rgb(var(--accent) / 0.18)" points={`${xy(0, 0)} ${real.map((v, k) => xy(k, v)).join(' ')} ${xy(real.length - 1, 0)}`} />}
+          <polyline fill="none" stroke="rgb(var(--accent))" strokeWidth="3" vectorEffect="non-scaling-stroke" points={real.map((v, k) => xy(k, v)).join(' ')} />
+        </svg>
+        {m.W > 0 && m.W < m.NW && (
+          <div className="absolute top-0 bottom-0 border-l border-dashed border-ink-muted" style={{ left: `${((m.W - 0.5) / m.NW) * 100}%` }}>
+            <span className={`absolute top-0 text-caption text-ink-muted whitespace-nowrap ${m.W / m.NW > 0.75 ? 'right-1' : 'left-1'}`}>Hoje: {hoje} de {nf(metaHoje, 1)}</span>
+          </div>
+        )}
+      </div>
+      <div className="flex text-caption text-ink-muted mt-1">{MESES_CURTOS.map(x => <span key={x} className="flex-1 text-center">{x}</span>)}</div>
+      <div className="flex gap-4 text-caption text-ink-muted mt-2">
+        <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-0.5 bg-accent" />Realizado</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-3.5 border-t-2 border-dashed border-ink-muted" />Meta</span>
+      </div>
+    </Painel>
+  )
+}
+
 export function ObjetivosDashboard({ vista = 'geral', regiao, alertas, ano, tipo: per, periodo: P, processos = [], onProcesso, onTrimestre }) {
   const loc = regiao === 'AMP' ? 'Porto' : regiao === 'Coimbra' ? 'Coimbra' : 'Geral'
   const [raw, setRaw] = useState(null)
@@ -276,8 +306,6 @@ export function ObjetivosDashboard({ vista = 'geral', regiao, alertas, ano, tipo
   let acR = 0, acM = 0
   const real = [], meta = []
   for (let k = 0; k < m.NW; k++) { acM += locs.reduce((s, c) => s + m.tn(c, k), 0); meta.push(acM); if (k < m.W) { acR += S('neg', [k]); real.push(acR) } }
-  const mx = Math.max(anoMeta, ...real, 1) * 1.08
-  const xy = (k, v) => `${((k + 0.5) / m.NW) * 100},${100 - (v / mx) * 100}`
   const sObj = m.W ? estado(negYtd / negMeta) : 'na'
   const negHoje = S('neg', ate(m.W - 1)), metaHoje = TNA(ate(m.W - 1))
   const qPlano = [0, 1, 2, 3].map(q => locs.reduce((s, c) => s + PLANO_CEDENCIAS[c][q], 0))
@@ -356,27 +384,8 @@ export function ObjetivosDashboard({ vista = 'geral', regiao, alertas, ano, tipo
       </div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <Painel className="lg:col-span-2" titulo={`Negócios novos em ${ano}`} nota={`${loc === 'Geral' ? 'Porto e Coimbra' : loc} · acumulado por semana`}
-          acao={<Badge tone={BADGE[sObj]}>{!m.W ? 'Por começar' : sObj === 'ok' ? 'Dentro do ritmo' : sObj === 'warn' ? 'Ligeiramente atrás do ritmo' : sObj === 'bad' ? 'Atrás do ritmo' : 'Sem meta'}</Badge>}>
-          <div className="relative h-64">
-            <div className="absolute inset-0" style={{ background: 'repeating-linear-gradient(to top, rgb(var(--line)) 0 1px, transparent 1px 25%)' }} />
-            <svg className="absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Negócios acumulados contra a meta">
-              <polyline fill="none" stroke="rgb(var(--ink-muted))" strokeWidth="1.5" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" points={meta.map((v, k) => xy(k, v)).join(' ')} />
-              {real.length > 0 && <polygon fill="rgb(var(--accent) / 0.18)" points={`${xy(0, 0)} ${real.map((v, k) => xy(k, v)).join(' ')} ${xy(real.length - 1, 0)}`} />}
-              <polyline fill="none" stroke="rgb(var(--accent))" strokeWidth="3" vectorEffect="non-scaling-stroke" points={real.map((v, k) => xy(k, v)).join(' ')} />
-            </svg>
-            {m.W > 0 && m.W < m.NW && (
-              <div className="absolute top-0 bottom-0 border-l border-dashed border-ink-muted" style={{ left: `${((m.W - 0.5) / m.NW) * 100}%` }}>
-                <span className={`absolute top-0 text-caption text-ink-muted whitespace-nowrap ${m.W / m.NW > 0.75 ? 'right-1' : 'left-1'}`}>Hoje: {negHoje} de {nf(metaHoje, 1)}</span>
-              </div>
-            )}
-          </div>
-          <div className="flex text-caption text-ink-muted mt-1">{MESES_CURTOS.map(x => <span key={x} className="flex-1 text-center">{x}</span>)}</div>
-          <div className="flex gap-4 text-caption text-ink-muted mt-2">
-            <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-0.5 bg-accent" />Realizado</span>
-            <span className="inline-flex items-center gap-1.5"><span className="w-3.5 border-t-2 border-dashed border-ink-muted" />Meta</span>
-          </div>
-        </Painel>
+        <GraficoAcumulado className="lg:col-span-2" titulo={`Negócios novos em ${ano}`} nota={`${loc === 'Geral' ? 'Porto e Coimbra' : loc} · acumulado por semana`}
+          rotulo="Negócios acumulados contra a meta" m={m} meta={meta} real={real} total={anoMeta} s={sObj} hoje={negHoje} metaHoje={metaHoje} />
 
         <Painel titulo="Divisão do objetivo" nota="Realizado e meta do ano">
           {loc === 'Geral' && CIDADES.map(c => linhaDiv(c, S('neg', doAno, [c]), NEGOCIOS_ANO[c].ced + NEGOCIOS_ANO[c].flip))}

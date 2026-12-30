@@ -1369,8 +1369,8 @@ app.get("/comercial/objetivos", endpointCache(60000), async (c: any) => {
       // Projetos ativos para o Lucro Líquido do ano: pagamentos (data, valor,
       // recebido) e datas de venda; a cidade vem do projeto ou do imóvel.
       pool.query(`SELECT n.id, n.movimento, n.categoria, n.fase, n.lucro_estimado, n.lucro_real, n.pagamentos_faseados, n.data_venda, n.data_escritura_venda, n.data_estimada_venda, n.created_at, COALESCE(n.regiao, im.regiao) AS regiao FROM negocios n LEFT JOIN imoveis im ON im.id = n.imovel_id WHERE n.deleted_at IS NULL`),
-      // OKR do PRC-3: só as datas de confirmação de capital, sem nomes nem valores.
-      pool.query(`SELECT LEFT(data_capital_confirmado::text, 10) AS em FROM investidores WHERE capital_confirmado > 0 AND data_capital_confirmado IS NOT NULL`),
+      // OKR do PRC-3: só a data de confirmação de capital e o tipo, sem nomes nem valores.
+      pool.query(`SELECT LEFT(data_capital_confirmado::text, 10) AS em, tipo_principal AS tipo FROM investidores WHERE capital_confirmado > 0 AND data_capital_confirmado IS NOT NULL`),
     ]);
     return c.json({ imoveis: imoveis.rows, eventos: eventos.rows, analises: analises.rows, consultores: consultores.rows, chamadas: chamadas.rows, negocios: negocios.rows, capital: capital.rows });
   } catch (err: any) {

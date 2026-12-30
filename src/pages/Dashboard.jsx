@@ -77,6 +77,7 @@ export function Dashboard() {
   const iPer = lista.length ? Math.min(Math.max(indices[`${ano}:${periodo}`] ?? lista.length - 1, 0), lista.length - 1) : -1
   const P = lista[iPer] || null
   const irPara = (i) => setIndices(x => ({ ...x, [`${ano}:${periodo}`]: i }))
+  const abrirTrimestre = (q) => { setPeriodo('trimestre'); setIndices(x => ({ ...x, [`${ano}:trimestre`]: q })) }
   const de = P ? dataISO(P.de) : '', ate = P ? dataISO(P.ate) : ''
   const [dashData, setDashData] = useState(null)
   const [regiao, setRegiaoState] = useState(() => readRegiaoFromStorage())
@@ -216,14 +217,14 @@ export function Dashboard() {
         {P && aba !== 'glossario' && <>
           {(aba === 'geral' || aba === 'prc1') && <ObjetivosDashboard vista={aba} regiao={regiao} alertas={alertas} ano={ano} tipo={periodo} periodo={P}
             processos={cartoes} onProcesso={setAba}
-            onTrimestre={(q) => { setPeriodo('trimestre'); setIndices(x => ({ ...x, [`${ano}:trimestre`]: q })) }} />}
+            onTrimestre={abrirTrimestre} />}
           {aba === 'geral' && <Bloco titulo="Finanças da empresa" nota="transversais a todos os processos">
             <FinanceiroDashboard data={dashData} finKpis={finKpis} analises={analises} />
           </Bloco>}
           {aba === 'prc1' && <ComercialDashboard vista="imoveis" data={dashData} comKpis={comKpis} alertas={alertas} />}
           {aba === 'prc2' && <ComercialDashboard vista="consultores" data={dashData} comKpis={comKpis} alertas={alertas} />}
           {aba === 'prc3' && <>
-            <OkrInvestidores ano={ano} />
+            <OkrInvestidores ano={ano} tipo={periodo} periodo={P} onTrimestre={abrirTrimestre} />
             <ComercialDashboard vista="investidores" data={dashData} comKpis={comKpis} alertas={alertas} />
           </>}
           {aba === 'prc5' && <ObrasDashboard data={dashData} />}
