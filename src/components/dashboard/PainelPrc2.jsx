@@ -1,53 +1,59 @@
 /**
  * Dashboard > Comercial > Investidores, pelas métricas do PRC-2 v1.6.
- * Mesmo estilo dos Objetivos (Painel, Progresso, text-ui/caption): linha
- * "nome · realizado / meta" com barra fina, caixas por trimestre e por semana.
- * Capital disponível = capital confirmado com data. Dados: GET /api/crm/painel-prc2.
+ * Layout editorial (30/12/2026): quatro números de resultado, pequenos
+ * múltiplos semanais com a linha da meta e uma linha de disciplina no fim.
+ * Cor só para o que está fora da meta. Capital disponível = capital
+ * confirmado com data. Dados: GET /api/crm/painel-prc2.
  */
 import { useEffect, useState } from 'react'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import { apiFetch } from '../../lib/api.js'
-import { Painel, Progresso, estado } from './ObjetivosDashboard.jsx'
 
-const BARRA = { ok: 'bg-success', warn: 'bg-warning', bad: 'bg-danger', na: 'bg-ink-muted' }
+const NEG = '#a8432f'
+const GOLD = '#C9A84C'
 const fmtSemana = (s) => { const [, m, d] = String(s).split('-'); return `${d}/${m}` }
 const eur = (v) => `${Math.round(v || 0).toLocaleString('pt-PT')} €`
 
-// Linha do estilo "Divisão do objetivo". `r` = rácio para a cor; menos-é-melhor passa `inv`.
-function Linha({ nome, valor, nota, r, inv }) {
-  const tom = r == null ? 'na' : estado(inv ? (r <= 1 ? 1 : 1 / r) : r)
+function Numero({ titulo, valor, unidade, comentario, negativo }) {
   return (
-    <div className="mb-2.5">
-      <div className="flex justify-between gap-3 text-ui">
-        <span className="text-ink">{nome}{nota && <span className="text-caption text-ink-muted"> · {nota}</span>}</span>
-        <b className="num whitespace-nowrap">{valor}</b>
-      </div>
-      <Progresso r={inv ? Math.min(1, r ?? 0) : r} tom={tom} />
+    <div className="pt-3 pb-3 pr-5 lg:border-r border-line last:border-0">
+      <p className="text-xs text-ink-muted">{titulo}</p>
+      <p className="text-[26px] leading-none font-light tracking-tight text-ink num mt-1.5 mb-1">
+        {valor}{unidade && <span className="text-sm font-normal text-ink-muted">{unidade}</span>}
+      </p>
+      <p className="text-[11px] text-ink-muted num" style={{ color: negativo ? NEG : undefined }}>{comentario}</p>
     </div>
   )
 }
 
-function Caixa({ rotulo, feito, meta, futuro }) {
-  const s = futuro ? 'na' : estado(meta ? feito / meta : feito > 0 ? 1 : null)
+// Linha semanal com a meta a tracejado dourado; o último ponto fica a vermelho se falhar a meta.
+function Multiplo({ titulo, legenda, semanas, campo, meta }) {
+  const v = semanas.map(s => s[campo] ?? 0)
+  const W = 360, H = 56, TOPO = 12
+  const max = Math.max(meta * 1.5, ...v.map(x => Math.min(x, meta * 2)))
+  const y = (x) => H - Math.min(x, max) / max * (H - TOPO)
+  const X = (i) => 6 + i * (W - 12) / Math.max(1, v.length - 1)
+  const pontos = v.map((x, i) => `${X(i)},${y(x)}`).join(' ')
+  const ult = v.length - 1
   return (
-    <div className={`rounded-lg border border-line px-2 py-1.5 ${futuro ? 'opacity-60' : ''}`}>
-      <span className="block text-caption text-ink-muted">{rotulo}</span>
-      <b className="block text-base text-ink num leading-tight">{futuro ? '–' : feito}<span className="text-caption font-normal text-ink-muted"> de {meta}</span></b>
-      <span className="block h-1 rounded bg-surface-muted overflow-hidden mt-1">
-        <span className={`block h-full ${BARRA[s]}`} style={{ width: `${futuro || !meta ? 0 : Math.min(feito / meta, 1) * 100}%` }} />
-      </span>
-    </div>
-  )
-}
-
-function Semanas({ titulo, nota, semanas, campo, meta }) {
-  return (
-    <div className="mt-4">
-      <p className="text-ui font-semibold text-ink">{titulo}</p>
-      <p className="text-caption text-ink-muted mb-2">{nota}</p>
-      <div className="grid grid-cols-7 gap-1.5">
-        {semanas.map(s => <Caixa key={s.semana} rotulo={fmtSemana(s.semana)} feito={s[campo] ?? 0} meta={meta} />)}
-      </div>
+    <div>
+      <h5 className="text-xs font-medium text-ink">{titulo}</h5>
+      <p className="text-[10px] text-ink-muted">{legenda}</p>
+      <svg viewBox={`0 0 ${W} ${H + 18}`} className="w-full mt-1" role="img" aria-label={`${titulo}: ${v.join(', ')}; meta ${meta}`}>
+        <line x1="0" x2={W} y1={H} y2={H} stroke="currentColor" className="text-line" />
+        <line x1="0" x2={W} y1={y(meta)} y2={y(meta)} stroke={GOLD} strokeWidth="1.2" strokeDasharray="4 3" />
+        <text x={W} y={y(meta) - 5} textAnchor="end" fontSize="8" fill="#9a7f2e">meta {meta}</text>
+        <polygon points={`${X(0)},${H} ${pontos} ${X(ult)},${H}`} fill="currentColor" fillOpacity="0.05" className="text-ink" />
+        <polyline points={pontos} fill="none" stroke="currentColor" strokeWidth="1.3" className="text-ink" />
+        {v.map((x, i) => (
+          <g key={i}>
+            <circle cx={X(i)} cy={y(x)} r={i === ult ? 2.6 : 0} fill={i === ult && x < meta ? NEG : 'currentColor'} className="text-ink">
+              <title>{`${fmtSemana(semanas[i].semana)}: ${x}`}</title>
+            </circle>
+            <text x={X(i)} y={H + 14} textAnchor="middle" fontSize="7.5" fill="currentColor" className="text-ink-muted">{fmtSemana(semanas[i].semana)}</text>
+          </g>
+        ))}
+      </svg>
     </div>
   )
 }
@@ -66,50 +72,52 @@ export function PainelPrc2() {
 
   const m = d.metas
   const semanas = d.semanal.slice(-7)
-  const atual = semanas[semanas.length - 1] || {}
+
+  // Fechados: compara com o acumulado do plano até ao trimestre actual.
   const tri = Math.floor((Number(d.hoje.slice(5, 7)) - 1) / 3)
   const esperado = m.trimestres.slice(0, tri + 1).reduce((s, x) => s + x, 0)
+  const faltam = esperado - d.fechados.total
 
   const cob = d.cobertura
   const emCurso = d.negocios.filter(n => n.em_curso)
   const menor = emCurso.length ? emCurso.reduce((a, n) => (n.matching < a.matching ? n : a)) : null
   const lento = d.negocios.length ? d.negocios.reduce((a, n) => (n.dias_uteis > a.dias_uteis ? n : a)) : null
-  const l4 = semanas.slice(-4).reduce((a, s) => ({ e: a.e + s.links, r: a.r + s.links_resposta }), { e: 0, r: 0 })
+  const desde = lento ? lento.proposta_aceite.split('-').reverse().slice(0, 2).join('/') : ''
+
+  const ultimas4 = semanas.slice(-4).reduce((a, s) => ({ e: a.e + s.links, r: a.r + s.links_resposta }), { e: 0, r: 0 })
+  const importacao = semanas.some(s => s.novos >= m.novos_semana * 4)
   const di = d.disciplina
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-      <Painel titulo="Resultado" nota={`Realizado e meta de ${d.ano}`}>
-        <Linha nome="Investidores fechados" nota={`esperado até ao T${tri + 1}: ${esperado}`} valor={`${d.fechados.total} / ${m.fechados_ano}`} r={esperado ? d.fechados.total / esperado : null} />
-        <Linha nome="Cobertura de capital" nota={cob.pct != null ? `${eur(cob.disponivel)} de ${eur(cob.necessario)}` : 'sem negócios em curso'}
-          valor={cob.pct != null ? `${cob.pct}% / ${m.cobertura_pct}%` : '–'} r={cob.pct != null ? cob.pct / m.cobertura_pct : null} />
-        <Linha nome="Investidores por negócio" nota={menor?.nome} valor={menor ? `${menor.matching} / ${m.investidores_negocio}` : '–'} r={menor ? menor.matching / m.investidores_negocio : null} />
-        <Linha nome="Dias úteis até confirmado" nota={lento ? `${lento.nome}${lento.em_curso ? ', em curso' : ''}` : undefined}
-          valor={lento ? `${lento.dias_uteis} / ${m.dias_uteis_confirmado}` : '–'} r={lento ? lento.dias_uteis / m.dias_uteis_confirmado : null} inv />
+    <section className="rounded-xl border border-line bg-surface-raised px-5 py-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-ink">
+        <Numero titulo={`Investidores fechados ${d.ano}`} valor={d.fechados.total} unidade={` / ${m.fechados_ano}`}
+          negativo={faltam > 0}
+          comentario={faltam > 0 ? `${faltam} abaixo do plano até ao T${tri + 1}` : `Em linha com o plano até ao T${tri + 1}`} />
+        <Numero titulo="Cobertura de capital" valor={cob.pct ?? '—'} unidade={cob.pct != null ? '%' : ''}
+          negativo={cob.pct != null && cob.pct < m.cobertura_pct}
+          comentario={cob.pct != null ? `${eur(cob.disponivel)} para ${eur(cob.necessario)} necessários` : 'Sem negócios em curso'} />
+        <Numero titulo="Investidores por negócio" valor={menor ? menor.matching : '—'} unidade={` / ${m.investidores_negocio}`}
+          negativo={menor && menor.matching < m.investidores_negocio}
+          comentario={menor ? (emCurso.length > 1 ? `Mínimo: ${menor.nome}` : menor.nome) : 'Sem negócios em curso'} />
+        <Numero titulo="Dias úteis até confirmado" valor={lento ? lento.dias_uteis : '—'} unidade={` / ${m.dias_uteis_confirmado}`}
+          negativo={lento && lento.dias_uteis > m.dias_uteis_confirmado}
+          comentario={!lento ? 'Sem negócios'
+            : lento.dias_uteis > m.dias_uteis_confirmado
+              ? `${lento.dias_uteis - m.dias_uteis_confirmado} dias acima${lento.em_curso ? `, em curso desde ${desde}` : ''}`
+              : `Dentro do prazo${lento.em_curso ? `, em curso desde ${desde}` : ''}`} />
+      </div>
 
-        <div className="mt-4">
-          <p className="text-ui font-semibold text-ink">Investidores fechados por trimestre</p>
-          <p className="text-caption text-ink-muted mb-2">Capital confirmado com data, contra o plano 1 / 3 / 4 / 4.</p>
-          <div className="grid grid-cols-4 gap-1.5">
-            {m.trimestres.map((meta, q) => <Caixa key={q} rotulo={`${q + 1}.º trim.`} feito={d.fechados.trimestres[q]} meta={meta} futuro={q > tri} />)}
-          </div>
-        </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-4">
+        <Multiplo titulo="Contactos com sucesso" legenda={`por semana · meta ${m.contactos_semana}`} semanas={semanas} campo="contactos" meta={m.contactos_semana} />
+        <Multiplo titulo="Novos investidores" legenda={`por semana · meta ${m.novos_semana}${importacao ? ' · picos incluem importações' : ''}`} semanas={semanas} campo="novos" meta={m.novos_semana} />
+        <Multiplo titulo="Links landing enviados" legenda={`por semana · meta ${m.links_semana} · ${ultimas4.r} respostas em ${ultimas4.e} (4 semanas)`} semanas={semanas} campo="links" meta={m.links_semana} />
+      </div>
 
-        <div className="mt-4 pt-3 border-t border-line">
-          <p className="text-ui font-semibold text-ink mb-2">Disciplina</p>
-          <Linha nome="Follow Up sem próximo passo" nota={`de ${di.follow_total}`} valor={`${di.sem_passo} / 0`} r={di.sem_passo ? di.sem_passo / (di.follow_total || 1) * 10 : 0} inv />
-          <Linha nome="Capital confirmado sem data" nota="fora do disponível" valor={`${di.capital_sem_data} / 0`} r={di.capital_sem_data ? 10 : 0} inv />
-        </div>
-      </Painel>
-
-      <Painel titulo="Actividade semanal" nota={`Semana de ${fmtSemana(atual.semana || d.hoje)} e metas do PRC-2`}>
-        <Linha nome="Contactos com sucesso" valor={`${atual.contactos ?? 0} / ${m.contactos_semana}`} r={(atual.contactos ?? 0) / m.contactos_semana} />
-        <Linha nome="Novos investidores" valor={`${atual.novos ?? 0} / ${m.novos_semana}`} r={(atual.novos ?? 0) / m.novos_semana} />
-        <Linha nome="Links landing enviados" nota={`${l4.r} respostas em ${l4.e} (4 semanas)`} valor={`${atual.links ?? 0} / ${m.links_semana}`} r={(atual.links ?? 0) / m.links_semana} />
-
-        <Semanas titulo="Contactos com sucesso por semana" nota="Últimas 7 semanas." semanas={semanas} campo="contactos" meta={m.contactos_semana} />
-        <Semanas titulo="Novos investidores por semana" nota="Picos podem incluir importações." semanas={semanas} campo="novos" meta={m.novos_semana} />
-      </Painel>
-    </div>
+      <div className="mt-3 pt-2.5 border-t border-line flex flex-wrap gap-x-8 gap-y-1 text-[11px] text-ink-muted">
+        <span><b className="font-semibold num" style={{ color: di.sem_passo ? NEG : undefined }}>{di.sem_passo}</b> de {di.follow_total} investidores em Follow Up sem próximo passo</span>
+        <span><b className="font-semibold num" style={{ color: di.capital_sem_data ? NEG : undefined }}>{di.capital_sem_data}</b> confirmações de capital sem data, fora do disponível</span>
+      </div>
+    </section>
   )
 }
