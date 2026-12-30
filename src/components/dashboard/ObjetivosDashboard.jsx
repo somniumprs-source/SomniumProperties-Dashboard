@@ -1,19 +1,17 @@
-// Separador «Visão geral» do Dashboard (topo da escada): objetivo do ano, OKR-1
-// do PRC-1, KPI de suporte e um indicador por departamento. Os OKR dos outros
-// processos (PRC-2, PRC-3) entram quando cada processo estiver fechado. Ano, período e
-// cidade vêm do filtro do topo e do cabeçalho, comuns a todos os separadores.
-// Desenho validado na página de teste a 18/12/2026.
+// Objetivos de 2027 em duas vistas do Dashboard. «geral» (Visão geral): objetivo do
+// ano, Lucro Líquido e um cartão por processo. «prc1»: OKR e KPI do PRC-1 (v1.5).
+// Ano, período e cidade vêm do filtro do topo, comuns a todos os separadores.
 import { useEffect, useMemo, useState } from 'react'
 import {
   Handshake, Send, MapPin, Inbox, KeyRound, ShieldCheck, CheckCircle2, PhoneCall, FileText, FileCheck,
-  AlertTriangle, ArrowUpRight, ArrowDownRight, ArrowRight, Construction, Wallet, ChevronRight,
+  AlertTriangle, ArrowUpRight, ArrowDownRight, ArrowRight, ChevronRight,
 } from 'lucide-react'
 import { EUR } from '../../constants.js'
 import { Tabs } from '../ui/Tabs.jsx'
 import { Badge } from '../ui/Badge.jsx'
 import { apiFetch } from '../../lib/api.js'
 import {
-  CIDADES, METAS_ANUAIS, NEGOCIOS_ANO, LUCRO_EM_ANDAMENTO, LUCRO_POR_NEGOCIO, TAXA_IMPOSTO, objetivoLucro, lucroMedioNegocio, PLANO_CEDENCIAS, CONVERSAO, OFF_MARKET_MIN, PRAZOS,
+  CIDADES, METAS_ANUAIS, NEGOCIOS_ANO, LUCRO_EM_ANDAMENTO, LUCRO_POR_NEGOCIO, TAXA_IMPOSTO, objetivoLucro, lucroMedioNegocio, PLANO_CEDENCIAS, CONVERSAO, OFF_MARKET_MIN, PRAZOS, ROI_MIN,
 } from '../../lib/metas2027.js'
 import { construir, mediana, lucroDoAno } from '../../lib/objetivos2027.js'
 
@@ -224,7 +222,7 @@ function LucroLiquido({ ano, linhas, objetivo, esperado, porCidade, medio, fase 
   )
 }
 
-export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P, departamentos, onDepartamento, onTrimestre }) {
+export function ObjetivosDashboard({ vista = 'geral', regiao, alertas, ano, tipo: per, periodo: P, processos = [], onProcesso, onTrimestre }) {
   const loc = regiao === 'AMP' ? 'Porto' : regiao === 'Coimbra' ? 'Coimbra' : 'Geral'
   const [raw, setRaw] = useState(null)
   const [erro, setErro] = useState(null)
@@ -316,7 +314,7 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
   const off = S('off', ks), rcP = S('recebC', ks)
   const nP = S('neg', ks), roiOk = S('roiOk', ks), roiSem = S('roiSem', ks)
   const aks = curto ? doAno : ks, av = S('aceites', aks), at = TA('aceites', aks)
-  const pcN = S('pcN', ks), pcIn = S('pcIn', ks), pr = S('propostas', ks), dpIn = S('dpIn', ks), ac = S('aceites', ks), daIn = S('daIn', ks)
+  const pcN = S('pcN', ks), pcIn = S('pcIn', ks), pr = S('propostas', ks), dpIn = S('dpIn', ks), viN = S('viN', ks), viIn = S('viIn', ks), ac = S('aceites', ks), daIn = S('daIn', ks)
 
   // 6. Motivos e rede
   const mot = {}
@@ -324,7 +322,7 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
   const motOrd = Object.entries(mot).sort((a, b) => b[1].n - a[1].n)
   const motTot = motOrd.reduce((s, [, v]) => s + v.n, 0), motMx = Math.max(1, ...motOrd.map(([, v]) => v.n))
   const parados = alertas?.imoveisParados || 0
-  const dash = departamentos?.dash
+  const geral = vista === 'geral', prazo = pc(PRAZOS.cumprimento)
   // 7. Lucro Líquido do ano (até ao fim do período escolhido)
   const linhasLL = lucroDoAno(raw.negocios, ano, P.ate < hoje ? P.ate : hoje, hoje).filter(l => loc === 'Geral' || l.cidade === loc)
   const objetivoLL = locs.reduce((s, c) => s + objetivoLucro(c), 0)
@@ -348,14 +346,14 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      {!geral && <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <Cartao icon={Handshake} label="Negócios novos" valor={nf(negYtd)} extra={`de ${anoMeta}`} fase={m.W ? 'curso' : 'futuro'} r={m.W ? (negMeta ? negYtd / negMeta : null) : undefined}
           prog={{ p: anoMeta ? negYtd / anoMeta : 0, marca: m.W && anoMeta ? negMeta / anoMeta : null }}
           sub={m.W ? `Meta até hoje ${nf(negMeta, 1)} · acumulado no ano` : `Meta do ano ${anoMeta} · o ano começa a ${m.wk[0].s.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' })}`} />
         {vol('propostas', 'Propostas enviadas', Send)}
         {vol('visitas', 'Visitas com pré-estudo', MapPin)}
         {vol('receb', 'Imóveis recebidos', Inbox)}
-      </div>
+      </div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         <Painel className="lg:col-span-2" titulo={`Negócios novos em ${ano}`} nota={`${loc === 'Geral' ? 'Porto e Coimbra' : loc} · acumulado por semana`}
@@ -392,31 +390,25 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
         </Painel>
       </div>
 
-      <LucroLiquido ano={ano} linhas={linhasLL} objetivo={objetivoLL} esperado={esperadoLL} medio={medioLL} fase={m.W ? 'curso' : 'futuro'}
-        porCidade={loc === 'Geral' ? CIDADES.map(c => `${c} ${eur0(objetivoLucro(c))}`).join(' · ') : null} />
+      {geral && <LucroLiquido ano={ano} linhas={linhasLL} objetivo={objetivoLL} esperado={esperadoLL} medio={medioLL} fase={m.W ? 'curso' : 'futuro'}
+        porCidade={loc === 'Geral' ? CIDADES.map(c => `${c} ${eur0(objetivoLucro(c))}`).join(' · ') : null} />}
 
-      <section aria-label="Departamentos" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {[
-          { key: 'comercial', icon: Handshake, nome: 'Departamento Comercial', label: 'Pipeline ponderado', valor: dash ? EUR(dash.pipelinePonderado) : '—' },
-          { key: 'obras', icon: Construction, nome: 'Departamento de Obras', label: 'Projetos ativos', valor: dash?.obras ? nf(dash.obras.negociosAtivos) : '—' },
-          { key: 'financeiro', icon: Wallet, nome: 'Departamento Financeiro', label: 'Lucro realizado', valor: departamentos?.finKpis ? EUR(departamentos.finKpis.lucroRealTotal) : '—' },
-        ].map(({ key, icon: Icon, nome, label, valor }) => {
-          const n = departamentos?.abas?.find(t => t.key === key)?.count || 0
-          return (
-            <button key={key} type="button" onClick={() => onDepartamento?.(key)}
-              className="group text-left rounded-xl border border-line bg-surface-raised p-4 flex items-start gap-3 hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-              <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-accent/10 text-accent"><Icon className="w-4 h-4" aria-hidden="true" /></div>
-              <div className="min-w-0 flex-1">
-                <p className="text-overline uppercase font-medium text-ink-muted">{nome}</p>
-                <p className="font-display text-xl font-medium num leading-tight text-ink">{valor}</p>
-                <p className="text-caption text-ink-muted mt-1">{label} · <span className={n ? 'text-danger font-medium' : ''}>{n ? `${n} a precisar de ação` : 'nada a precisar de ação'}</span></p>
-              </div>
-              <ChevronRight className="w-4 h-4 text-ink-muted group-hover:text-accent self-center" aria-hidden="true" />
-            </button>
-          )
-        })}
-      </section>
+      {geral && <section aria-label="Processos" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+        {processos.map(({ key, icon: Icon, codigo, nome, label, valor, count: n = 0 }) => (
+          <button key={key} type="button" onClick={() => onProcesso?.(key)}
+            className="group text-left rounded-xl border border-line bg-surface-raised p-4 flex items-start gap-3 hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-accent/10 text-accent"><Icon className="w-4 h-4" aria-hidden="true" /></div>
+            <div className="min-w-0 flex-1">
+              <p className="text-overline uppercase font-medium text-ink-muted">{codigo} · {nome}</p>
+              <p className="font-display text-xl font-medium num leading-tight text-ink">{valor}</p>
+              <p className="text-caption text-ink-muted mt-1">{label}{n ? <> · <span className="text-danger font-medium">{n} a precisar de ação</span></> : null}</p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-ink-muted group-hover:text-accent self-center" aria-hidden="true" />
+          </button>
+        ))}
+      </section>}
 
+      {!geral && <>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <Painel titulo="Funil de aquisição" nota="Imóveis por fase e conversão para a fase seguinte" acao={<Badge tone="gray">{curto ? 'Últimos 90 dias' : P.lab}</Badge>}>
           {passos.map(([nome, x, t], j) => {
@@ -448,11 +440,12 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
         <Cartao compacto icon={KeyRound} label="Imóveis Off Market" valor={pc(rcP ? off / rcP : null)} extra={rcP ? `${off} de ${rcP}` : ''} r={rcP ? off / rcP / OFF_MARKET_MIN : null} sub="Meta 30% dos imóveis de consultores e parceiros" />
         <Cartao compacto icon={ShieldCheck} label="Dentro dos mínimos de ROI" valor={nP ? `${roiOk} de ${nP}` : '—'} s={nP ? (roiOk === nP ? 'ok' : 'bad') : 'na'}
-          sub={nP ? `ROI ≥ 20% e anualizado ≥ 30%, após impostos${roiSem ? ` · ${roiSem} sem análise ativa` : ''}` : 'Sem negócios no período'} />
+          sub={nP ? `ROI ≥ ${ROI_MIN.total}% e anualizado ≥ ${ROI_MIN.anualizado}%, após impostos${roiSem ? ` · ${roiSem} sem análise ativa` : ''}` : 'Sem negócios no período'} />
         <Cartao compacto icon={CheckCircle2} label="Propostas aceites" fase={curto ? (m.W ? 'curso' : 'futuro') : fase} valor={nf(av)} extra={curto ? 'no ano' : ''} r={at ? av / at : null} sub={m.W ? `Meta ${curto ? 'até hoje ' : ''}${nf(at, 1)}` : `Meta do ano ${nf(locs.reduce((s, c) => s + METAS_ANUAIS[c].aceites, 0))}`} />
-        <Cartao compacto icon={PhoneCall} label="Primeiro contacto em 24 horas" valor={pcN ? pc(pcIn / pcN) : '—'} extra={pcN ? `${pcIn} de ${pcN}` : ''} r={pcN ? pcIn / pcN / PRAZOS.cumprimento : null} sub={`Meta 90% · mediana ${nf(mediana(LIST('pcDias', ks)), 1)} dias`} />
-        <Cartao compacto icon={FileText} label="Proposta em 10 dias úteis" valor={pr ? pc(dpIn / pr) : '—'} extra={pr ? `${dpIn} de ${pr}` : ''} r={pr ? dpIn / pr / PRAZOS.cumprimento : null} sub={`Meta 90% · mediana ${nf(mediana(LIST('dpDias', ks)))} dias`} />
-        <Cartao compacto icon={FileCheck} label="Aceite em 15 dias úteis" valor={ac ? pc(daIn / ac) : '—'} extra={ac ? `${daIn} de ${ac}` : ''} r={ac ? daIn / ac / PRAZOS.cumprimento : null} sub={ac ? `Meta 90% · mediana ${nf(mediana(LIST('daDias', ks)))} dias` : 'Sem propostas aceites no período'} />
+        <Cartao compacto icon={PhoneCall} label="Primeiro contacto em 24 horas" valor={pcN ? pc(pcIn / pcN) : '—'} extra={pcN ? `${pcIn} de ${pcN}` : ''} r={pcN ? pcIn / pcN / PRAZOS.cumprimento : null} sub={`Meta ${prazo} · mediana ${nf(mediana(LIST('pcDias', ks)), 1)} dias`} />
+        <Cartao compacto icon={MapPin} label={`Primeira visita em ${PRAZOS.visitaHoras} horas`} valor={viN ? pc(viIn / viN) : '—'} extra={viN ? `${viIn} de ${viN}` : ''} r={viN ? viIn / viN / PRAZOS.cumprimento : null} sub={`Meta ${prazo} · mediana ${nf(mediana(LIST('viDias', ks)), 1)} dias`} />
+        <Cartao compacto icon={FileText} label={`Proposta em ${PRAZOS.proposta} dias úteis`} valor={pr ? pc(dpIn / pr) : '—'} extra={pr ? `${dpIn} de ${pr}` : ''} r={pr ? dpIn / pr / PRAZOS.cumprimento : null} sub={`Meta ${prazo} · mediana ${nf(mediana(LIST('dpDias', ks)))} dias`} />
+        <Cartao compacto icon={FileCheck} label={`Aceite em ${PRAZOS.aceite} dias úteis`} valor={ac ? pc(daIn / ac) : '—'} extra={ac ? `${daIn} de ${ac}` : ''} r={ac ? daIn / ac / PRAZOS.cumprimento : null} sub={ac ? `Meta ${prazo} · mediana ${nf(mediana(LIST('daDias', ks)))} dias` : 'Sem propostas aceites no período'} />
       </div>
 
       <div className="grid grid-cols-1 gap-3">
@@ -475,6 +468,7 @@ export function ObjetivosDashboard({ regiao, alertas, ano, tipo: per, periodo: P
         <span><span className="inline-block w-2 h-2 rounded-full bg-danger mr-1.5" />Abaixo de 70%</span>
         <span><span className="inline-block w-2 h-2 rounded-full bg-ink-muted mr-1.5" />Sem meta</span>
       </div>
+      </>}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-// Metas de 2027 do PRC-1 – Aquisição de Imóveis (v1.4, secção 6) e plano
+// Metas de 2027 do PRC-1 – Aquisição de Imóveis (v1.5, secção 6) e plano
 // trimestral por cidade aprovado a 18/12/2026. A 18/12/2026 Coimbra passou de 3
 // para 4 Flips: 12 negócios no total (Porto 5 cedências; Coimbra 3 + 4 Flips). Um negócio conta na data em que o
 // cartão passa para Wholesaling, CAEP ou Fix and Flip. Fonte única destas metas:
@@ -35,14 +35,18 @@ export const IMOVEIS_POR_CONSULTOR_SEMANA = 0.5
 // Conversões entre fases.
 export const CONVERSAO = {
   qualConsultores: 0.40, qualPortais: 0.20, visita: 0.50, estudo: 0.90,
-  propostaConsultores: 0.85, propostaPortais: 0.75,
+  propostaConsultores: 0.75, propostaPortais: 0.75,
   aceite: { Porto: 0.15, Coimbra: 0.20 },
   negocio: { Porto: 0.65, Coimbra: 0.67 },
 }
 export const OFF_MARKET_MIN = 0.30
-// Primeiro contacto em 24 horas desde a entrada no CRM; proposta e aceite em dias úteis.
-export const PRAZOS = { contactoHoras: 24, proposta: 10, aceite: 15, cumprimento: 0.90 }
-export const ROI_MIN = { total: 20, anualizado: 30 }
+// PRC-1 v1.5: primeiro contacto em 24 horas e primeira visita em 48 horas desde a
+// entrada no CRM; proposta e aceite em dias úteis. Cumprir em pelo menos 70% dos imóveis.
+export const PRAZOS = { contactoHoras: 24, visitaHoras: 48, proposta: 5, aceite: 7, cumprimento: 0.70 }
+export const ROI_MIN = { total: 25, anualizado: 35 }
+
+// PRC-3 v1.6: investidores a fechar (capital confirmado) por trimestre; 12 no ano.
+export const INVESTIDORES_TRIMESTRE = [1, 3, 4, 4]
 
 // Lucro Líquido da Somnium Properties em 2027 (decisão de 18/12/2026): depois de
 // IRC e derrama de Gaia (20,25%). Cada cedência vale 5 000 € e cada Flip 20 000 €;

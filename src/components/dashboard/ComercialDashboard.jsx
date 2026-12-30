@@ -1,32 +1,20 @@
-import { useState } from 'react'
-import { Building2, Users, Handshake } from 'lucide-react'
 import { EUR } from '../../constants.js'
 import { POR_MEDIR } from '../../lib/catalogoMetricas.js'
 import { PainelRedeConsultores } from '../crm/RedeConsultores.jsx'
-import { Subdivisoes, Bloco, Numeros, PrecisaAcao, RankList, fmtNum, pctOuNulo, numOuNulo } from './_shared.jsx'
+import { Bloco, Numeros, PrecisaAcao, RankList, fmtNum, pctOuNulo, numOuNulo } from './_shared.jsx'
 import { Indicador, PorMedir } from './Indicador.jsx'
 import { FunilLanding } from './FunilLanding.jsx'
 import { FunilSop23 } from './FunilSop23.jsx'
 import { CapitalDisciplina } from './CapitalDisciplina.jsx'
 
-// Departamento Comercial: as três entidades que gere, cada uma na sua vista.
-// Ordem comum a todos os departamentos: resultado no período, o que o explica,
-// controlo e, no fim, o que precisa de ação. O período vem do filtro do topo.
-const SUBDIVISOES = [
-  { key: 'imoveis',      label: 'Imóveis',      icon: Building2 },
-  { key: 'investidores', label: 'Investidores', icon: Users },
-  { key: 'consultores',  label: 'Consultores',  icon: Handshake },
-]
-
-export function ComercialDashboard({ data: d, comKpis, alertas }) {
-  const [sub, setSub] = useState('imoveis')
+// Blocos dos processos comerciais: PRC-1 (imoveis), PRC-2 (consultores) e PRC-3
+// (investidores). A vista é escolhida pelo separador do Dashboard; o período vem do filtro do topo.
+export function ComercialDashboard({ vista: sub, data: d, comKpis, alertas }) {
   const fn = d?.funil, ve = d?.velocidade, ca = d?.capital, at = d?.atividade, co = d?.consultores
   const notaPeriodo = d?.intervalo ? `${d.intervalo.de} a ${d.intervalo.ate}` : undefined
 
   return (
     <div className="flex flex-col gap-5">
-      <Subdivisoes items={SUBDIVISOES} value={sub} onChange={setSub} />
-
       {sub === 'imoveis' && <>
         <Bloco titulo="Atividade no período" nota={notaPeriodo}>
           <Numeros>

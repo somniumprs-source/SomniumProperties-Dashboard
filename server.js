@@ -1909,7 +1909,7 @@ app.get('/api/comercial/metricas-temporais', async (req, res) => {
 // região: a página separa Porto e Coimbra e soma o Geral.
 app.get('/api/comercial/objetivos', endpointCache(60000), async (req, res) => {
   try {
-    const [imoveis, eventos, analises, consultores, chamadas, negocios] = await Promise.all([
+    const [imoveis, eventos, analises, consultores, chamadas, negocios, capital] = await Promise.all([
       pool.query(`SELECT id, regiao, origem, tipo_oportunidade, estado, nome_consultor, motivo_nao_interessa, data_adicionado, data_chamada, data_visita, data_estudo_mercado, data_proposta, data_proposta_aceite, criterio_equity, criterio_obra, criterio_pressao FROM imoveis`),
       pool.query(`SELECT h.entidade_id AS imovel_id, x->>'antes' AS antes, x->>'depois' AS depois, h.created_at AS em FROM historico_alteracoes h CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(h.alteracoes) = 'array' THEN h.alteracoes ELSE '[]'::jsonb END) x WHERE h.entidade = 'imoveis' AND x->>'campo' = 'estado'`),
       pool.query(`SELECT imovel_id, lucro_liquido, capital_necessario, meses FROM analises WHERE activa = true`),
@@ -1918,8 +1918,10 @@ app.get('/api/comercial/objetivos', endpointCache(60000), async (req, res) => {
       // Projetos ativos para o Lucro Líquido do ano: pagamentos (data, valor,
       // recebido) e datas de venda; a cidade vem do projeto ou do imóvel.
       pool.query(`SELECT n.id, n.movimento, n.categoria, n.fase, n.lucro_estimado, n.lucro_real, n.pagamentos_faseados, n.data_venda, n.data_escritura_venda, n.data_estimada_venda, n.created_at, COALESCE(n.regiao, im.regiao) AS regiao FROM negocios n LEFT JOIN imoveis im ON im.id = n.imovel_id WHERE n.deleted_at IS NULL`),
+      // OKR do PRC-3: só as datas de confirmação de capital, sem nomes nem valores.
+      pool.query(`SELECT LEFT(data_capital_confirmado::text, 10) AS em FROM investidores WHERE capital_confirmado > 0 AND data_capital_confirmado IS NOT NULL`),
     ])
-    res.json({ imoveis: imoveis.rows, eventos: eventos.rows, analises: analises.rows, consultores: consultores.rows, chamadas: chamadas.rows, negocios: negocios.rows })
+    res.json({ imoveis: imoveis.rows, eventos: eventos.rows, analises: analises.rows, consultores: consultores.rows, chamadas: chamadas.rows, negocios: negocios.rows, capital: capital.rows })
   } catch (err) {
     console.error('[comercial/objetivos]', err.message)
     res.status(500).json({ error: err.message })

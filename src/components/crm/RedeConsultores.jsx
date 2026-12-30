@@ -1,7 +1,7 @@
 /**
  * Rede de consultores (classificação de consultores), em dois sítios:
  * - PainelRedeConsultores: indicadores da rede (classes, oportunidades por mês,
- *   progressão até negócio, objetivo anual), em Dashboard › Comercial › Consultores.
+ *   progressão até negócio, objetivo anual), em Dashboard › PRC-2 Consultores.
  * - ClassificacaoConsultores: a lista "a rever" (sugestões da plataforma, que o
  *   associado decide) e os parâmetros do modelo (versionados), em Departamento
  *   Comercial › Consultores › Classificação.

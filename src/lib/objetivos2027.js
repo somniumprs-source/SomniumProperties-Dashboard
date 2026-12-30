@@ -3,7 +3,7 @@
 // constroem-se as séries semanais por cidade e as metas de cada semana, para a
 // página somar qualquer período (semana, mês, trimestre, semestre ou ano).
 import {
-  CIDADES, REGIAO_CIDADE, METAS_ANUAIS, PLANO_CEDENCIAS, MARCOS_FLIPS, PESO_TRIMESTRE, CONSULTORES, TAXA_IMPOSTO, LUCRO_POR_NEGOCIO,
+  CIDADES, REGIAO_CIDADE, METAS_ANUAIS, PLANO_CEDENCIAS, MARCOS_FLIPS, PESO_TRIMESTRE, CONSULTORES, TAXA_IMPOSTO, LUCRO_POR_NEGOCIO, PRAZOS, ROI_MIN,
 } from './metas2027.js'
 import { motivoPrincipal } from '../components/crm/detailPanelConstants.js'
 
@@ -65,9 +65,9 @@ export function construir(raw, ano, hoje = new Date()) {
   const cidadeDe = regiao => (regiao === REGIAO_CIDADE.Porto ? 'Porto' : regiao === REGIAO_CIDADE.Coimbra ? 'Coimbra' : null)
 
   const KEYS = ['receb', 'recebC', 'recebP', 'qual', 'qualC', 'qualP', 'off', 'visitas', 'estudos', 'propostas', 'aceites',
-    'neg', 'ced', 'flip', 'pcN', 'pcIn', 'dpIn', 'daIn', 'cham', 'recebCons', 'roiOk', 'roiSem']
+    'neg', 'ced', 'flip', 'pcN', 'pcIn', 'viN', 'viIn', 'dpIn', 'daIn', 'cham', 'recebCons', 'roiOk', 'roiSem']
   const D = {}
-  for (const c of CIDADES) { D[c] = {}; for (const k of KEYS) D[c][k] = Array(NW).fill(0); D[c].pcDias = wk.map(() => []); D[c].dpDias = wk.map(() => []); D[c].daDias = wk.map(() => []) }
+  for (const c of CIDADES) { D[c] = {}; for (const k of KEYS) D[c][k] = Array(NW).fill(0); D[c].pcDias = wk.map(() => []); D[c].viDias = wk.map(() => []); D[c].dpDias = wk.map(() => []); D[c].daDias = wk.map(() => []) }
   const add = (c, key, d, n = 1) => { const k = semana(d); if (c && k >= 0) D[c][key][k] += n; return k }
 
   const imoveis = raw?.imoveis || []
@@ -90,12 +90,14 @@ export function construir(raw, ano, hoje = new Date()) {
       const kq = add(c, 'qual', lerData(i.data_chamada) || dAdd)
       if (kq >= 0) D[c][portal ? 'qualP' : 'qualC'][kq]++
     }
-    add(c, 'visitas', lerData(i.data_visita))
+    const dV = lerData(i.data_visita), kV = add(c, 'visitas', dV)
+    // O CRM guarda só o dia da visita: 48 horas = até dois dias depois da entrada.
+    if (kV >= 0 && dAdd) { const dd = Math.max(0, Math.round((soDia(dV) - soDia(dAdd)) / DIA)); D[c].viN[kV]++; D[c].viDias[kV].push(dd); if (dd <= PRAZOS.visitaHoras / 24) D[c].viIn[kV]++ }
     add(c, 'estudos', lerData(i.data_estudo_mercado))
     const dP = lerData(i.data_proposta), kP = add(c, 'propostas', dP)
-    if (kP >= 0 && dAdd) { const du = diasUteis(dAdd, dP); D[c].dpDias[kP].push(du); if (du <= 10) D[c].dpIn[kP]++ }
+    if (kP >= 0 && dAdd) { const du = diasUteis(dAdd, dP); D[c].dpDias[kP].push(du); if (du <= PRAZOS.proposta) D[c].dpIn[kP]++ }
     const dAc = lerData(i.data_proposta_aceite), kAc = add(c, 'aceites', dAc)
-    if (kAc >= 0 && dAdd) { const du = diasUteis(dAdd, dAc); D[c].daDias[kAc].push(du); if (du <= 15) D[c].daIn[kAc]++ }
+    if (kAc >= 0 && dAdd) { const du = diasUteis(dAdd, dAc); D[c].daDias[kAc].push(du); if (du <= PRAZOS.aceite) D[c].daIn[kAc]++ }
   }
 
   // Passagens de fase (histórico de alterações): negócios e saídas.
@@ -115,7 +117,7 @@ export function construir(raw, ano, hoje = new Date()) {
       if (!a || !(a.capital_necessario > 0)) D[c].roiSem[k]++
       else {
         const t = a.lucro_liquido / a.capital_necessario * 100, an = t * 12 / Math.max(parseInt(a.meses) || 6, 1)
-        if (t >= 20 && an >= 30) D[c].roiOk[k]++
+        if (t >= ROI_MIN.total && an >= ROI_MIN.anualizado) D[c].roiOk[k]++
       }
       negocios.push({ k, c, modelo: e.depois })
     }
@@ -166,6 +168,13 @@ export function construir(raw, ano, hoje = new Date()) {
     return s0 + (CONSULTORES[c][q] - s0) * (pos + 1) / nQ[q]
   }
   return { ano, wk, NW, W, D, motivos, negocios, consAtivos, tw, tn, tc, tf, marcos, consT, nQ }
+}
+
+// OKR do PRC-3: investidores com capital confirmado em cada trimestre do ano.
+export function investidoresFechados(capital, ano) {
+  const q = [0, 0, 0, 0]
+  for (const x of capital || []) { const d = lerData(x.em); if (d && d.getFullYear() === ano) q[Math.floor(d.getMonth() / 3)]++ }
+  return q
 }
 
 const intervalo = (a, b) => a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { BookOpen, Construction, Handshake, LayoutGrid, Wallet } from 'lucide-react'
+import { BookOpen, Building2, ClipboardList, Construction, FileSignature, Handshake, KeyRound, Users } from 'lucide-react'
 import { Header } from '../components/layout/Header.jsx'
 import { ErrorState } from '../components/ui/ErrorState.jsx'
 import { ComercialDashboard } from '../components/dashboard/ComercialDashboard.jsx'
@@ -14,17 +14,22 @@ import { Tabs } from '../components/ui/Tabs.jsx'
 import { apiFetch } from '../lib/api.js'
 import { RegiaoToggle } from '../components/RegiaoBadge.jsx'
 import { FiltroPeriodo } from '../components/dashboard/FiltroPeriodo.jsx'
+import { ProcessoKpis } from '../components/dashboard/ProcessoKpis.jsx'
+import { OkrInvestidores } from '../components/dashboard/OkrInvestidores.jsx'
+import { Bloco, pctOuNulo } from '../components/dashboard/_shared.jsx'
+import { PROCESSOS } from '../lib/processos.js'
+import { EUR } from '../constants.js'
 import { ANO_OBJETIVOS } from '../lib/metas2027.js'
 import { calendario, periodos, dataISO } from '../lib/objetivos2027.js'
 
-// Escada do Dashboard: o filtro do topo (ano, período e, no cabeçalho, a
-// cidade) vale para todos os separadores; a Visão geral abre primeiro e cada
-// departamento tem os mesmos nomes do menu (navConfig.js).
-const DEPT_TABS = [
-  { key: 'objetivos',  label: 'Visão geral',               icon: LayoutGrid },
-  { key: 'comercial',  label: 'Departamento Comercial',    icon: Handshake },
-  { key: 'obras',      label: 'Departamento de Obras',     icon: Construction },
-  { key: 'financeiro', label: 'Departamento Financeiro',   icon: Wallet },
+// Separadores por processo (decisão de 30/12/2026): a Visão geral abre primeiro,
+// com o objetivo do ano e as finanças da empresa, transversais aos processos; cada
+// PRC tem os seus OKR e KPI. O filtro do topo vale para todos.
+const ICONES = { prc1: Building2, prc2: Handshake, prc3: Users, prc4: FileSignature, prc5: Construction, prc6: KeyRound, prc7: ClipboardList }
+// Sem ícones, para os oito separadores caberem num ecrã de portátil.
+const ABAS = [
+  { key: 'geral', label: 'Visão geral' },
+  ...PROCESSOS.map(p => ({ key: p.key, label: `${p.codigo} ${p.curto}` })),
 ]
 
 const REFRESH_INTERVAL_MS = 30_000
@@ -58,7 +63,7 @@ async function lerBloco(pedidos, chave, url, opcoes, setDados, setEstado) {
 const NOMES_BLOCO = { dash: 'Comercial e Financeiro', analises: 'Análises de rentabilidade', pulse: 'alertas' }
 
 export function Dashboard() {
-  const [dept, setDept] = useState('objetivos')
+  const [aba, setAba] = useState('geral')
   // Filtro do topo: só anos com objetivos, de 2027 até ao corrente. Antes de
   // 2027 começar abre já em 2027, com os períodos «por começar» (decisão de 18/12/2026).
   const anoAtual = new Date().getFullYear()
@@ -144,18 +149,30 @@ export function Dashboard() {
   const leituras = [kpis?.updatedAt && new Date(kpis.updatedAt).getTime(), blocos.dash?.em, blocos.pulse?.em, blocos.analises?.em].filter(Boolean)
   const updatedAt = leituras.length ? hora(Math.min(...leituras)) : null
 
-  // Contagem de situações a precisar de ação em cada departamento.
+  // Contagem de situações a precisar de ação em cada processo.
   const alertas = pulse?.alertas
   const contar = (...v) => v.reduce((a, b) => a + (b || 0), 0) || null
-  const abas = DEPT_TABS.map(t => ({
+  const abas = ABAS.map(t => ({
     ...t,
     count: {
-      objetivos: contar(alertas?.imoveisParados),
-      comercial: contar(dashData?.funil?.backlogPorContactar, alertas?.imoveisParados, alertas?.investSemContacto, alertas?.consFollowUpAtrasado, alertas?.classesPorValidar24h, alertas?.apresentacoesADesmarcar),
-      obras: contar(dashData?.obras?.fases?.atrasadas),
-      financeiro: contar(finKpis?.tranchesAtrasadas?.length),
+      geral: contar(finKpis?.tranchesAtrasadas?.length),
+      prc1: contar(dashData?.funil?.backlogPorContactar, alertas?.imoveisParados),
+      prc2: contar(alertas?.consFollowUpAtrasado),
+      prc3: contar(alertas?.investSemContacto, alertas?.classesPorValidar24h, alertas?.apresentacoesADesmarcar),
+      prc5: contar(dashData?.obras?.fases?.atrasadas),
     }[t.key] ?? undefined,
   }))
+
+  // Um número por processo na Visão geral; sem medição no CRM, diz «Por medir».
+  const resumo = {
+    prc1: [dashData ? EUR(dashData.pipelinePonderado) : '—', 'Pipeline ponderado'],
+    prc2: [pctOuNulo(dashData?.consultores?.ativacao) ?? '—', 'Ativação de consultores'],
+    prc3: [dashData?.capital?.confirmado?.valido != null ? EUR(dashData.capital.confirmado.valido) : '—', 'Capital confirmado nos últimos 30 dias'],
+    prc5: [dashData?.obras?.negociosAtivos ?? '—', 'Projetos ativos'],
+  }
+  const cartoes = PROCESSOS.map(p => ({ ...p, icon: ICONES[p.key], count: abas.find(t => t.key === p.key)?.count,
+    valor: resumo[p.key]?.[0] ?? 'Por medir', label: resumo[p.key]?.[1] ?? 'OKR por definir' }))
+  const processo = PROCESSOS.find(p => p.key === aba)
 
   return (
     <FichaProvider>
@@ -185,26 +202,34 @@ export function Dashboard() {
           onAnterior={() => irPara(iPer - 1)} onSeguinte={() => irPara(iPer + 1)} />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Tabs variant="underline" items={abas} value={dept} onChange={setDept} className="max-w-full" />
+          <Tabs variant="underline" items={abas} value={aba} onChange={setAba} className="max-w-full" />
           <button
             type="button"
-            aria-pressed={dept === 'glossario'}
-            onClick={() => setDept('glossario')}
-            className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${dept === 'glossario' ? 'border-accent ring-1 ring-accent text-ink' : 'border-line text-ink-muted hover:text-ink'}`}>
+            aria-pressed={aba === 'glossario'}
+            onClick={() => setAba('glossario')}
+            className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${aba === 'glossario' ? 'border-accent ring-1 ring-accent text-ink' : 'border-line text-ink-muted hover:text-ink'}`}>
             <BookOpen className="w-4 h-4" aria-hidden="true" />
             Glossário
           </button>
         </div>
 
-        {P && dept !== 'glossario' && <>
-          {dept === 'objetivos' && <ObjetivosDashboard regiao={regiao} alertas={alertas} ano={ano} tipo={periodo} periodo={P}
-            departamentos={{ dash: dashData, finKpis, abas }} onDepartamento={setDept}
+        {P && aba !== 'glossario' && <>
+          {(aba === 'geral' || aba === 'prc1') && <ObjetivosDashboard vista={aba} regiao={regiao} alertas={alertas} ano={ano} tipo={periodo} periodo={P}
+            processos={cartoes} onProcesso={setAba}
             onTrimestre={(q) => { setPeriodo('trimestre'); setIndices(x => ({ ...x, [`${ano}:trimestre`]: q })) }} />}
-          {dept === 'comercial' && <ComercialDashboard data={dashData} comKpis={comKpis} alertas={alertas} />}
-          {dept === 'obras' && <ObrasDashboard data={dashData} />}
-          {dept === 'financeiro' && <FinanceiroDashboard data={dashData} finKpis={finKpis} analises={analises} />}
+          {aba === 'geral' && <Bloco titulo="Finanças da empresa" nota="transversais a todos os processos">
+            <FinanceiroDashboard data={dashData} finKpis={finKpis} analises={analises} />
+          </Bloco>}
+          {aba === 'prc1' && <ComercialDashboard vista="imoveis" data={dashData} comKpis={comKpis} alertas={alertas} />}
+          {aba === 'prc2' && <ComercialDashboard vista="consultores" data={dashData} comKpis={comKpis} alertas={alertas} />}
+          {aba === 'prc3' && <>
+            <OkrInvestidores ano={ano} />
+            <ComercialDashboard vista="investidores" data={dashData} comKpis={comKpis} alertas={alertas} />
+          </>}
+          {aba === 'prc5' && <ObrasDashboard data={dashData} />}
+          {processo?.kpis && <ProcessoKpis processo={processo} />}
         </>}
-        {dept === 'glossario' && <Glossario />}
+        {aba === 'glossario' && <Glossario />}
 
       </div>
     </FichaProvider>
