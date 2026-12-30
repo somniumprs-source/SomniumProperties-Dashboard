@@ -1741,6 +1741,20 @@ app.get("/consultores/sugestoes-tags", async (c: any) => {
 });
 
 // Lista enriquecida de consultores (com metricas e alertas inline) — port de routes.js 765-840
+// Fila de contactos marcados com consultores, de hoje em diante, por hora:
+// alimenta o botão «Seguinte» da ficha (passar de contacto em contacto sem o Kanban).
+app.get("/consultores/fila-contactos", async (c: any) => {
+  try {
+    const regiao = c.get("regiaoActiva");
+    const { rows } = await pool.query(`SELECT f.*, c.nome FROM (
+      SELECT DISTINCT ON (origem_id) origem_id AS id, COALESCE(inicio, data_limite) AS quando, COALESCE(data_limite, LEFT(inicio, 10)) AS dia
+      FROM tarefas WHERE origem_tipo = 'consultor' AND origem_campo = 'proximo_contacto' AND COALESCE(arquivada, false) = false
+        AND COALESCE(data_limite, LEFT(inicio, 10)) >= (NOW() AT TIME ZONE 'Europe/Lisbon')::date::text
+      ORDER BY origem_id, created_at DESC) f JOIN consultores c ON c.id = f.id ${regiao ? "WHERE c.regiao = $1" : ""} ORDER BY f.quando, f.id`, regiao ? [regiao] : []);
+    return c.json(rows);
+  } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+
 app.get("/consultores/enriched", async (c: any) => {
   try {
     const regiao = c.get("regiaoActiva");

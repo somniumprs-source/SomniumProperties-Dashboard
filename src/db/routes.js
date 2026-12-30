@@ -1242,6 +1242,20 @@ router.get('/consultores/sugestoes-tags', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
+// Fila de contactos marcados com consultores, de hoje em diante, por hora:
+// alimenta o botão «Seguinte» da ficha (port de crm/index.ts).
+router.get('/consultores/fila-contactos', async (req, res) => {
+  try {
+    const regiao = req.regiaoActiva
+    const { rows } = await pool.query(`SELECT f.*, c.nome FROM (
+      SELECT DISTINCT ON (origem_id) origem_id AS id, COALESCE(inicio, data_limite) AS quando, COALESCE(data_limite, LEFT(inicio, 10)) AS dia
+      FROM tarefas WHERE origem_tipo = 'consultor' AND origem_campo = 'proximo_contacto' AND COALESCE(arquivada, false) = false
+        AND COALESCE(data_limite, LEFT(inicio, 10)) >= (NOW() AT TIME ZONE 'Europe/Lisbon')::date::text
+      ORDER BY origem_id, created_at DESC) f JOIN consultores c ON c.id = f.id ${regiao ? 'WHERE c.regiao = $1' : ''} ORDER BY f.quando, f.id`, regiao ? [regiao] : [])
+    res.json(rows)
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
 router.get('/consultores/enriched', async (req, res) => {
   try {
     const regiao = req.regiaoActiva

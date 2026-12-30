@@ -17,7 +17,7 @@ import { ErrorState } from '../components/ui/ErrorState.jsx'
 import { Building2, UserCheck, HardHat, ChevronLeft, ChevronRight, Phone, MessageCircle, Wallet, AlertTriangle, Clock as Clock3, Plus, RefreshCw, HandCoins, Radar, Handshake, CalendarClock } from 'lucide-react'
 import { OportunidadesPanel } from '../components/crm/OportunidadesPanel.jsx'
 import { ClassificacaoConsultores } from '../components/crm/RedeConsultores.jsx'
-import { ContactosDoDia, hojeLocal } from '../components/crm/ContactosDoDia.jsx'
+import { ContactosDoDia } from '../components/crm/ContactosDoDia.jsx'
 import { Tabs } from '../components/ui/Tabs.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Modal } from '../components/ui/Modal.jsx'
@@ -589,7 +589,7 @@ export function CRM() {
   const [alertCount, setAlertCount] = useState(0)
   const [consultoresLookup, setConsultoresLookup] = useState([])
   const [invSubTab, setInvSubTab] = useUrlState('invSubTab', 'Passivo') // sub-tab investidores
-  const [contactosDia, setContactosDia] = useUrlState('contactosDia', '') // fila «Contactos do dia» (AAAA-MM-DD)
+  const [contactosDia, setContactosDia] = useUrlState('contactosDia', '') // fila «Contactos do dia» (AAAA-MM-DD), aberta só pela Agenda
   // Área dos ativos: sempre 'Coimbra' ou 'AMP' — Porto e Coimbra nunca se
   // misturam (sem "Geral"). Última escolha guardada na sessão.
   const [invAreaUrl, setInvAreaUrl] = useUrlState('invArea', '')
@@ -1201,11 +1201,6 @@ export function CRM() {
                 onChange={key => { setInvSubTab(key); setDetail(null, { replace: true }) }}
                 items={[{ key: 'Passivo', label: 'Passivos' }, { key: 'Ativo', label: 'Ativos' }]}
               />
-              {!contactosDia && (
-                <Button size="sm" variant="secondary" icon={CalendarClock} onClick={() => setContactosDia(hojeLocal())}>
-                  Contactos do dia
-                </Button>
-              )}
             </div>
 
             {contactosDia && !detail && (

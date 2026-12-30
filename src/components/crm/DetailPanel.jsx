@@ -152,6 +152,7 @@ const EUR = v => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: '
 export { MOTIVOS_NAO_INTERESSA_PADRAO } from './detailPanelConstants.js'
 import { MOTIVOS_NAO_INTERESSA_PADRAO, motivoPrincipal } from './detailPanelConstants.js'
 import { textoROI, roiLiquido } from '../../lib/limitesROI.js'
+import { hojeLocal } from './ContactosDoDia.jsx'
 import { confirmar } from '../ui/ConfirmDialog.jsx'
 import { dotClass, pillClass } from '../../lib/statusTone.js'
 import { validadeConfirmacao, VALIDADE_CONFIRMACAO_DIAS } from '../../../supabase/functions/_shared/regrasDashboard.js'
@@ -506,12 +507,25 @@ export function DetailPanel({ type, id, onClose, onSave, onNavigate, defaultEdit
   const ia = useCamposIA(type === 'Investidores' ? id : null)
   // «Seguinte»: próximo investidor com contacto marcado (de hoje em diante, por hora),
   // para passar de chamada em chamada sem abrir a Agenda.
-  // Com ?contactosDia=AAAA-MM-DD (vindo da Agenda ou de «Contactos do dia»), só os desse dia.
+  // Com ?contactosDia=AAAA-MM-DD (vindo da Agenda), só os desse dia.
+  // Consultores: só os do dia do contacto da ficha aberta (hoje, se não tiver contacto marcado).
+  // A fila lê-se ao abrir a ficha: registar o contacto não muda a posição a meio.
   const [filaContactos, setFilaContactos] = useState([])
   const [contactosDia] = useUrlState('contactosDia', '')
   useEffect(() => {
-    if (type !== 'Investidores') return
+    if (type !== 'Investidores' && type !== 'Consultores') return
     let vivo = true
+    if (type === 'Consultores') {
+      apiFetchJson('/api/crm/consultores/fila-contactos')
+        .then(r => {
+          if (!vivo) return
+          const fila = Array.isArray(r) ? r : []
+          const dia = fila.find(f => String(f.id) === String(id))?.dia || hojeLocal()
+          setFilaContactos(fila.filter(f => f.dia === dia))
+        })
+        .catch(() => { if (vivo) setFilaContactos([]) })
+      return () => { vivo = false }
+    }
     apiFetchJson(`/api/crm/investidores-fila-contactos${contactosDia ? `?dia=${contactosDia}` : ''}`)
       .then(r => { if (vivo) setFilaContactos(Array.isArray(r) ? r : []) })
       .catch(() => {})
@@ -519,11 +533,11 @@ export function DetailPanel({ type, id, onClose, onSave, onNavigate, defaultEdit
   }, [type, id, contactosDia])
   const posFila = filaContactos.findIndex(f => String(f.id) === String(id))
   const seguinteId = useMemo(() => {
-    if (type !== 'Investidores' || !filaContactos.length) return null
+    if (!filaContactos.length) return null
     const i = filaContactos.findIndex(f => String(f.id) === String(id))
     const prox = i >= 0 ? filaContactos[i + 1] : filaContactos[0]
     return prox && String(prox.id) !== String(id) ? prox.id : null
-  }, [type, id, filaContactos])
+  }, [id, filaContactos])
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({})
   const [saving, setSaving] = useState(false)
@@ -792,8 +806,13 @@ export function DetailPanel({ type, id, onClose, onSave, onNavigate, defaultEdit
               Contactos {contactosDia.slice(8, 10)}/{contactosDia.slice(5, 7)}: {posFila >= 0 ? `${posFila + 1} de ${filaContactos.length}` : `${filaContactos.length} por fazer`}
             </span>
           )}
+          {type === 'Consultores' && posFila >= 0 && (
+            <span className="text-xs text-ink-muted" title="Consultores com contacto marcado neste dia">
+              Contactos {filaContactos[posFila].dia.slice(8, 10)}/{filaContactos[posFila].dia.slice(5, 7)}: {posFila + 1} de {filaContactos.length}
+            </span>
+          )}
           {seguinteId && !editing && onNavigate && (
-            <Button size="sm" onClick={() => onNavigate('Investidores', seguinteId)} title="Abrir o próximo contacto marcado">
+            <Button size="sm" onClick={() => onNavigate(type, seguinteId)} title="Abrir o próximo contacto marcado">
               Seguinte →
             </Button>
           )}
