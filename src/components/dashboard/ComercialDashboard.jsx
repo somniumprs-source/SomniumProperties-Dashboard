@@ -3,9 +3,7 @@ import { POR_MEDIR } from '../../lib/catalogoMetricas.js'
 import { PainelRedeConsultores } from '../crm/RedeConsultores.jsx'
 import { Bloco, Numeros, PrecisaAcao, RankList, fmtNum, pctOuNulo, numOuNulo } from './_shared.jsx'
 import { Indicador, PorMedir } from './Indicador.jsx'
-import { FunilLanding } from './FunilLanding.jsx'
-import { FunilSop23 } from './FunilSop23.jsx'
-import { CapitalDisciplina } from './CapitalDisciplina.jsx'
+import { PainelPrc2 } from './PainelPrc2.jsx'
 
 // Blocos dos processos comerciais: PRC-1 (imoveis), PRC-2 (consultores) e PRC-3
 // (investidores). A vista é escolhida pelo separador do Dashboard; o período vem do filtro do topo.
@@ -71,38 +69,7 @@ export function ComercialDashboard({ vista: sub, data: d, comKpis, alertas }) {
         )}
       </>}
 
-      {sub === 'investidores' && <>
-        <Bloco titulo="Atividade no período" nota={notaPeriodo}>
-          <Numeros>
-            <Indicador id="G54" value={fmtNum(at?.coldCalls?.valor)} delta={at?.coldCalls?.delta} tone="indigo" />
-            <Indicador id="G55" value={at?.melhorHoraAtendimento ? `${at.melhorHoraAtendimento.hora}h-${at.melhorHoraAtendimento.hora + 1}h` : null} tone="green"
-              sub={at?.melhorHoraAtendimento ? `${at.melhorHoraAtendimento.taxa}% atendidas (${at.melhorHoraAtendimento.atendidas} de ${at.melhorHoraAtendimento.total})` : "menos de 3 chamadas por hora"} />
-            <Indicador id="G15" value={fmtNum(at?.discoveryCalls?.valor)} delta={at?.discoveryCalls?.delta} tone="indigo" />
-            <Indicador id="G16" value={fmtNum(at?.followUpCalls?.valor)} delta={at?.followUpCalls?.delta} tone="indigo" />
-            <Indicador id="G17" value={fmtNum(at?.novosInvestidores)} delta={at?.deltas?.novosInvestidores} />
-            <Indicador id="G20" value={pctOuNulo(ca?.saidaInvestidores)} tone={ca?.saidaInvestidores > 0 ? 'red' : 'green'} />
-          </Numeros>
-        </Bloco>
-        <FunilSop23 />
-        <FunilLanding dados={d?.landing} nota={notaPeriodo} />
-        <Bloco titulo="Situação atual">
-          <Numeros>
-            <Indicador id="I10" value={ca?.parceria ? `${ca.parceria.porEstado} / ${ca.parceria.comAporte}` : null} sub="por estado / com capital" tone="green" />
-            <Indicador id="I01" value={d ? EUR(ca?.capacidadeDeclarada) : null} sub="potencial, não confirmado" tone="amber" />
-            <Indicador id="G47" value={fmtNum(comKpis?.investClassificados)} tone="indigo" />
-            <Indicador id="G18" value={pctOuNulo(ca?.taxaConvInvestidor)} tone="indigo" />
-            <Indicador id="G19" value={pctOuNulo(ca?.reinvestimento)} tone="green" />
-            <Indicador id="I09" value={pctOuNulo(ca?.confirmado?.pctValidas)} tone={ca?.confirmado?.pctValidas < 100 ? 'amber' : 'green'}
-              sub={ca?.confirmado ? (ca.confirmado.confirmacoes ? `${ca.confirmado.validas} de ${ca.confirmado.confirmacoes} confirmações válidas` : 'sem confirmações registadas') : undefined} />
-          </Numeros>
-        </Bloco>
-        <CapitalDisciplina />
-        <PrecisaAcao itens={[
-          { valor: alertas?.classesPorValidar24h, texto: 'classes de investidor por validar há mais de 24 horas (SOP 23)', para: '/crm', destaque: true, detalhe: alertas?.porValidar?.map(i => `${i.nome} (${i.proposta}, proposta por ${i.proposta_por || 'IA'})`).join(' · ') },
-          { valor: alertas?.apresentacoesADesmarcar, texto: 'apresentações de negócio a desmarcar: investidor validado em C ou D', para: '/crm', destaque: true, detalhe: alertas?.desmarcar?.map(i => `${i.nome} (${i.classe}${i.conduzida_por ? `, ${i.conduzida_por}` : ''})`).join(' · ') },
-          { valor: alertas?.investSemContacto, texto: 'investidores sem contacto há mais de 14 dias', para: '/crm' },
-        ]} />
-      </>}
+      {sub === 'investidores' && <PainelPrc2 />}
 
       {sub === 'consultores' && <>
         <Bloco titulo="Atividade no período" nota={notaPeriodo}>
@@ -139,7 +106,7 @@ export function ComercialDashboard({ vista: sub, data: d, comKpis, alertas }) {
         </Bloco>
       </>}
 
-      <PorMedir ids={POR_MEDIR.comercial[sub]} />
+      {sub !== 'investidores' && <PorMedir ids={POR_MEDIR.comercial[sub]} />}
     </div>
   )
 }

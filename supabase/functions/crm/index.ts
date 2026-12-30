@@ -17,7 +17,7 @@ import { assertSafeUpload, AUDIO_ALLOWED_EXT, OFFICE_ALLOWED_EXT, checkUploadRat
 import { ROLE_MODULES, RECORD_RESTRICTED_ROLES, NON_ID_SEGS } from "../_shared/roles.ts";
 import { resolveOrProvisionUser } from "../_shared/userResolve.ts";
 import pool from "../_shared/pg.ts";
-import { funilSop23, gravarMetas, capitalDisciplina } from "../_shared/funilInvestidores.ts";
+import { funilSop23, gravarMetas, capitalDisciplina, painelPrc2 } from "../_shared/funilInvestidores.ts";
 import { auditMiddleware, getAuditUser, perfisDaSessao } from "../_shared/audit.ts";
 import {
   Imoveis, Investidores, Consultores, Negocios, Despesas, Tarefas,
@@ -3210,6 +3210,11 @@ const APLICADORES_IA: Record<string, (pedido: any, texto: string) => Promise<any
 // Funil SOP 23 v3.1 e actividade semanal (Dashboard > Comercial > Investidores).
 app.get("/funil-sop23", requireModule("crm.investidores"), async (c: any) => {
   try { return c.json(await funilSop23(pool)); }
+  catch (e) { return c.json({ error: (e as Error).message }, 500); }
+});
+// Painel PRC-2 (30/12/2026).
+app.get("/painel-prc2", requireModule("crm.investidores"), async (c: any) => {
+  try { return c.json(await painelPrc2(pool)); }
   catch (e) { return c.json({ error: (e as Error).message }, 500); }
 });
 // Capital e disciplina comercial (14/12/2026).

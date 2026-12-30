@@ -14,6 +14,10 @@
  * mesmo. Portar qualquer alteração para os dois.
  */
 
+import { matchInvestidores, ESTADOS_MATCHING } from '../../supabase/functions/_shared/classeInvestidor.js'
+// Igual a REGIAO_EQUIVALENTES em regiaoRoutes (matching do imóvel).
+const REGIAO_EQUIVALENTES = { Coimbra: ['Coimbra', 'Centro'], AMP: ['AMP', 'Porto', 'Norte'] }
+
 export const ESTADOS_SOP23 = ['Enviada mensagem landing page', 'Por contactar', 'Follow Up', 'Aguardar Oportunidades', 'Parceria', 'Descartado']
 const NAO_CONTACTADO = ['Enviada mensagem landing page', 'Por contactar']
 
@@ -207,5 +211,91 @@ export async function capitalDisciplina(pool, { semanas = 8 } = {}) {
       incompletas: incompletas.rows[0],
       calls: { semanas, linhas: linhasCalls, total: tot },
     },
+  }
+}
+
+// Painel PRC-2 v1.6 (30/12/2026): métricas de Dashboard > Comercial > Investidores.
+// • Capital disponível = capital_confirmado com data_capital_confirmado (sem data não conta).
+// • Investidores fechados = capital disponível confirmado no ano; meta 12 (trimestres 1/3/4/4).
+// • Negócios em curso = imóveis com proposta aceite, fora de estados de perda/fecho.
+// • Investidores por negócio = total do Matching investidores (matchInvestidores).
+// • Tempo até confirmado = dias úteis (seg-sex, sem feriados) entre proposta aceite e
+//   data_aceite_investidor; sem esta data conta até hoje (em curso).
+export const METAS_PRC2 = { fechados_ano: 12, trimestres: [1, 3, 4, 4], cobertura_pct: 100, investidores_negocio: 5, dias_uteis_confirmado: 7, pct_no_prazo: 90, contactos_semana: 10, novos_semana: 15, links_semana: 20 }
+const ESTADOS_FORA = ['Não interessa', 'Descartado', 'Vendido', 'Concluído', 'Concluido', 'Perdido']
+const RE_DATA = '^\\d{4}-\\d{2}-\\d{2}'
+
+function diasUteis(de, ate) {
+  const a = new Date(`${de}T00:00:00Z`), b = new Date(`${ate}T00:00:00Z`)
+  if (!(a < b)) return 0
+  let n = 0
+  for (const d = new Date(a); d < b;) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(); if (w && w !== 6) n++ }
+  return n
+}
+
+export async function painelPrc2(pool, { semanas = 8 } = {}) {
+  const ano = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric' }).format(new Date()))
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date())
+  const [fechados, capital, negocios, invsMatch, semanal, follow, metas] = await Promise.all([
+    pool.query(`SELECT id, nome, capital_confirmado::float AS valor, left(data_capital_confirmado::text, 10) AS data
+      FROM investidores WHERE capital_confirmado > 0 AND data_capital_confirmado::text ~ $1
+        AND left(data_capital_confirmado::text, 4) = $2 ORDER BY data_capital_confirmado`, [RE_DATA, String(ano)]),
+    pool.query(`SELECT COALESCE(sum(capital_confirmado) FILTER (WHERE data_capital_confirmado::text ~ $1), 0)::float AS disponivel,
+        count(*) FILTER (WHERE data_capital_confirmado::text ~ $1)::int AS com_data,
+        count(*) FILTER (WHERE NOT COALESCE(data_capital_confirmado::text, '') ~ $1)::int AS sem_data
+      FROM investidores WHERE capital_confirmado > 0 AND status <> 'Descartado'`, [RE_DATA]),
+    pool.query(`SELECT * FROM imoveis WHERE data_proposta_aceite::text ~ $1 AND COALESCE(estado, '') <> ALL($2)
+      ORDER BY data_proposta_aceite`, [RE_DATA, ESTADOS_FORA]),
+    pool.query(`SELECT * FROM investidores WHERE status = ANY($1)`, [ESTADOS_MATCHING]),
+    pool.query(`
+      WITH s AS (
+        SELECT generate_series(date_trunc('week', (now() AT TIME ZONE 'Europe/Lisbon')::date) - ($1::int - 1) * interval '7 days',
+                               date_trunc('week', (now() AT TIME ZONE 'Europe/Lisbon')::date), interval '7 days')::date AS ini
+      )
+      SELECT to_char(s.ini, 'YYYY-MM-DD') AS semana,
+        (SELECT count(*) FROM investidores i WHERE i.data_primeiro_contacto ~ $2 AND i.status <> ALL($3)
+           AND date_trunc('week', left(i.data_primeiro_contacto, 10)::date)::date = s.ini)::int AS contactos,
+        (SELECT count(*) FROM investidores i WHERE i.created_at ~ $2
+           AND date_trunc('week', left(i.created_at, 10)::date)::date = s.ini)::int AS novos,
+        (SELECT count(*) FROM investidores i WHERE i.landing_enviada_em::text ~ $2
+           AND date_trunc('week', left(i.landing_enviada_em::text, 10)::date)::date = s.ini)::int AS links,
+        (SELECT count(*) FROM investidores i WHERE i.landing_enviada_em::text ~ $2
+           AND date_trunc('week', left(i.landing_enviada_em::text, 10)::date)::date = s.ini
+           AND i.status NOT IN ('Enviada mensagem landing page', 'Descartado'))::int AS links_resposta
+      FROM s ORDER BY s.ini`, [semanas, RE_DATA, NAO_CONTACTADO]),
+    pool.query(`SELECT count(*)::int AS total,
+        count(*) FILTER (WHERE NULLIF(data_proxima_acao, '') IS NULL OR left(data_proxima_acao, 10) < $1)::int AS sem_passo
+      FROM investidores WHERE status = 'Follow Up'`, [hoje]),
+    lerMetas(pool),
+  ])
+  const valorNegocio = (im) => Number(im.valor_proposta || im.ask_price || 0) + Number(im.custo_estimado_obra || 0)
+  const lista = negocios.rows.map((im) => {
+    const fim = im.data_aceite_investidor ? String(im.data_aceite_investidor).slice(0, 10) : null
+    return {
+      id: im.id, nome: im.nome, modelo: im.modelo_negocio || null, necessario: valorNegocio(im),
+      proposta_aceite: String(im.data_proposta_aceite).slice(0, 10), investidor_confirmado: fim,
+      dias_uteis: diasUteis(String(im.data_proposta_aceite).slice(0, 10), fim || hoje), em_curso: !fim,
+      matching: matchInvestidores(im, invsMatch.rows, REGIAO_EQUIVALENTES).total,
+    }
+  })
+  const necessario = lista.filter(n => n.em_curso).reduce((s, n) => s + n.necessario, 0)
+  const trimestres = [0, 0, 0, 0]
+  for (const f of fechados.rows) trimestres[Math.floor((Number(f.data.slice(5, 7)) - 1) / 3)]++
+  const c = capital.rows[0]
+  const fechadosNeg = lista.filter(n => !n.em_curso)
+  return {
+    ano, hoje, metas: { ...METAS_PRC2,
+      contactos_semana: metas.contactos_sucesso_semana ?? METAS_PRC2.contactos_semana,
+      novos_semana: metas.novos_investidores_semana ?? METAS_PRC2.novos_semana },
+    fechados: { total: fechados.rows.length, trimestres, lista: fechados.rows },
+    cobertura: { disponivel: c.disponivel, necessario, pct: necessario > 0 ? Math.round(c.disponivel / necessario * 100) : null },
+    negocios: lista,
+    tempo_confirmado: {
+      no_prazo: fechadosNeg.filter(n => n.dias_uteis <= METAS_PRC2.dias_uteis_confirmado).length,
+      fechados: fechadosNeg.length,
+    },
+    semanal: semanal.rows,
+    disciplina: { follow_total: follow.rows[0].total, sem_passo: follow.rows[0].sem_passo,
+      capital_com_data: c.com_data, capital_sem_data: c.sem_data },
   }
 }
