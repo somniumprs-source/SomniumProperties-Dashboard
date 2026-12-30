@@ -1,65 +1,60 @@
 /**
- * Dashboard > Comercial > Investidores, pelas métricas do PRC-2 v1.6 (30/12/2026).
- * Cada métrica mostra, em gráfico, se cumpre a meta: faixa e etiqueta
- * (verde cumpre, âmbar abaixo, vermelho muito abaixo) e linha preta na meta.
- * Capital disponível = capital confirmado com data. Dados: GET /api/crm/painel-prc2.
+ * Dashboard > Comercial > Investidores, pelas métricas do PRC-2 v1.6.
+ * Layout editorial (30/12/2026): quatro números de resultado, pequenos
+ * múltiplos semanais com a linha da meta e uma linha de disciplina no fim.
+ * Cor só para o que está fora da meta. Capital disponível = capital
+ * confirmado com data. Dados: GET /api/crm/painel-prc2.
  */
 import { useEffect, useState } from 'react'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import { apiFetch } from '../../lib/api.js'
-import { EUR } from '../../constants.js'
-import { Bloco } from './_shared.jsx'
 
-const COR = {
-  ok: { faixa: 'border-t-green-600', etiqueta: 'bg-green-50 text-green-700', barra: 'bg-green-600' },
-  am: { faixa: 'border-t-amber-500', etiqueta: 'bg-amber-50 text-amber-700', barra: 'bg-amber-500' },
-  ko: { faixa: 'border-t-red-600', etiqueta: 'bg-red-50 text-red-700', barra: 'bg-red-500' },
-}
-// Mais é melhor: cumpre na meta, âmbar a partir de 70%.
-const tomMais = (v, meta) => (v >= meta ? 'ok' : v >= meta * 0.7 ? 'am' : 'ko')
+const NEG = '#a8432f'
+const GOLD = '#C9A84C'
 const fmtSemana = (s) => { const [, m, d] = String(s).split('-'); return `${d}/${m}` }
+const eur = (v) => `${Math.round(v || 0).toLocaleString('pt-PT')} €`
 
-function Cartao({ tom, etiqueta, titulo, valor, meta, children }) {
-  const c = COR[tom]
+function Numero({ titulo, valor, unidade, comentario, negativo }) {
   return (
-    <div className={`relative rounded-xl border border-line border-t-4 ${c.faixa} bg-surface-raised p-4`}>
-      <span className={`absolute top-3 right-3 text-[10px] font-semibold px-2 py-0.5 rounded-full ${c.etiqueta}`}>{etiqueta}</span>
-      <p className="text-xs text-ink-muted pr-16">{titulo}</p>
-      <p className="text-2xl font-semibold text-ink num mt-1">{valor}{meta && <span className="text-sm font-normal text-ink-muted"> {meta}</span>}</p>
-      {children}
+    <div className="pt-4 pb-5 pr-6 lg:border-r border-line last:border-0">
+      <p className="text-xs text-ink-muted">{titulo}</p>
+      <p className="text-[44px] leading-none font-light tracking-tight text-ink num mt-2 mb-1.5">
+        {valor}{unidade && <span className="text-base font-normal text-ink-muted">{unidade}</span>}
+      </p>
+      <p className="text-xs num" style={{ color: negativo ? NEG : undefined }}>{comentario}</p>
     </div>
   )
 }
 
-// Barra com a linha da meta. `escala` = valor que enche a barra.
-function Progresso({ tom, valor, meta, escala }) {
-  const pct = (x) => `${Math.min(100, Math.max(0, escala ? x / escala * 100 : 0))}%`
+// Linha semanal com a meta a tracejado dourado; o último ponto fica a vermelho se falhar a meta.
+function Multiplo({ titulo, legenda, semanas, campo, meta }) {
+  const v = semanas.map(s => s[campo] ?? 0)
+  const W = 360, H = 120, TOPO = 22
+  const max = Math.max(meta * 1.5, ...v.map(x => Math.min(x, meta * 2)))
+  const y = (x) => H - Math.min(x, max) / max * (H - TOPO)
+  const X = (i) => 6 + i * (W - 12) / Math.max(1, v.length - 1)
+  const pontos = v.map((x, i) => `${X(i)},${y(x)}`).join(' ')
+  const ult = v.length - 1
   return (
-    <div className="relative h-2.5 rounded-full bg-line my-2.5">
-      <div className={`absolute inset-y-0 left-0 rounded-full ${COR[tom].barra}`} style={{ width: pct(valor) }} />
-      <div className="absolute -top-1 -bottom-1 w-0.5 bg-ink" style={{ left: pct(meta) }} title={`Meta: ${meta}`} />
-    </div>
-  )
-}
-
-function Semanas({ semanas, campo, meta }) {
-  const max = Math.max(meta * 1.4, ...semanas.map(s => Math.min(s[campo], meta * 2)))
-  const cumpriu = semanas.filter(s => s[campo] >= meta).length
-  return (
-    <>
-      <div className="relative flex items-end gap-1 h-16 mt-3 border-b border-line">
-        <div className="absolute inset-x-0 border-t border-dashed border-ink" style={{ bottom: `${meta / max * 100}%` }}>
-          <span className="absolute right-0 -top-3.5 text-[9px] text-ink-muted num">{meta}</span>
-        </div>
-        {semanas.map(s => (
-          <div key={s.semana} title={`${fmtSemana(s.semana)}: ${s[campo]}`}
-            className={`flex-1 rounded-t-sm ${COR[tomMais(s[campo], meta)].barra} opacity-80`}
-            style={{ height: `${Math.min(100, s[campo] / max * 100)}%` }} />
+    <div>
+      <h5 className="text-[13px] font-semibold text-ink">{titulo}</h5>
+      <p className="text-[11px] text-ink-muted">{legenda}</p>
+      <svg viewBox={`0 0 ${W} ${H + 18}`} className="w-full mt-1" role="img" aria-label={`${titulo}: ${v.join(', ')}; meta ${meta}`}>
+        <line x1="0" x2={W} y1={H} y2={H} stroke="currentColor" className="text-line" />
+        <line x1="0" x2={W} y1={y(meta)} y2={y(meta)} stroke={GOLD} strokeWidth="1.2" strokeDasharray="4 3" />
+        <text x={W} y={y(meta) - 5} textAnchor="end" fontSize="10" fill="#9a7f2e">meta {meta}</text>
+        <polygon points={`${X(0)},${H} ${pontos} ${X(ult)},${H}`} fill="currentColor" fillOpacity="0.05" className="text-ink" />
+        <polyline points={pontos} fill="none" stroke="currentColor" strokeWidth="1.6" className="text-ink" />
+        {v.map((x, i) => (
+          <g key={i}>
+            <circle cx={X(i)} cy={y(x)} r={i === ult ? 3.2 : 2} fill={i === ult && x < meta ? NEG : 'currentColor'} className="text-ink">
+              <title>{`${fmtSemana(semanas[i].semana)}: ${x}`}</title>
+            </circle>
+            <text x={X(i)} y={H + 14} textAnchor="middle" fontSize="9" fill="currentColor" className="text-ink-muted">{fmtSemana(semanas[i].semana)}</text>
+          </g>
         ))}
-      </div>
-      <div className="flex gap-1 mt-1">{semanas.map(s => <span key={s.semana} className="flex-1 text-center text-[9px] text-ink-muted num">{fmtSemana(s.semana)}</span>)}</div>
-      <p className="text-[11px] text-ink-muted mt-1.5">{cumpriu} de {semanas.length} semanas cumpriram a meta</p>
-    </>
+      </svg>
+    </div>
   )
 }
 
@@ -77,102 +72,52 @@ export function PainelPrc2() {
 
   const m = d.metas
   const semanas = d.semanal.slice(-7)
-  const atual = semanas[semanas.length - 1] || {}
 
-  // Fechados: compara com o acumulado esperado até ao trimestre actual.
+  // Fechados: compara com o acumulado do plano até ao trimestre actual.
   const tri = Math.floor((Number(d.hoje.slice(5, 7)) - 1) / 3)
   const esperado = m.trimestres.slice(0, tri + 1).reduce((s, x) => s + x, 0)
-  const tomFechados = d.fechados.total >= esperado ? 'ok' : d.fechados.total >= esperado * 0.7 ? 'am' : 'ko'
+  const faltam = esperado - d.fechados.total
 
   const cob = d.cobertura
-  const tomCob = cob.pct == null ? 'ok' : tomMais(cob.pct, m.cobertura_pct)
   const emCurso = d.negocios.filter(n => n.em_curso)
-  const minMatch = emCurso.length ? Math.min(...emCurso.map(n => n.matching)) : null
-  const tomMatch = minMatch == null ? 'ok' : tomMais(minMatch, m.investidores_negocio)
-  const maxDias = d.negocios.length ? Math.max(...d.negocios.map(n => n.dias_uteis)) : null
-  const tomDias = maxDias == null ? 'ok' : maxDias <= m.dias_uteis_confirmado ? 'ok' : maxDias <= m.dias_uteis_confirmado * 1.5 ? 'am' : 'ko'
+  const menor = emCurso.length ? emCurso.reduce((a, n) => (n.matching < a.matching ? n : a)) : null
+  const lento = d.negocios.length ? d.negocios.reduce((a, n) => (n.dias_uteis > a.dias_uteis ? n : a)) : null
+  const desde = lento ? lento.proposta_aceite.split('-').reverse().slice(0, 2).join('/') : ''
 
+  const ultimas4 = semanas.slice(-4).reduce((a, s) => ({ e: a.e + s.links, r: a.r + s.links_resposta }), { e: 0, r: 0 })
+  const importacao = semanas.some(s => s.novos >= m.novos_semana * 4)
   const di = d.disciplina
-  const linksResp = semanas.slice(-4).reduce((a, s) => ({ e: a.e + s.links, r: a.r + s.links_resposta }), { e: 0, r: 0 })
 
-  return (<>
-    <p className="text-[11px] text-ink-muted -mb-2">Verde: cumpre · âmbar: abaixo · vermelho: muito abaixo · linha preta: meta (PRC-2)</p>
-
-    <Bloco titulo="Resultado" nota={`${d.ano}`}>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <Cartao tom={tomFechados} etiqueta={tomFechados === 'ok' ? 'Cumpre' : 'Atrasado'} titulo={`Investidores fechados ${d.ano}`} valor={d.fechados.total} meta={`/ ${m.fechados_ano}`}>
-          <Progresso tom={tomFechados} valor={d.fechados.total} meta={esperado} escala={m.fechados_ano} />
-          <p className="text-[11px] text-ink-muted">Esperado até ao T{tri + 1}: {esperado} · capital confirmado com data</p>
-          <div className="grid grid-cols-4 gap-1.5 mt-2.5">
-            {m.trimestres.map((meta, i) => {
-              const v = d.fechados.trimestres[i]
-              return (
-                <div key={i} className="text-center">
-                  <div className="relative h-8 rounded bg-line overflow-hidden">
-                    <div className={`absolute inset-x-0 bottom-0 ${COR[v >= meta ? 'ok' : i < tri ? 'ko' : 'am'].barra}`} style={{ height: `${Math.min(100, v / meta * 100)}%` }} />
-                  </div>
-                  <span className="text-[10px] text-ink-muted num">T{i + 1} {v}/{meta}</span>
-                </div>
-              )
-            })}
-          </div>
-        </Cartao>
-
-        <Cartao tom={tomCob} etiqueta={cob.pct == null ? 'Sem negócios' : tomCob === 'ok' ? 'Cumpre' : 'Abaixo'} titulo="Cobertura de capital" valor={cob.pct == null ? '—' : `${cob.pct}%`}>
-          <Progresso tom={tomCob} valor={cob.pct ?? 0} meta={m.cobertura_pct} escala={120} />
-          <p className="text-[11px] text-ink-muted">{EUR(cob.disponivel)} disponível ÷ {EUR(cob.necessario)} necessário · meta {m.cobertura_pct}%</p>
-        </Cartao>
-
-        <Cartao tom={tomMatch} etiqueta={minMatch == null ? 'Sem negócios' : tomMatch === 'ok' ? 'Cumpre' : 'Abaixo'} titulo="Investidores por negócio" valor={minMatch ?? '—'} meta={`/ ${m.investidores_negocio}`}>
-          {emCurso.length === 0 && <p className="text-[11px] text-ink-muted mt-2">Sem negócios em curso.</p>}
-          {emCurso.map(n => (
-            <div key={n.id} className="mt-2">
-              <p className="text-[11px] text-ink truncate" title={n.nome}>{n.nome}{n.modelo ? ` (${n.modelo})` : ''} · {n.matching}</p>
-              <Progresso tom={tomMais(n.matching, m.investidores_negocio)} valor={n.matching} meta={m.investidores_negocio} escala={Math.max(m.investidores_negocio * 2, n.matching)} />
-            </div>
-          ))}
-          <p className="text-[11px] text-ink-muted">Matching investidores · o negócio com menos</p>
-        </Cartao>
-
-        <Cartao tom={tomDias} etiqueta={maxDias == null ? 'Sem negócios' : tomDias === 'ok' ? 'Cumpre' : 'Atrasado'} titulo="Tempo até investidor confirmado" valor={maxDias ?? '—'} meta={`dias úteis / ${m.dias_uteis_confirmado}`}>
-          <Progresso tom={tomDias} valor={maxDias ?? 0} meta={m.dias_uteis_confirmado} escala={m.dias_uteis_confirmado * 2} />
-          {d.negocios.map(n => (
-            <p key={n.id} className="text-[11px] text-ink-muted truncate" title={n.nome}>{n.nome}: {n.dias_uteis} dias úteis{n.em_curso ? ' (em curso)' : ''}</p>
-          ))}
-          <p className="text-[11px] text-ink-muted">Meta: {m.dias_uteis_confirmado} dias úteis em {m.pct_no_prazo}% · {d.tempo_confirmado.no_prazo} de {d.tempo_confirmado.fechados} fechados no prazo</p>
-        </Cartao>
+  return (
+    <section className="rounded-xl border border-line bg-surface-raised px-6 lg:px-8 py-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t-2 border-ink">
+        <Numero titulo={`Investidores fechados ${d.ano}`} valor={d.fechados.total} unidade={` / ${m.fechados_ano}`}
+          negativo={faltam > 0}
+          comentario={faltam > 0 ? `${faltam} abaixo do plano até ao T${tri + 1}` : `Em linha com o plano até ao T${tri + 1}`} />
+        <Numero titulo="Cobertura de capital" valor={cob.pct ?? '—'} unidade={cob.pct != null ? '%' : ''}
+          negativo={cob.pct != null && cob.pct < m.cobertura_pct}
+          comentario={cob.pct != null ? `${eur(cob.disponivel)} para ${eur(cob.necessario)} necessários` : 'Sem negócios em curso'} />
+        <Numero titulo="Investidores por negócio" valor={menor ? menor.matching : '—'} unidade={` / ${m.investidores_negocio}`}
+          negativo={menor && menor.matching < m.investidores_negocio}
+          comentario={menor ? (emCurso.length > 1 ? `Mínimo: ${menor.nome}` : menor.nome) : 'Sem negócios em curso'} />
+        <Numero titulo="Dias úteis até confirmado" valor={lento ? lento.dias_uteis : '—'} unidade={` / ${m.dias_uteis_confirmado}`}
+          negativo={lento && lento.dias_uteis > m.dias_uteis_confirmado}
+          comentario={!lento ? 'Sem negócios'
+            : lento.dias_uteis > m.dias_uteis_confirmado
+              ? `${lento.dias_uteis - m.dias_uteis_confirmado} dias acima${lento.em_curso ? `, em curso desde ${desde}` : ''}`
+              : `Dentro do prazo${lento.em_curso ? `, em curso desde ${desde}` : ''}`} />
       </div>
-    </Bloco>
 
-    <Bloco titulo="Actividade semanal" nota="últimas 7 semanas">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        {[
-          ['Contactos com sucesso', 'contactos', m.contactos_semana, null],
-          ['Novos investidores', 'novos', m.novos_semana, null],
-          ['Links landing enviados', 'links', m.links_semana, `Resposta nas últimas 4 semanas: ${linksResp.e ? Math.round(linksResp.r / linksResp.e * 100) : 0}% (${linksResp.r} de ${linksResp.e})`],
-        ].map(([titulo, campo, meta, nota]) => {
-          const v = atual[campo] ?? 0
-          return (
-            <Cartao key={campo} tom={tomMais(v, meta)} etiqueta={`${v} / ${meta}`} titulo={titulo} valor={v} meta="esta semana">
-              <Semanas semanas={semanas} campo={campo} meta={meta} />
-              {nota && <p className="text-[11px] text-ink-muted">{nota}</p>}
-            </Cartao>
-          )
-        })}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 mt-9">
+        <Multiplo titulo="Contactos com sucesso" legenda={`por semana · meta ${m.contactos_semana}`} semanas={semanas} campo="contactos" meta={m.contactos_semana} />
+        <Multiplo titulo="Novos investidores" legenda={`por semana · meta ${m.novos_semana}${importacao ? ' · picos incluem importações' : ''}`} semanas={semanas} campo="novos" meta={m.novos_semana} />
+        <Multiplo titulo="Links landing enviados" legenda={`por semana · meta ${m.links_semana} · ${ultimas4.r} respostas em ${ultimas4.e} (4 semanas)`} semanas={semanas} campo="links" meta={m.links_semana} />
       </div>
-    </Bloco>
 
-    <Bloco titulo="Disciplina">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <Cartao tom={di.sem_passo === 0 ? 'ok' : 'ko'} etiqueta="Meta 0" titulo="Investidores sem próximo passo" valor={di.sem_passo} meta={`de ${di.follow_total} em Follow Up`}>
-          <Progresso tom={di.sem_passo === 0 ? 'ok' : 'ko'} valor={di.sem_passo} meta={0} escala={di.follow_total || 1} />
-          <p className="text-[11px] text-ink-muted">Follow Up sem data de próxima ação ou com a data vencida</p>
-        </Cartao>
-        <Cartao tom={di.capital_sem_data === 0 ? 'ok' : 'am'} etiqueta={di.capital_sem_data === 0 ? 'Cumpre' : 'Rever'} titulo="Capital confirmado sem data" valor={di.capital_sem_data}>
-          <Progresso tom={di.capital_sem_data === 0 ? 'ok' : 'am'} valor={di.capital_sem_data} meta={0} escala={(di.capital_sem_data + di.capital_com_data) || 1} />
-          <p className="text-[11px] text-ink-muted">{di.capital_sem_data} de {di.capital_sem_data + di.capital_com_data} confirmações sem data: não contam como disponível</p>
-        </Cartao>
+      <div className="mt-8 pt-3.5 border-t border-line flex flex-wrap gap-x-10 gap-y-2 text-xs text-ink-muted">
+        <span><b className="font-semibold num" style={{ color: di.sem_passo ? NEG : undefined }}>{di.sem_passo}</b> de {di.follow_total} investidores em Follow Up sem próximo passo</span>
+        <span><b className="font-semibold num" style={{ color: di.capital_sem_data ? NEG : undefined }}>{di.capital_sem_data}</b> confirmações de capital sem data, fora do disponível</span>
       </div>
-    </Bloco>
-  </>)
+    </section>
+  )
 }
