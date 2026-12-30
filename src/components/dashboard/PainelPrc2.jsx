@@ -16,12 +16,12 @@ const eur = (v) => `${Math.round(v || 0).toLocaleString('pt-PT')} €`
 
 function Numero({ titulo, valor, unidade, comentario, negativo }) {
   return (
-    <div className="pt-4 pb-5 pr-6 lg:border-r border-line last:border-0">
+    <div className="pt-3 pb-3 pr-5 lg:border-r border-line last:border-0">
       <p className="text-xs text-ink-muted">{titulo}</p>
-      <p className="text-[44px] leading-none font-light tracking-tight text-ink num mt-2 mb-1.5">
-        {valor}{unidade && <span className="text-base font-normal text-ink-muted">{unidade}</span>}
+      <p className="text-[26px] leading-none font-light tracking-tight text-ink num mt-1.5 mb-1">
+        {valor}{unidade && <span className="text-sm font-normal text-ink-muted">{unidade}</span>}
       </p>
-      <p className="text-xs num" style={{ color: negativo ? NEG : undefined }}>{comentario}</p>
+      <p className="text-[11px] text-ink-muted num" style={{ color: negativo ? NEG : undefined }}>{comentario}</p>
     </div>
   )
 }
@@ -29,7 +29,7 @@ function Numero({ titulo, valor, unidade, comentario, negativo }) {
 // Linha semanal com a meta a tracejado dourado; o último ponto fica a vermelho se falhar a meta.
 function Multiplo({ titulo, legenda, semanas, campo, meta }) {
   const v = semanas.map(s => s[campo] ?? 0)
-  const W = 360, H = 120, TOPO = 22
+  const W = 360, H = 56, TOPO = 12
   const max = Math.max(meta * 1.5, ...v.map(x => Math.min(x, meta * 2)))
   const y = (x) => H - Math.min(x, max) / max * (H - TOPO)
   const X = (i) => 6 + i * (W - 12) / Math.max(1, v.length - 1)
@@ -37,20 +37,20 @@ function Multiplo({ titulo, legenda, semanas, campo, meta }) {
   const ult = v.length - 1
   return (
     <div>
-      <h5 className="text-[13px] font-semibold text-ink">{titulo}</h5>
-      <p className="text-[11px] text-ink-muted">{legenda}</p>
+      <h5 className="text-xs font-medium text-ink">{titulo}</h5>
+      <p className="text-[10px] text-ink-muted">{legenda}</p>
       <svg viewBox={`0 0 ${W} ${H + 18}`} className="w-full mt-1" role="img" aria-label={`${titulo}: ${v.join(', ')}; meta ${meta}`}>
         <line x1="0" x2={W} y1={H} y2={H} stroke="currentColor" className="text-line" />
         <line x1="0" x2={W} y1={y(meta)} y2={y(meta)} stroke={GOLD} strokeWidth="1.2" strokeDasharray="4 3" />
-        <text x={W} y={y(meta) - 5} textAnchor="end" fontSize="10" fill="#9a7f2e">meta {meta}</text>
+        <text x={W} y={y(meta) - 5} textAnchor="end" fontSize="8" fill="#9a7f2e">meta {meta}</text>
         <polygon points={`${X(0)},${H} ${pontos} ${X(ult)},${H}`} fill="currentColor" fillOpacity="0.05" className="text-ink" />
-        <polyline points={pontos} fill="none" stroke="currentColor" strokeWidth="1.6" className="text-ink" />
+        <polyline points={pontos} fill="none" stroke="currentColor" strokeWidth="1.3" className="text-ink" />
         {v.map((x, i) => (
           <g key={i}>
-            <circle cx={X(i)} cy={y(x)} r={i === ult ? 3.2 : 2} fill={i === ult && x < meta ? NEG : 'currentColor'} className="text-ink">
+            <circle cx={X(i)} cy={y(x)} r={i === ult ? 2.6 : 0} fill={i === ult && x < meta ? NEG : 'currentColor'} className="text-ink">
               <title>{`${fmtSemana(semanas[i].semana)}: ${x}`}</title>
             </circle>
-            <text x={X(i)} y={H + 14} textAnchor="middle" fontSize="9" fill="currentColor" className="text-ink-muted">{fmtSemana(semanas[i].semana)}</text>
+            <text x={X(i)} y={H + 14} textAnchor="middle" fontSize="7.5" fill="currentColor" className="text-ink-muted">{fmtSemana(semanas[i].semana)}</text>
           </g>
         ))}
       </svg>
@@ -89,8 +89,8 @@ export function PainelPrc2() {
   const di = d.disciplina
 
   return (
-    <section className="rounded-xl border border-line bg-surface-raised px-6 lg:px-8 py-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t-2 border-ink">
+    <section className="rounded-xl border border-line bg-surface-raised px-5 py-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-ink">
         <Numero titulo={`Investidores fechados ${d.ano}`} valor={d.fechados.total} unidade={` / ${m.fechados_ano}`}
           negativo={faltam > 0}
           comentario={faltam > 0 ? `${faltam} abaixo do plano até ao T${tri + 1}` : `Em linha com o plano até ao T${tri + 1}`} />
@@ -108,13 +108,13 @@ export function PainelPrc2() {
               : `Dentro do prazo${lento.em_curso ? `, em curso desde ${desde}` : ''}`} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 mt-9">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-4">
         <Multiplo titulo="Contactos com sucesso" legenda={`por semana · meta ${m.contactos_semana}`} semanas={semanas} campo="contactos" meta={m.contactos_semana} />
         <Multiplo titulo="Novos investidores" legenda={`por semana · meta ${m.novos_semana}${importacao ? ' · picos incluem importações' : ''}`} semanas={semanas} campo="novos" meta={m.novos_semana} />
         <Multiplo titulo="Links landing enviados" legenda={`por semana · meta ${m.links_semana} · ${ultimas4.r} respostas em ${ultimas4.e} (4 semanas)`} semanas={semanas} campo="links" meta={m.links_semana} />
       </div>
 
-      <div className="mt-8 pt-3.5 border-t border-line flex flex-wrap gap-x-10 gap-y-2 text-xs text-ink-muted">
+      <div className="mt-3 pt-2.5 border-t border-line flex flex-wrap gap-x-8 gap-y-1 text-[11px] text-ink-muted">
         <span><b className="font-semibold num" style={{ color: di.sem_passo ? NEG : undefined }}>{di.sem_passo}</b> de {di.follow_total} investidores em Follow Up sem próximo passo</span>
         <span><b className="font-semibold num" style={{ color: di.capital_sem_data ? NEG : undefined }}>{di.capital_sem_data}</b> confirmações de capital sem data, fora do disponível</span>
       </div>
