@@ -773,7 +773,7 @@ export function Comparaveis({ analise, imovel, onUpdate, flush, guardarAgora, la
               <div className="flex gap-3 text-xs text-ink-muted items-center flex-wrap">
                 <label>Área imóvel: <input type="number" step="any" value={tip.area || ''} onChange={e => updateTip(tIdx, 'area', parseFloat(e.target.value) || 0)}
                   className="w-16 bg-surface-raised border rounded px-1 py-0.5 num" onWheel={e => e.target.blur()} /> m²</label>
-                <label title="VVR adotado para esta tipologia (deixar vazio usa o VVR da análise)">VVR adotado: <input type="number" step="any" value={tip.vvr || ''} placeholder={mediaAjust > 0 && tip.area > 0 ? Math.round(mediaAjust * tip.area) : ''} onChange={e => updateTip(tIdx, 'vvr', parseFloat(e.target.value) || 0)}
+                <label title="VVR adotado para esta tipologia (com uma só tipologia, deixar vazio usa o VVR da análise)">VVR adotado: <input type="number" step="any" value={tip.vvr || ''} placeholder={mediaAjust > 0 && tip.area > 0 ? Math.round(mediaAjust * tip.area) : ''} onChange={e => updateTip(tIdx, 'vvr', parseFloat(e.target.value) || 0)}
                   className="w-24 bg-surface-raised border rounded px-1 py-0.5 num" onWheel={e => e.target.blur()} /> €</label>
                 <span className="hidden sm:inline">|</span>
                 <span>Média: <strong className="text-ink-muted">{media} €/m²</strong></span>

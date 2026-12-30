@@ -2299,9 +2299,9 @@ function calcDesvioPadrao(arr) {
 
 function gerarConclusaoAuto({ n, mediana, vvrAdoptado, delta, posTexto, minM2, maxM2, precoM2Vvr, descontoNeg, dataRecolha, fonteDados }) {
   const partes = []
-  partes.push(`Com base em ${n} comparáveis recolhidos${dataRecolha ? ` em ${dataRecolha}` : ''}${fonteDados ? ` (fonte: ${fonteDados})` : ''}, o VVR adotado de ${EUR(vvrAdoptado)} posiciona-se ${posTexto.toLowerCase()} face à mediana ajustada (${EUR(mediana)}).`)
+  partes.push(`Com base em ${n === 1 ? "1 comparável recolhido" : `${n} comparáveis recolhidos`}${dataRecolha ? ` em ${dataRecolha}` : ''}${fonteDados ? ` (fonte: ${fonteDados})` : ''}, o VVR adotado de ${EUR(vvrAdoptado)} posiciona-se ${posTexto.toLowerCase()} face à mediana ajustada (${EUR(mediana)}).`)
   if (precoM2Vvr && minM2 && maxM2) {
-    partes.push(`O preço de ${Math.round(precoM2Vvr).toLocaleString('pt-PT')} €/m² está contido no intervalo observado (${Math.round(minM2).toLocaleString('pt-PT')} €/m² a ${Math.round(maxM2).toLocaleString('pt-PT')} €/m²).`)
+    partes.push(`O preço de ${Math.round(precoM2Vvr).toLocaleString('pt-PT')} €/m² está ${precoM2Vvr < minM2 ? "abaixo do" : precoM2Vvr > maxM2 ? "acima do" : "contido no"} intervalo observado (${Math.round(minM2).toLocaleString('pt-PT')} €/m² a ${Math.round(maxM2).toLocaleString('pt-PT')} €/m²).`)
   }
   if (descontoNeg) {
     partes.push(`Preços são de oferta; aplicar desconto negocial estimado de ${descontoNeg}% para preço de transação efetiva.`)
@@ -2439,14 +2439,33 @@ const FONTES_AVALIACAO_PDF = [
   ['alfredo', 'Alfredo AI'],
   ['alexandre_cotrim', 'Alexandre Cotrim (consultor parceiro)'],
 ]
-function renderAvaliacoesExternas(b, meta, groups) {
+// Com varias tipologias o VVR da analise e a soma das fraccoes: quadro com cada
+// uma e o total comparado com a soma das medianas.
+function renderTotalTipologias(b, groups, vvrTotal) {
+  const pct = (v) => v != null ? `${v >= 0 ? '+' : ''}${v.toFixed(1)}%` : '—'
+  const somaMedianas = groups.every(g => g.medianaVvr > 0) ? groups.reduce((s, g) => s + g.medianaVvr, 0) : 0
+  const delta = somaMedianas > 0 && vvrTotal > 0 ? ((vvrTotal / somaMedianas) - 1) * 100 : null
+  const cor = delta == null ? C.body : delta < -5 ? C.green : delta <= 15 ? C.gold : C.red
+  b.ensure(60 + groups.length * 20)
+  b.subheader('VVR Total — Soma das Tipologias')
+  b.colTable(
+    [['Tipologia', 95], ['Área', 50], ['Comparáveis', 70], ['Mediana VVR Est.', 90], ['VVR Adotado', 85], ['vs. Mediana', 75]],
+    [
+      ...groups.map(g => ({ _values: [g.label, g.areaAlvo ? `${g.areaAlvo} m²` : '—', String(g.n), EUR(g.medianaVvr), EUR(g.vvrAdoptado), { value: pct(g.deltaMediana), color: g.posCor }] })),
+      { _total: true, _values: ['TOTAL', '—', String(groups.reduce((s, g) => s + g.n, 0)), EUR(somaMedianas), EUR(vvrTotal), { value: pct(delta), color: cor }] },
+    ]
+  )
+  b.space(4)
+}
+
+function renderAvaliacoesExternas(b, meta, groups, vvrTotal) {
   const av = (meta && meta.avaliacoes_externas) || {}
   const externas = FONTES_AVALIACAO_PDF
     .map(([k, label]) => ({ label, valor: parseFloat(av[k]?.valor) || 0, data: av[k]?.data || '', notas: av[k]?.notas || '' }))
     .filter(f => f.valor > 0)
   if (externas.length === 0) return
   const valorComparaveis = groups.reduce((s, g) => s + (g.medianaVvr || 0), 0)
-  const vvrAdotado = groups.reduce((s, g) => s + (g.vvrAdoptado || 0), 0)
+  const vvrAdotado = vvrTotal || 0
   const fontes = [
     ...(valorComparaveis > 0 ? [{ label: 'Comparáveis (mediana ajustada)', valor: valorComparaveis, data: meta.data_recolha || '', notas: '' }] : []),
     ...externas,
@@ -2499,12 +2518,13 @@ function renderEstudoComparaveis(b, im, a, opts = {}) {
 
   // Cada tipologia tem a sua propria area-alvo, VVR adoptado e estatisticas isoladas.
   // Modo 1 tipologia mantem comportamento identico ao anterior (sem sufixo; areaAlvo/VVR globais).
+  // Com varias tipologias, a.vvr e o total do imovel: nunca se atribui a uma so.
+  const vvrAnalise = parseFloat(a.vvr) || parseFloat(im.valor_venda_remodelado) || 0
   const groups = tipologias.map((tip, i) => {
-    const isFirst = i === 0
     const areaTip = tipologias.length === 1
       ? areaAlvoGlobal
       : (parseFloat(tip?.area) || areaAlvoGlobal)
-    const vvrTip = parseFloat(tip?.vvr) || (isFirst ? (parseFloat(a.vvr) || parseFloat(im.valor_venda_remodelado)) : 0) || 0
+    const vvrTip = parseFloat(tip?.vvr) || (tipologias.length === 1 ? vvrAnalise : 0)
     return {
       tip,
       label: (tip && tip.tipologia) || `Tip. ${i + 1}`,
@@ -2513,6 +2533,8 @@ function renderEstudoComparaveis(b, im, a, opts = {}) {
   })
   const totalN = groups.reduce((s, g) => s + g.n, 0)
   const multi = groups.length > 1
+  const somaVvr = groups.reduce((s, g) => s + (g.vvrAdoptado || 0), 0)
+  const vvrTotal = multi ? (vvrAnalise || somaVvr) : somaVvr
   const suffix = (g) => multi ? ` — ${g.label}` : ''
 
   // ─────────────────────────────────────────────────────────
@@ -2537,7 +2559,9 @@ function renderEstudoComparaveis(b, im, a, opts = {}) {
       b.note('Sem comparáveis registados nesta análise.')
     }
 
-    renderAvaliacoesExternas(b, meta, groups)
+    if (multi && totalN > 0) renderTotalTipologias(b, groups, vvrTotal)
+
+    renderAvaliacoesExternas(b, meta, groups, vvrTotal)
 
     // Imagem Alfredo (estudo de mercado externo) — validação independente
     if (a._alfredoImgData) {
@@ -2578,6 +2602,7 @@ function renderEstudoComparaveis(b, im, a, opts = {}) {
   // identico ao anterior. A METODOLOGIA (C/D) e a imagem Alfredo sao
   // partilhadas e renderizadas uma so vez (no 1.º grupo).
   // ─────────────────────────────────────────────────────────
+  if (multi && totalN > 0) renderTotalTipologias(b, groups, vvrTotal)
   groups.forEach((g, gi) => {
     // Cada tipologia (excepto a 1.ª) comeca em pagina propria.
     if (gi > 0) b.newPage()
@@ -2589,7 +2614,7 @@ function renderEstudoComparaveis(b, im, a, opts = {}) {
 
       // Caixa preta com Conclusao (texto manual so na 1.ª tipologia; restantes auto)
       let conclusao = ((!multi || gi === 0) ? (meta.conclusao_estudo || '') : '').trim()
-      if (!conclusao && g.n > 0) {
+      if (!conclusao && g.n > 0 && g.vvrAdoptado > 0) {
         conclusao = gerarConclusaoAuto({
           n: g.n, mediana: g.medianaVvr, vvrAdoptado: g.vvrAdoptado, delta: g.deltaMediana, posTexto: g.posTexto,
           minM2: g.minM2, maxM2: g.maxM2, precoM2Vvr: g.precoM2Vvr, descontoNeg,
@@ -2691,7 +2716,7 @@ function renderEstudoComparaveis(b, im, a, opts = {}) {
       b.space(4)
 
       // Avaliações externas + triangulação do VVR
-      renderAvaliacoesExternas(b, meta, groups)
+      renderAvaliacoesExternas(b, meta, groups, vvrTotal)
 
       // Estudo de Mercado de Referencia (Alfredo) — fonte externa
       if (a._alfredoImgData) {
