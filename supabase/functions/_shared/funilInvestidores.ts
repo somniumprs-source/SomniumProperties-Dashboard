@@ -290,7 +290,15 @@ export async function painelPrc2(pool, { semanas = 8 } = {}) {
         (SELECT count(*) FROM tarefas WHERE categoria = ANY($4) AND status IN ('Concluída', 'Concluida') AND inicio ~ $2
           AND date_trunc('week', left(inicio, 10)::date) = date_trunc('week', current_date))::int AS cold_semana,
         (SELECT count(*) FROM tarefas WHERE categoria = ANY($5) AND status IN ('Concluída', 'Concluida') AND inicio ~ $2
-          AND date_trunc('week', left(inicio, 10)::date) = date_trunc('week', current_date))::int AS follow_semana
+          AND date_trunc('week', left(inicio, 10)::date) = date_trunc('week', current_date))::int AS follow_semana,
+        (SELECT count(*) FROM investidor_gravacoes WHERE analise->'conformidade'->>'percentagem_fala_quem_liga' ~ '^[0-9]+$')::int AS fala_n,
+        (SELECT count(*) FROM investidor_gravacoes WHERE analise->'conformidade'->>'percentagem_fala_quem_liga' ~ '^[0-9]+$'
+          AND (analise->'conformidade'->>'percentagem_fala_quem_liga')::int <= 30)::int AS fala_ok,
+        (SELECT count(*) FROM investidor_gravacoes WHERE tipo_chamada = 'oportunidade' AND analise->'conformidade'->>'interesse_confirmado' IN ('true', 'false'))::int AS interesse_n,
+        (SELECT count(*) FROM investidor_gravacoes WHERE tipo_chamada = 'oportunidade' AND analise->'conformidade'->>'interesse_confirmado' = 'true')::int AS interesse_ok,
+        (SELECT count(*) FROM investidor_gravacoes WHERE tipo_chamada = 'close_call' AND analise->'conformidade'->>'decisor_presente' IN ('true', 'false'))::int AS decisor_n,
+        (SELECT count(*) FROM investidor_gravacoes WHERE tipo_chamada = 'close_call' AND analise->'conformidade'->>'decisor_presente' = 'true')::int AS decisor_ok
+
       FROM investidores
 `, [NAO_CONTACTADO, RE_DATA, CAT_CLOSE, CAT_COLD, CAT_FOLLOW_TODOS]),
     lerMetas(pool),

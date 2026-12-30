@@ -23,7 +23,7 @@ import { compactarTranscricao, RE_LIMITE_PLANO } from "./filaIA.ts"
 import { CRITERIOS_DISCOVERY } from "./classeInvestidor.js"
 
 // 'discovery' fica só para o histórico: na v3.1 a discovery faz-se na cold call.
-export const TIPOS_CHAMADA_INV = ['cold_call', 'follow_up', 'oportunidade', 'discovery']
+export const TIPOS_CHAMADA_INV = ['cold_call', 'follow_up', 'oportunidade', 'close_call', 'discovery']
 export const RESULTADOS_INV = ['atendeu', 'nao_atendeu', 'recusou', 'numero_errado']
 export const PROXIMOS_PASSOS_INV = ['entrevista_marcada', 'follow_up_agendado', 'enviar_forms', 'sem_interesse', 'nao_elegivel']
 export const TEMPERATURAS_INV = ['quente', 'intermedio', 'frio']
@@ -66,6 +66,15 @@ export const PASSOS_INV = {
     { chave: 'sem_numeros', label: 'Números só na Close Call', guia: 'Se pedir números por telefone, responde com a objeção 3 e volta a propor o dia.' },
     { chave: 'brevidade', label: 'Brevidade (2 a 5 min)', guia: 'A chamada dura 2 a 5 minutos: avisar e marcar, sem apresentar o negócio.' },
   ],
+  // Close Call (SOP-2.4, 30/12/2026): videochamada de 40 min com pelo menos um decisor presente.
+  close_call: [
+    { chave: 'decisor_presente', label: 'Decisor presente', guia: 'Pelo menos um dos decisores do investidor está na chamada. Se o outro decisor faltar, não bloqueia, mas fica registado.' },
+    { chave: 'apresentacao', label: 'Apresentação do negócio', guia: 'Apresenta o negócio com os números (compra, obra, venda, prazo e rentabilidade), dentro do que o investidor disse que procurava.' },
+    { chave: 'plano_venda', label: 'Plano Estratégico de Venda', guia: 'Explica o Plano Estratégico de Venda e o investidor aceita-o; não há negociações intermédias depois disso.' },
+    { chave: 'capital_confirmado', label: 'Capital confirmado', guia: 'O investidor confirma o capital para este negócio, com o valor dito em voz alta.' },
+    { chave: 'regra_70_30', label: 'Regra 70/30', guia: 'Fora da apresentação, quem conduz ouve mais do que fala.' },
+    { chave: 'fecho', label: 'Próximo passo com dia e hora', guia: 'Termina com o próximo passo marcado: confirmação do investidor ou nova data com dia e hora.' },
+  ],
   // Histórico: a discovery separada deixou de existir; uma reanálise usa a cold call.
   discovery: PASSOS_COLD_CALL,
 }
@@ -85,6 +94,7 @@ export const TIPO_POR_CATEGORIA_INV = {
   'Follow-up de Investidores': 'follow_up',
   'Chamada de Oportunidade a Investidores': 'oportunidade',
   'Discovery Call a Investidores': 'cold_call',
+  'Apresentação de Negócio a Investidores': 'close_call',
 }
 const FECHADA = ['Concluída', 'Concluida', 'Não compareceu']
 
@@ -297,7 +307,7 @@ function contextoInvestidor(inv) {
 // opts.reuniao: o mesmo prompt para reuniões (presenciais ou videochamadas gravadas).
 export function buildPrompt(tipo, investidor, opts = {}) {
   const passos = PASSOS_INV[tipo] || PASSOS_INV.cold_call
-  const nomeTipo = opts.reuniao ? 'REUNIÃO (presencial ou videochamada gravada; avalia-a como cold call com discovery, ou pelo guião que de facto se aplicou)' : tipo === 'follow_up' ? 'RECONTACTO (Follow Up ou Aguardar Oportunidades)' : tipo === 'oportunidade' ? 'CHAMADA DE OPORTUNIDADE (2 a 5 min)' : 'COLD CALL COM DISCOVERY (primeiro contacto por telefone, 15 a 20 min)'
+  const nomeTipo = opts.reuniao ? 'REUNIÃO (presencial ou videochamada gravada; avalia-a como cold call com discovery, ou pelo guião que de facto se aplicou)' : tipo === 'follow_up' ? 'RECONTACTO (Follow Up ou Aguardar Oportunidades)' : tipo === 'oportunidade' ? 'CHAMADA DE OPORTUNIDADE (2 a 5 min)' : tipo === 'close_call' ? 'CLOSE CALL (videochamada de 40 min com apresentação do negócio, SOP-2.4)' : 'COLD CALL COM DISCOVERY (primeiro contacto por telefone, 15 a 20 min)'
   const discovery = true // o scorecard sai em todos os contactos (classificação automática, 17/11/2026)
   const scAtual = (() => { try { const v = typeof investidor?.scorecard_discovery === 'string' ? JSON.parse(investidor.scorecard_discovery) : investidor?.scorecard_discovery; return v || {} } catch { return {} } })()
   const scAtualTxt = CRITERIOS_DISCOVERY.map(c => `- ${c.label}: ${scAtual?.[c.chave]?.nota ?? 'em branco'}${scAtual?.[c.chave]?.data ? ` (${scAtual[c.chave].data})` : ''}`).join('\n')
@@ -308,7 +318,7 @@ export function buildPrompt(tipo, investidor, opts = {}) {
   return `És um analista comercial sénior da Somnium Properties (investimento imobiliário em Coimbra, Gaia e Porto: via ativa por cessão da posição contratual, via passiva como associado num CAEP). Recebes a transcrição de uma ${nomeTipo} entre a nossa equipa (Alexandre Mendes ou João Abreu) e um potencial investidor. Avalia-a contra o SOP 23 v3.1 (Contacto e Qualificação de Investidores), para treinar a equipa e registar no CRM o que o investidor disse.
 
 REGRAS DO SOP 23 v3.1
-- Três momentos, um objetivo cada. Cold call com discovery: qualificar e perceber objetivo, dor e perfil, com sucesso = scorecard preenchido e próximo passo com dia e hora. Chamada de oportunidade: avisar do negócio sem números e marcar a Close Call na mesma chamada, no máximo a 48 horas. Close Call de 40 min por videochamada (SOP 11, fora desta avaliação). Recontacto: perceber se o que faltava mudou, sempre com razão nova.
+- Três momentos, um objetivo cada. Cold call com discovery: qualificar e perceber objetivo, dor e perfil, com sucesso = scorecard preenchido e próximo passo com dia e hora. Chamada de oportunidade: avisar do negócio sem números e marcar a Close Call na mesma chamada, no máximo a 48 horas. Close Call de 40 min por videochamada (SOP-2.4): pelo menos um decisor presente, apresentação do negócio e capital confirmado. Recontacto: perceber se o que faltava mudou, sempre com razão nova.
 - O primeiro contacto é sempre por telefone. Mensagens escritas só confirmam uma hora já combinada.
 - Nenhuma chamada termina sem o próximo passo marcado com dia e hora.
 - Não se mostram oportunidades concretas nem se fala de números, retornos, margens ou divisão do lucro antes da Close Call; nunca "está salvaguardado", "é seguro" ou "não há risco"; nunca se envia o dossiê antes da reunião; nunca urgências inventadas.
@@ -341,7 +351,7 @@ Responde APENAS com um objecto JSON válido (sem texto antes ou depois, sem mark
   "passos": {
 ${passosJson}
   },
-  "conformidade": { "promessa_rentabilidade_garantida": true|false, "informacao_financeira_detalhada_cedo": true|false (oportunidades concretas, números ou retornos ditos antes da Close Call), "abriu_com_tem_2_minutos": true|false, "fala_mais_de_metade": true|false (quem liga falou mais de metade do tempo), "urgencia_inventada": true|false, "pediu_permissao_gravar": true|false, "decisor_apurado": true|false, "terminou_com_dia_e_hora": true|false, "percentagem_fala_quem_liga": 0-100 ou null, "comentario": "texto ou null" },
+  "conformidade": { "promessa_rentabilidade_garantida": true|false, "informacao_financeira_detalhada_cedo": true|false (oportunidades concretas, números ou retornos ditos antes da Close Call), "abriu_com_tem_2_minutos": true|false, "fala_mais_de_metade": true|false (quem liga falou mais de metade do tempo), "urgencia_inventada": true|false, "pediu_permissao_gravar": true|false, "decisor_apurado": true|false, "terminou_com_dia_e_hora": true|false, "interesse_confirmado": true|false|null (só na chamada de oportunidade: o investidor disse que está interessado no negócio; null nos outros tipos), "decisor_presente": true|false|null (só na Close Call: pelo menos um dos decisores do investidor esteve presente; null nos outros tipos), "percentagem_fala_quem_liga": 0-100 ou null, "comentario": "texto ou null" },
   "pontos_fortes": ["o que correu bem"],
   "pontos_fracos": ["onde falhámos face ao SOP 23"],
   "objeccoes": [{ "objeccao": "dúvida ou objecção do investidor, reescrita por ti numa frase clara (nunca copiada da transcrição; perguntas nossas não são objecções)", "resposta_dada": "como respondemos, resumido por ti numa frase clara", "eficaz": true|false, "sugestao": "resposta da secção 5 do SOP 23 adaptada" }],

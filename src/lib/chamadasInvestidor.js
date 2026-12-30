@@ -1,9 +1,9 @@
 // Labels das chamadas gravadas com investidores (SOP 23 v3.1). Espelho dos valores
 // aceites em src/db/chamadasInvestidor.js (e no gémeo Deno).
 
-export const TIPO_CHAMADA_INV_LABEL = { cold_call: 'Cold call com discovery', follow_up: 'Recontacto', oportunidade: 'Chamada de oportunidade', discovery: 'Discovery Call (histórico)' }
+export const TIPO_CHAMADA_INV_LABEL = { cold_call: 'Cold call com discovery', follow_up: 'Recontacto', oportunidade: 'Chamada de oportunidade', close_call: 'Close Call', discovery: 'Discovery Call (histórico)' }
 // Tipos que se escolhem hoje: a discovery separada deixou de existir (v3.1).
-export const TIPOS_CHAMADA_INV_ATUAIS = ['cold_call', 'follow_up', 'oportunidade']
+export const TIPOS_CHAMADA_INV_ATUAIS = ['cold_call', 'follow_up', 'oportunidade', 'close_call']
 export const RESULTADO_INV_LABEL = { atendeu: 'Atendeu', nao_atendeu: 'Não atendeu', recusou: 'Recusou', numero_errado: 'Número errado' }
 export const PROXIMO_PASSO_INV_LABEL = {
   entrevista_marcada: 'Close Call marcada ou Aguardar Oportunidades',
@@ -15,6 +15,10 @@ export const PROXIMO_PASSO_INV_LABEL = {
 export const TEMPERATURA_INV_LABEL = { quente: 'Quente (30 dias)', intermedio: 'Intermédio (60 dias)', frio: 'Frio (90 dias)' }
 
 export const PASSOS_INV_LABEL = {
+  decisor_presente: 'Decisor presente',
+  apresentacao: 'Apresentação do negócio',
+  plano_venda: 'Plano Estratégico de Venda',
+  capital_confirmado: 'Capital confirmado',
   abertura: 'Abertura',
   perfil: 'Bloco 3: Perfil e via',
   capital: 'Bloco 1: Capital',

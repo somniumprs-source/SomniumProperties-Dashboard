@@ -136,7 +136,12 @@ function Linha({ nome, valor, r, nota }) {
     </div>
   )
 }
-const SemRegisto = ({ nome }) => <Linha nome={nome} valor={<span className="font-normal text-caption text-ink-muted">sem registo na app</span>} />
+// Taxa medida pela análise do áudio (investidor_gravacoes.analise.conformidade).
+function Taxa({ nome, ok, n, meta, rotulo = "gravações", vazio }) {
+  if (!n) return <Linha nome={nome} valor={<span className="font-normal text-caption text-ink-muted">{vazio}</span>} />
+  const p = pct(ok, n)
+  return <Linha nome={nome} nota={`${ok} de ${n} ${rotulo}`} valor={`${p}% / ${meta}%`} r={p / meta} />
+}
 
 function OutrasMetricas({ o, di }) {
   const conv = [
@@ -154,7 +159,7 @@ function OutrasMetricas({ o, di }) {
           const p = pct(a, b)
           return <Linha key={nome} nome={nome} nota={b ? `${a} de ${b}` : 'sem casos'} valor={`${p ?? '–'}% / ${meta}%`} r={p == null ? 0 : p / meta} />
         })}
-        <SemRegisto nome="Chamada de oportunidade → Interesse" />
+        <Taxa nome="Chamada de oportunidade → Interesse" ok={o.interesse_ok} n={o.interesse_n} meta={25} vazio="sem chamadas de oportunidade gravadas" />
       </Painel>
 
       <Painel titulo="Chamadas e prazos" nota="Semana actual e meta do PRC-3">
@@ -171,8 +176,8 @@ function OutrasMetricas({ o, di }) {
         <Linha nome="Capital confirmado" nota="com data" valor={eur0(o.confirmado)} r={o.declarado ? o.confirmado / o.declarado : 0} />
         <Linha nome="Capital investido" valor={eur0(o.investido)} />
         <Linha nome="Perfis incompletos" nota={`de ${o.ativos} · sem classe, telemóvel, capital ou origem`} valor={`${o.incompletos} / 0`} r={o.ativos ? 1 - o.incompletos / o.ativos : 0} />
-        <SemRegisto nome="Regra 70/30" />
-        <SemRegisto nome="Decisor na Close Call" />
+        <Taxa nome="Regra 70/30" ok={o.fala_ok} n={o.fala_n} meta={50} rotulo="chamadas com fala ≤ 30%" vazio="sem chamadas analisadas" />
+        <Taxa nome="Decisor na Close Call" ok={o.decisor_ok} n={o.decisor_n} meta={100} vazio="sem Close Calls gravadas" />
       </Painel>
     </div>
   )
