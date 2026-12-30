@@ -225,6 +225,8 @@ export async function capitalDisciplina(pool, { semanas = 8 } = {}) {
 export const METAS_PRC2 = { fechados_ano: 12, trimestres: [1, 3, 4, 4], cobertura_pct: 100, investidores_negocio: 5, dias_uteis_confirmado: 7, pct_no_prazo: 90, contactos_semana: 10, novos_semana: 15, links_semana: 20 }
 const ESTADOS_FORA = ['Não interessa', 'Descartado', 'Vendido', 'Concluído', 'Concluido', 'Perdido']
 const RE_DATA = '^\\d{4}-\\d{2}-\\d{2}'
+const CAT_CLOSE = 'Apresentação de Negócio a Investidores'
+const CAT_FOLLOW_TODOS = ['Follow-up de Investidores', 'Follow Up Investidores']
 
 function diasUteis(de, ate) {
   const a = new Date(`${de}T00:00:00Z`), b = new Date(`${ate}T00:00:00Z`)
@@ -237,7 +239,7 @@ function diasUteis(de, ate) {
 export async function painelPrc2(pool, { semanas = 8 } = {}) {
   const ano = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric' }).format(new Date()))
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date())
-  const [fechados, capital, negocios, invsMatch, semanal, follow, metas] = await Promise.all([
+  const [fechados, capital, negocios, invsMatch, semanal, follow, outras, metas] = await Promise.all([
     pool.query(`SELECT id, nome, capital_confirmado::float AS valor, left(data_capital_confirmado::text, 10) AS data
       FROM investidores WHERE capital_confirmado > 0 AND data_capital_confirmado::text ~ $1
         AND left(data_capital_confirmado::text, 4) = $2 ORDER BY data_capital_confirmado`, [RE_DATA, String(ano)]),
@@ -267,6 +269,30 @@ export async function painelPrc2(pool, { semanas = 8 } = {}) {
     pool.query(`SELECT count(*)::int AS total,
         count(*) FILTER (WHERE NULLIF(data_proxima_acao, '') IS NULL OR left(data_proxima_acao, 10) < $1)::int AS sem_passo
       FROM investidores WHERE status = 'Follow Up'`, [hoje]),
+    pool.query(`SELECT count(*)::int AS registados,
+        count(*) FILTER (WHERE status <> ALL($1) AND NOT (status = 'Descartado' AND classificacao IS NULL AND NULLIF(data_ultimo_contacto, '') IS NULL))::int AS contactados,
+        count(*) FILTER (WHERE status IN ('Aguardar Oportunidades', 'Parceria'))::int AS aguardar_parceria,
+        count(*) FILTER (WHERE status = 'Aguardar Oportunidades')::int AS aguardar,
+        count(*) FILTER (WHERE status = 'Parceria')::int AS parceria,
+        count(*) FILTER (WHERE capital_confirmado > 0 AND data_capital_confirmado::text ~ $2)::int AS confirmados,
+        count(*) FILTER (WHERE status NOT IN ('Descartado', 'Enviada mensagem landing page'))::int AS ativos,
+        count(*) FILTER (WHERE status NOT IN ('Descartado', 'Enviada mensagem landing page') AND (NULLIF(btrim(classificacao), '') IS NULL
+          OR NULLIF(btrim(telemovel), '') IS NULL OR COALESCE(capital_max, 0) = 0 OR NULLIF(btrim(origem), '') IS NULL))::int AS incompletos,
+        COALESCE(sum(capital_max) FILTER (WHERE status IN ('Follow Up', 'Aguardar Oportunidades', 'Parceria')), 0)::float AS declarado,
+        COALESCE(sum(capital_confirmado) FILTER (WHERE status <> 'Descartado' AND data_capital_confirmado::text ~ $2), 0)::float AS confirmado,
+        COALESCE(sum(montante_investido), 0)::float AS investido,
+        (SELECT round(avg(left(data_primeiro_contacto, 10)::date - left(created_at, 10)::date), 1)::float FROM investidores
+          WHERE data_primeiro_contacto ~ $2 AND created_at ~ $2 AND left(data_primeiro_contacto, 10) >= left(created_at, 10)
+            AND left(created_at, 10)::date >= current_date - 90) AS dias_primeiro,
+        (SELECT count(*) FROM tarefas WHERE categoria = $3 AND status IN ('Concluída', 'Concluida'))::int AS close_feitas,
+        (SELECT count(*) FROM tarefas WHERE categoria = $3 AND inicio ~ $2 AND left(inicio, 10) <= to_char(current_date, 'YYYY-MM-DD'))::int AS close_marcadas,
+        (SELECT count(*) FROM tarefas WHERE categoria = $3 AND status = 'Não compareceu')::int AS no_shows,
+        (SELECT count(*) FROM tarefas WHERE categoria = ANY($4) AND status IN ('Concluída', 'Concluida') AND inicio ~ $2
+          AND date_trunc('week', left(inicio, 10)::date) = date_trunc('week', current_date))::int AS cold_semana,
+        (SELECT count(*) FROM tarefas WHERE categoria = ANY($5) AND status IN ('Concluída', 'Concluida') AND inicio ~ $2
+          AND date_trunc('week', left(inicio, 10)::date) = date_trunc('week', current_date))::int AS follow_semana
+      FROM investidores
+`, [NAO_CONTACTADO, RE_DATA, CAT_CLOSE, CAT_COLD, CAT_FOLLOW_TODOS]),
     lerMetas(pool),
   ])
   const valorNegocio = (im) => Number(im.valor_proposta || im.ask_price || 0) + Number(im.custo_estimado_obra || 0)
@@ -298,5 +324,6 @@ export async function painelPrc2(pool, { semanas = 8 } = {}) {
     semanal: semanal.rows,
     disciplina: { follow_total: follow.rows[0].total, sem_passo: follow.rows[0].sem_passo,
       capital_com_data: c.com_data, capital_sem_data: c.sem_data },
+    outras: outras.rows[0],
   }
 }

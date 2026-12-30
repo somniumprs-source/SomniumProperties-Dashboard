@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import { apiFetch } from '../../lib/api.js'
+import { Painel, Progresso } from './ObjetivosDashboard.jsx'
 
 const NEG = '#a8432f'
 const fmtSemana = (s) => { const [, m, d] = String(s).split('-'); return `${d}/${m}` }
@@ -84,7 +85,7 @@ export function PainelPrc2() {
   const importacao = semanas.some(s => s.novos >= m.novos_semana * 4)
   const di = d.disciplina
 
-  return (
+  return (<>
     <section className="rounded-xl border border-line bg-surface-raised px-5 py-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-ink">
         <Numero titulo={`Investidores fechados ${d.ano}`} valor={d.fechados.total} unidade={` / ${m.fechados_ano}`}
@@ -115,5 +116,64 @@ export function PainelPrc2() {
         <span><b className="font-semibold num" style={{ color: di.capital_sem_data ? NEG : undefined }}>{di.capital_sem_data}</b> confirmações de capital sem data, fora do disponível</span>
       </div>
     </section>
+    {d.outras && <OutrasMetricas o={d.outras} di={di} />}
+  </>)
+}
+
+// Restantes métricas do PRC-3 (Captação de Investidores), no estilo da
+// "Divisão do objetivo": nome, realizado / meta e barra fina.
+const pct = (a, b) => (b > 0 ? Math.round(a / b * 100) : null)
+const eur0 = (v) => `${Math.round(v || 0).toLocaleString('pt-PT')} €`
+
+function Linha({ nome, valor, r, nota }) {
+  return (
+    <div className="mb-2.5">
+      <div className="flex justify-between gap-3 text-ui">
+        <span className="text-ink">{nome}{nota && <span className="text-caption text-ink-muted"> · {nota}</span>}</span>
+        <b className="num whitespace-nowrap">{valor}</b>
+      </div>
+      {r !== undefined && <Progresso r={r ?? 0} cor="bg-accent" />}
+    </div>
+  )
+}
+const SemRegisto = ({ nome }) => <Linha nome={nome} valor={<span className="font-normal text-caption text-ink-muted">sem registo na app</span>} />
+
+function OutrasMetricas({ o, di }) {
+  const conv = [
+    ['Registo → Contacto com sucesso', o.contactados, o.registados, 70],
+    ['Contacto → Aguardar Oportunidades', o.aguardar_parceria, o.contactados, 25],
+    ['Close Call → capital confirmado', o.confirmados, o.close_feitas, 25],
+    ['Aguardar Oportunidades → Parceria', o.parceria, o.aguardar_parceria, 10],
+  ]
+  const noShow = pct(o.no_shows, o.close_marcadas)
+  const comPasso = di.follow_total ? pct(di.follow_total - di.sem_passo, di.follow_total) : null
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mt-3">
+      <Painel titulo="Conversão entre fases" nota="Acumulado desde o início e meta do PRC-3">
+        {conv.map(([nome, a, b, meta]) => {
+          const p = pct(a, b)
+          return <Linha key={nome} nome={nome} nota={b ? `${a} de ${b}` : 'sem casos'} valor={`${p ?? '–'}% / ${meta}%`} r={p == null ? 0 : p / meta} />
+        })}
+        <SemRegisto nome="Chamada de oportunidade → Interesse" />
+      </Painel>
+
+      <Painel titulo="Chamadas e prazos" nota="Semana actual e meta do PRC-3">
+        <Linha nome="Cold calls feitas" valor={`${o.cold_semana} / 10`} r={o.cold_semana / 10} />
+        <Linha nome="Follow-ups feitos" valor={`${o.follow_semana} / 5`} r={o.follow_semana / 5} />
+        <Linha nome="Dias até à primeira chamada" nota="média, 90 dias" valor={o.dias_primeiro == null ? '–' : `${String(o.dias_primeiro).replace('.', ',')} / 3`} r={o.dias_primeiro ? Math.min(1, 3 / o.dias_primeiro) : 0} />
+        <Linha nome="Próximo contacto marcado" nota="Follow Up" valor={`${comPasso ?? '–'}% / 100%`} r={(comPasso ?? 0) / 100} />
+        <Linha nome="Taxa de no-show" nota={`${o.no_shows} de ${o.close_marcadas} Close Calls`} valor={`${noShow ?? '–'}% / <10%`} r={noShow == null ? 0 : noShow < 10 ? 1 : 10 / noShow} />
+      </Painel>
+
+      <Painel titulo="Carteira" nota="Situação actual">
+        <Linha nome="Em Aguardar Oportunidades" valor={o.aguardar} />
+        <Linha nome="Capital declarado" nota="Follow Up, Aguardar e Parceria" valor={eur0(o.declarado)} />
+        <Linha nome="Capital confirmado" nota="com data" valor={eur0(o.confirmado)} r={o.declarado ? o.confirmado / o.declarado : 0} />
+        <Linha nome="Capital investido" valor={eur0(o.investido)} />
+        <Linha nome="Perfis incompletos" nota={`de ${o.ativos} · sem classe, telemóvel, capital ou origem`} valor={`${o.incompletos} / 0`} r={o.ativos ? 1 - o.incompletos / o.ativos : 0} />
+        <SemRegisto nome="Regra 70/30" />
+        <SemRegisto nome="Decisor na Close Call" />
+      </Painel>
+    </div>
   )
 }
